@@ -26,6 +26,7 @@ import { redact } from "./secrets";
 import { renderEmpty } from "./ui/empty";
 import { paintReviews } from "./ui/reviewPane";
 import { openAsk } from "./ui/askSheet";
+import { keepFocus } from "./ui/keys";
 import { paintHero } from "./ui/hero";
 import { setSelected } from "./ui/a11y";
 import { suggestions, rememberSearch } from "./util/suggest";
@@ -131,6 +132,8 @@ export class ReelView extends ItemView {
 
 		this.contentEl.empty();
 		this.contentEl.addClass("reel-view");
+		// Tells Sidebar Jump its Vim keys work here, trailer or no trailer.
+		this.contentEl.setAttr("data-sidebar-jump", "");
 		this.contentEl.toggleClass("is-phone", Platform.isPhone);
 		this.contentEl.toggleClass("is-mobile", Platform.isMobile);
 		// The compact layout keys off `is-narrow`, which is *measured*.
@@ -590,6 +593,9 @@ export class ReelView extends ItemView {
 	}
 
 	private paint(): void {
+		// Runs once this redraw is done, so a keyboard user stays where they were.
+		queueMicrotask(keepFocus(this.bodyEl));
+
 		this.contentEl.findAll(".reel-tab").forEach((el) => {
 			// aria-current, not aria-pressed: this is "which screen am I on",
 			// and a tab announced as "pressed" describes the wrong thing.

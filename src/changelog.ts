@@ -52,6 +52,17 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.70",
+		date: "2026-12-10",
+		headline: "Use all of Reel from the keyboard, with far fewer commands.",
+		changes: [
+			{ kind: "new", text: "Arrow keys move around every Reel screen and pop-up. Enter or Space opens what you are on, Home and End jump to the first and last, / goes to search." },
+			{ kind: "fixed", text: "Sidebar Jump's keys now work everywhere in Reel, including title pages with a trailer." },
+			{ kind: "fixed", text: "Season buttons and Up Next posters can be reached from the keyboard, and your place is kept when a screen redraws." },
+			{ kind: "better", text: "The command palette lists only the commands you use often. Upkeep actions are now buttons in Settings, under Maintenance." },
+		],
+	},
+	{
 		version: "0.9.69",
 		date: "2026-10-19",
 		headline: "IMDb is one tap away on any title page.",

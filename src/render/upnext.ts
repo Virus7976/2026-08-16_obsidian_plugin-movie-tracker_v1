@@ -388,7 +388,7 @@ class UpNextPainter {
 	private watchRow(entry: Entry): HTMLElement {
 		const row = createDiv({ cls: "reel-upnext-row reel-watch-row" });
 		row.dataset.reelPath = entry.path;
-		const thumb = row.createDiv({ cls: "reel-upnext-thumb" });
+		const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}` } });
 		this.plugin.posters.attach(thumb, entry);
 		const open = () => void this.plugin.openDetail(entry);
 		thumb.addEventListener("click", open);
@@ -432,7 +432,7 @@ class UpNextPainter {
 		row.dataset.reelPath = entry.path;
 
 		onHold(this.plugin, row, entry);
-		const thumb = row.createDiv({ cls: "reel-upnext-thumb" });
+		const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}` } });
 		this.plugin.posters.attach(thumb, entry);
 		// Opens the detail screen rather than the raw note — the note in
 		// Live Preview shows frontmatter, not the season strip.

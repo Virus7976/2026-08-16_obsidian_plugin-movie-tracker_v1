@@ -199,6 +199,7 @@ export class SeasonSheet extends Modal {
 					timer = null;
 				});
 			}
+			row.addEventListener("keydown", () => (held = false));
 			row.addEventListener("contextmenu", (e) => {
 				e.preventDefault();
 				menuAt(e.clientX, e.clientY);

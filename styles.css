@@ -21078,3 +21078,27 @@ body:not(.is-phone) .reel-titlepage .reel-money {
 .theme-dark .reel-diary-liked {
 	color: #ff6b66;
 }
+
+.reel-stars.is-readonly .reel-star {
+	cursor: default;
+}
+
+/* Where the keyboard is. */
+.reel-view :focus-visible,
+.reel-modal :focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+/* A season is a button, so it gets a button's size. */
+.reel-view .reel-seasons .reel-season-pill,
+.reel-modal .reel-seasons .reel-season-pill {
+	min-height: 44px;
+}
+@media (pointer: fine) and (min-width: 700px) {
+	.reel-view .reel-seasons .reel-season-pill,
+	.reel-modal .reel-seasons .reel-season-pill {
+		min-height: 34px;
+		height: 34px;
+	}
+}

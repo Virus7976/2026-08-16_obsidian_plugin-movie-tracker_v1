@@ -713,6 +713,17 @@ export function auditScreen(view: HTMLElement, opts: { phone: boolean; keyboard?
 	}
 	check("controlsNotCovered", blocked.length === 0, [...new Set(blocked)].slice(0, 4).join(", "));
 
+	// Anything that shows a hand cursor must take keyboard focus, or hold something that does.
+	const FOCUSABLE = "button, a[href], input, select, textarea, summary, label, [tabindex]:not([tabindex='-1'])";
+	const mouseOnly = new Set<string>();
+	for (const el of view.querySelectorAll<HTMLElement>("*")) {
+		if (getComputedStyle(el).cursor !== "pointer" || !el.getClientRects().length) continue;
+		if (el.closest(FOCUSABLE) || el.querySelector(FOCUSABLE)) continue;
+		if (el.parentElement && getComputedStyle(el.parentElement).cursor === "pointer") continue;
+		mouseOnly.add(el.className.toString().split(" ")[0] || el.tagName);
+	}
+	check("keyboardReachable", mouseOnly.size === 0, [...mouseOnly].slice(0, 6).join(", "));
+
 	// Text below 12px on a phone.
 	const tiny = new Set<string>();
 	for (const el of view.querySelectorAll<HTMLElement>("*")) {

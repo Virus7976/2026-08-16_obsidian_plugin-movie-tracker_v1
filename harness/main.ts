@@ -312,6 +312,7 @@ const PERSON_META = {
 };
 
 const plugin = {
+	tools: [{ id: "rebuild-index", name: "Rebuild the library index", callback: () => {} }],
 	settings: { ...DEFAULT_SETTINGS, recentSearches: ["Inside Man"] },
 	app: {
 		vault: {
@@ -944,7 +945,7 @@ function feed(root: HTMLElement): void {
 		if (reason) h.createDiv({ cls: "reel-drow-reason", text: reason });
 		const strip = section.createDiv({ cls: "reel-drow-strip" });
 		for (const e of all.slice(0, 10)) {
-			const card = strip.createDiv({ cls: "reel-dcard" });
+			const card = strip.createDiv({ cls: "reel-dcard", attr: { tabindex: "0" } });
 			plugin.posters.attach(card.createDiv({ cls: "reel-dcard-poster" }), e);
 			card.createDiv({ cls: "reel-dcard-title", text: e.title });
 		}
@@ -1009,7 +1010,7 @@ function reviews(root: HTMLElement): void {
 
 	const diary = root.createDiv({ cls: "reel-diary" });
 	for (const e of all.slice(0, 3)) {
-		const row = diary.createDiv({ cls: "reel-diary-row" });
+		const row = diary.createDiv({ cls: "reel-diary-row", attr: { tabindex: "0" } });
 		row.createDiv({ cls: "reel-diary-day", text: "4" });
 		plugin.posters.attach(row.createDiv({ cls: "reel-diary-thumb" }), e);
 		const body = row.createDiv({ cls: "reel-diary-body" });
@@ -1153,7 +1154,7 @@ function seensheet(root: HTMLElement): void {
 	const starRow = modal.createDiv({ cls: "reel-rating-row big centred" });
 	const stars = starRow.createDiv({ cls: "reel-stars" });
 	for (let i = 1; i <= 5; i++) {
-		const star = stars.createDiv({ cls: `reel-star${i <= 4 ? " is-full" : ""}` });
+		const star = stars.createDiv({ cls: `reel-star${i <= 4 ? " is-full" : ""}`, attr: { role: "button", tabindex: "0" } });
 		star.createSpan({ cls: "reel-star-bg", text: "★" });
 		star.createSpan({ cls: "reel-star-fg", text: "★" });
 	}

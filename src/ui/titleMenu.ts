@@ -319,6 +319,8 @@ export function holdAt(el: HTMLElement, cb: (x: number, y: number) => void): voi
 		e.preventDefault();
 		open(e.clientX, e.clientY);
 	});
+	// A menu opened from the keyboard must not eat the next Enter.
+	el.addEventListener("keydown", () => (held = false));
 	el.addEventListener(
 		"click",
 		(e) => {

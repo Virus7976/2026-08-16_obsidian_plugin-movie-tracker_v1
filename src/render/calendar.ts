@@ -95,7 +95,7 @@ class CalendarPainter {
 		const row = createDiv({ cls: "reel-upnext-row" });
 		onHold(this.plugin, row, entry);
 
-		const thumb = row.createDiv({ cls: "reel-upnext-thumb" });
+		const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}` } });
 		this.plugin.posters.attach(thumb, entry);
 
 		const body = row.createDiv({ cls: "reel-upnext-body" });

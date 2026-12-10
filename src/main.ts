@@ -1,4 +1,5 @@
-import { Notice, Plugin, TFile, WorkspaceLeaf, addIcon, debounce, normalizePath } from "obsidian";
+import { handleKey } from "./ui/keys";
+import { Notice, Plugin, TFile, WorkspaceLeaf, addIcon, debounce, normalizePath, Command } from "obsidian";
 import { DEFAULT_SETTINGS, ReelSettingTab, ReelSettings } from "./settings";
 import { canPersist, mergeForSave } from "./util/settingsguard";
 import { hideFromGallery } from "./posters";
@@ -18,7 +19,6 @@ import { reportFailure, offline } from "./ui/failure";
 import { PeopleStore } from "./people";
 import { PublishService } from "./publish";
 import { OpenRouterClient } from "./ai/openrouter";
-import { openAsk } from "./ui/askSheet";
 import { STARTER_BASES } from "./bases";
 import { SearchModal } from "./ui/searchModal";
 import { RecipeSheet } from "./ui/recipeSheet";
@@ -75,8 +75,26 @@ export default class ReelPlugin extends Plugin {
 	ai!: OpenRouterClient;
 
 
+	/** The Reel screen a key on the bare page is meant for: its top pop-up, else the active view. */
+	private keyScreen(): HTMLElement | null {
+		const doc = activeDocument;
+		if (doc.querySelector(".menu, .suggestion-container, .prompt")) return null;
+		const modals = doc.querySelectorAll<HTMLElement>(".modal-container .modal");
+		if (modals.length) {
+			const top = modals[modals.length - 1];
+			return top.hasClass("reel-modal") ? top : null;
+		}
+		return this.app.workspace.getActiveViewOfType(ReelView)?.contentEl ?? null;
+	}
+
+	private listenForKeys(doc: Document): void {
+		this.registerDomEvent(doc, "keydown", (e) => handleKey(e, () => this.keyScreen()));
+	}
+
 	async onload(): Promise<void> {
 		await this.loadSettings();
+		this.listenForKeys(document);
+		this.registerEvent(this.app.workspace.on("window-open", (w) => this.listenForKeys(w.doc)));
 
 		this.credentials = new CredentialStore(this);
 		this.tmdb = new TmdbClient(this);
@@ -408,36 +426,22 @@ export default class ReelPlugin extends Plugin {
 		return true;
 	}
 
+	/** Occasional actions, run from Settings rather than the command palette. */
+	readonly tools: Command[] = [];
+
 	private registerCommands(): void {
+		// The palette holds only what you do often. Upkeep goes in `tools`,
+		// which Settings lists as buttons.
 		this.addCommand({ id: "open-view", name: "Open library", icon: "reel", callback: () => void this.openView() });
 
 		// Reopenable on purpose. The dialog shows once per update, and "what was
 		// that thing it said?" is a question with an answer.
-		this.addCommand({
+		this.tools.push({
 			id: "whats-new",
 			name: "What's new",
 			icon: "reel",
 			callback: () => showChangelog(this),
 		});
-
-		// One command per tab: the palette is how a keyboard user navigates,
-		// and "open, then click a tab" is two steps where one will do.
-		for (const [id, tab, name] of [
-			["open-discover", "discover", "Open discover"],
-			["open-rate", "rate", "Open rate"],
-			["open-upnext", "upnext", "Open up next"],
-			["open-diary", "diary", "Open diary"],
-			["open-stats", "stats", "Open stats"],
-		] as const) {
-			this.addCommand({
-				id,
-				name,
-				callback: () => {
-					this.settings.lastTab = tab;
-					void this.saveSettings().then(() => this.openView(true));
-				},
-			});
-		}
 
 		// Named after what it would actually do, so the palette tells you
 		// whether pressing it is safe before you press it.
@@ -462,21 +466,6 @@ export default class ReelPlugin extends Plugin {
 		this.addCommand({ id: "search-all", name: "Search everything", icon: "search", callback: () => this.openOmni() });
 		this.addCommand({ id: "log", name: "Log a film or series", icon: "reel", callback: () => this.openSearch() });
 
-		/*
-		 * Ask is a command rather than a permanent tab.
-		 *
-		 * It costs money per use and depends on a key most installs will never
-		 * have, and a tab that is empty-or-broken for everybody who has not set it
-		 * up is worse than no tab. The Library's filter bar grows an Ask chip
-		 * once a key exists — see `paintFilterBar` — and this command covers the
-		 * keyboard and the rest of the app.
-		 */
-		this.addCommand({
-			id: "ask",
-			name: "Ask for something to watch",
-			icon: "sparkles",
-			callback: () => openAsk(this, (entry) => void this.openDetail(entry)),
-		});
 
 		/*
 		 * What the layout thinks it is, on the device it is running on.
@@ -490,35 +479,6 @@ export default class ReelPlugin extends Plugin {
 		 *
 		 * No vault contents, no key, nothing but geometry.
 		 */
-		/*
-		 * The whole screen, as text.
-		 *
-		 * Layout diagnostics below reports what Reel believes about itself.
-		 * This reports what is actually on the glass — Obsidian's chrome
-		 * included — and, critically, which controls have something drawn on
-		 * top of them. Works from any screen, not just the Reel view, because
-		 * the bugs live at the seam between Reel and the app around it.
-		 */
-		this.addCommand({
-			id: "copy-ui-snapshot",
-			name: "Copy UI snapshot",
-			callback: () => {
-				// Async now: it waits for the command palette to finish closing
-				// before measuring. Measured too early, every control on screen
-				// reads as covered by the palette's own backdrop.
-				void uiSnapshot().then((text) =>
-					navigator.clipboard
-						.writeText(text)
-						.then(() => new Notice(`UI snapshot copied — ${text.length.toLocaleString()} characters.`))
-						.catch(() => {
-							// A phone that refuses the clipboard would otherwise
-							// lose the whole point, so fall back to a file the
-							// user can open and copy from by hand.
-							void this.writeSnapshotFile(text);
-						})
-				);
-			},
-		});
 
 		/*
 		 * Capture when the keyboard appears, rather than on a countdown.
@@ -544,7 +504,7 @@ export default class ReelPlugin extends Plugin {
 		 * is on screen while the shot is set up, which is the point: a diagnostic
 		 * that alters the screen it is measuring is measuring the wrong screen.
 		 */
-		this.addCommand({
+		this.tools.push({
 			id: "copy-ui-snapshot-delayed",
 			name: "Copy UI snapshot after 10 seconds",
 			callback: () => {
@@ -561,49 +521,8 @@ export default class ReelPlugin extends Plugin {
 			},
 		});
 
-		this.addCommand({
-			id: "snapshot-on-keyboard",
-			name: "Snapshot the next time the keyboard opens",
-			callback: () => {
-				const vv = window.visualViewport;
-				if (!vv) {
-					new Notice("This device cannot report keyboard size; use the plain snapshot.", 6000);
-					return;
-				}
-				// Short and self-dismissing: it is confirmation, not an instruction
-				// that has to stay on screen while you work.
-				new Notice("Armed. Open the keyboard.", 2500);
 
-				let done = false;
-				const onResize = (): void => {
-					const covered = window.innerHeight - vv.height - vv.offsetTop;
-					// 120px is comfortably more than a URL bar and comfortably less
-					// than any software keyboard.
-					if (done || covered < 120) return;
-					done = true;
-					vv.removeEventListener("resize", onResize);
-					// Let the reflow the keyboard triggers finish before measuring,
-					// or the capture records the layout mid-transition.
-					window.setTimeout(() => {
-						void uiSnapshot().then((text) =>
-							navigator.clipboard
-								.writeText(text)
-								.then(() => new Notice(`Snapshot copied — ${text.length.toLocaleString()} characters.`, 4000))
-								.catch(() => void this.writeSnapshotFile(text))
-						);
-					}, 500);
-				};
-				vv.addEventListener("resize", onResize);
-				// Disarm after a minute rather than listening forever.
-				const giveUp = window.setTimeout(() => vv.removeEventListener("resize", onResize), 60000);
-				this.register(() => {
-					window.clearTimeout(giveUp);
-					vv.removeEventListener("resize", onResize);
-				});
-			},
-		});
-
-		this.addCommand({
+		this.tools.push({
 			id: "copy-layout-diagnostics",
 			name: "Copy layout diagnostics",
 			checkCallback: (checking) => {
@@ -652,98 +571,14 @@ export default class ReelPlugin extends Plugin {
 			},
 		});
 
-		this.addCommand({
-			id: "open-season",
-			name: "Rate episodes / open season checklist",
-			checkCallback: (checking) =>
-				this.withEntry(
-					checking,
-					(entry) => {
-						const season = this.upNext.nextFor(entry)?.season ?? entry.seasons[0]?.n ?? 1;
-						new SeasonSheet(this.app, this, entry, season).open();
-					},
-					true
-				),
-		});
 
-		this.addCommand({
-			id: "restart-series",
-			name: "Start a rewatch of this series",
-			checkCallback: (checking) =>
-				this.withEntry(
-					checking,
-					(entry, file) => {
-						void this.notes
-							.restartSeries(file, entry.rating)
-							.then(() => this.undo.offer("Progress reset — previous run recorded"))
-							.catch((e) => new Notice(`Reel: ${redact(e)}`));
-					},
-					true
-				),
-		});
 
-		this.addCommand({
-			id: "add-review",
-			name: "Add a review to the current note",
-			checkCallback: (checking) =>
-				this.withEntry(checking, (entry, file) => new LogSheet(this.app, this, { file, entry }).open()),
-		});
 
-		this.addCommand({
-			id: "manage-lists",
-			name: "Add to a list",
-			checkCallback: (checking) =>
-				this.withEntry(checking, (entry, file) => new ListPicker(this.app, this, entry, file).open()),
-		});
 
-		this.addCommand({
-			id: "toggle-liked",
-			name: "Toggle liked",
-			checkCallback: (checking) =>
-				this.withEntry(checking, (_entry, file) => {
-					void this.notes.toggleLiked(file).then((on) => this.undo.offer(on ? "Liked" : "Unliked"));
-				}),
-		});
 
-		this.addCommand({
-			id: "refresh-metadata",
-			name: "Refresh metadata from TMDB",
-			checkCallback: (checking) =>
-				this.withEntry(checking, (entry) => {
-					const run = () =>
-						void this.notes
-							.refreshMetadata(entry)
-							.then(() => new Notice("Reel: metadata refreshed."))
-							.catch((e) =>
-								reportFailure(e, {
-									context: `Couldn't refresh ${entry.title}`,
-									retry: run,
-								})
-							);
-					run();
-				}),
-		});
 
-		this.addCommand({
-			id: "backfill-posters",
-			name: "Download missing posters",
-			callback: async () => {
-				try {
-					const n = await this.posters.backfill();
-					// -1 means this invocation asked a running backfill to stop,
-					// so reporting "cached -1 posters" would be nonsense.
-					if (n < 0) {
-						new Notice("Reel: stopping after the current poster.");
-						return;
-					}
-					new Notice(`Reel: cached ${n} poster${n === 1 ? "" : "s"}.`);
-				} catch (e) {
-					new Notice(`Reel: ${redact(e)}`);
-				}
-			},
-		});
 
-		this.addCommand({
+		this.tools.push({
 			id: "backfill-headshots",
 			name: "Download missing headshots",
 			callback: async () => {
@@ -764,19 +599,8 @@ export default class ReelPlugin extends Plugin {
 			},
 		});
 
-		this.addCommand({
-			id: "prune-posters",
-			name: "Remove posters for deleted titles",
-			callback: async () => {
-				try {
-					await this.prunePosters();
-				} catch (e) {
-					new Notice(`Reel: ${redact(e)}`);
-				}
-			},
-		});
 
-		this.addCommand({
+		this.tools.push({
 			id: "import-legacy",
 			name: "Import notes from another tracker",
 			callback: async () => {
@@ -818,21 +642,8 @@ export default class ReelPlugin extends Plugin {
 			},
 		});
 
-		this.addCommand({
-			id: "enrich-current",
-			name: "Fetch ratings and content notes for this title",
-			checkCallback: (checking) =>
-				this.withEntry(checking, (entry, file) => {
-					const run = () =>
-						void this.notes
-							.enrich(file, { title: entry.title, year: entry.year ?? entry.firstAirYear, imdbId: entry.imdbId })
-							.then(() => new Notice("Reel: enrichment done."))
-							.catch((e) => reportFailure(e, { context: "Enrichment failed", retry: run }));
-					run();
-				}),
-		});
 
-		this.addCommand({
+		this.tools.push({
 			id: "enrich-all",
 			name: "Fetch ratings and content notes for the whole library",
 			callback: async () => {
@@ -858,7 +669,7 @@ export default class ReelPlugin extends Plugin {
 					for (const [i, entry] of rows.entries()) {
 						if (this.cancelEnrich) break;
 						notice.setMessage(
-							`Reel: enriching ${i + 1} of ${rows.length}… (run the command again to stop)`
+							`Reel: enriching ${i + 1} of ${rows.length}… (press Run again to stop)`
 						);
 						const file = this.app.vault.getAbstractFileByPath(entry.path);
 						if (!(file instanceof TFile)) continue;
@@ -884,7 +695,7 @@ export default class ReelPlugin extends Plugin {
 			},
 		});
 
-		this.addCommand({
+		this.tools.push({
 			id: "create-bases",
 			name: "Create starter Bases views",
 			callback: async () => {
@@ -912,7 +723,7 @@ export default class ReelPlugin extends Plugin {
 			},
 		});
 
-		this.addCommand({
+		this.tools.push({
 			id: "lock-key",
 			name: "Lock the API keys",
 			checkCallback: (checking) => {
@@ -925,7 +736,7 @@ export default class ReelPlugin extends Plugin {
 			},
 		});
 
-		this.addCommand({
+		this.tools.push({
 			id: "rebuild-index",
 			name: "Rebuild the library index",
 			callback: () => {

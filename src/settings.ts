@@ -367,6 +367,19 @@ interface SectionSpec {
 	cls?: string;
 }
 
+/** One line under each button in Maintenance. */
+const TOOL_HELP: Record<string, string> = {
+	"whats-new": "Read what changed in each version.",
+	"backfill-headshots": "Get photos for cast and crew that have none.",
+	"import-legacy": "Convert notes made by another movie tracker. Asks first.",
+	"enrich-all": "Get ratings and content notes for titles that have none.",
+	"create-bases": "Add ready-made table views to your film folder.",
+	"lock-key": "Ask for your passphrase again before keys are used.",
+	"rebuild-index": "Read every title again if something looks out of date.",
+	"copy-ui-snapshot-delayed": "For a bug report. Copies the screen as text after ten seconds.",
+	"copy-layout-diagnostics": "For a bug report. Copies the pane's size and layout.",
+};
+
 export class ReelSettingTab extends PluginSettingTab {
 	constructor(app: App, private plugin: ReelPlugin) {
 		super(app, plugin);
@@ -2560,6 +2573,20 @@ export class ReelSettingTab extends PluginSettingTab {
 					this.display();
 				})
 			);
+
+		for (const tool of this.plugin.tools) {
+			// A tool that does not apply right now says so by declining the check.
+			if (tool.checkCallback && !tool.checkCallback(true)) continue;
+			new Setting(maint)
+				.setName(tool.name)
+				.setDesc(TOOL_HELP[tool.id] ?? "")
+				.addButton((b) =>
+					b.setButtonText("Run").onClick(() => {
+						if (tool.callback) tool.callback();
+						else tool.checkCallback?.(false);
+					})
+				);
+		}
 
 		new Setting(maint)
 			.setName("Clear cached responses")

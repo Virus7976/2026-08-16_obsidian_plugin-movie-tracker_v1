@@ -48,6 +48,7 @@ export function renderStars(parent: HTMLElement, opts: StarsOptions = {}): HTMLE
 
 		star.setAttr("role", "button");
 		star.setAttr("tabindex", "0");
+		star.setAttr("aria-label", `${i} star${i === 1 ? "" : "s"}`);
 
 		const pick = (clientX: number) => {
 			const rect = star.getBoundingClientRect();
@@ -67,8 +68,9 @@ export function renderStars(parent: HTMLElement, opts: StarsOptions = {}): HTMLE
 		star.addEventListener("keydown", (e) => {
 			if (e.key !== "Enter" && e.key !== " ") return;
 			e.preventDefault();
+			// Enter on a star: whole, again for the half below it, again to clear.
 			const rect = star.getBoundingClientRect();
-			pick(rect.left + rect.width * 0.75);
+			pick(rect.left + rect.width * (value === i || value === i - 0.5 ? 0.25 : 0.75));
 		});
 	}
 

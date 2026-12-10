@@ -15,6 +15,7 @@
  * is the worst question a tracker can leave you asking.
  */
 
+import { keepFocus } from "./keys";
 import { Menu, Notice, TFile, setIcon } from "obsidian";
 import type ReelPlugin from "../main";
 import type {
@@ -116,7 +117,10 @@ export class DetailScreen {
 
 	/** Repaint using the current entry, without re-reading the index. */
 	private rerender(): void {
-		if (this.rootEl) this.render(this.rootEl);
+		if (!this.rootEl) return;
+		const refocus = keepFocus(this.rootEl);
+		this.render(this.rootEl);
+		refocus();
 	}
 
 	/**
@@ -1527,7 +1531,7 @@ export class DetailScreen {
 		for (const s of e.seasons) {
 			const total = s.total ?? 0;
 			const seen = rangeCount(s.watched);
-			const pill = strip.createDiv({ cls: "reel-season-pill" });
+			const pill = strip.createDiv({ cls: "reel-season-pill", attr: { role: "button", tabindex: "0" } });
 			pill.createSpan({ cls: "reel-season-n", text: `S${s.n}` });
 			const countEl = pill.createSpan({ cls: "reel-dim", text: total ? `${seen}/${total}` : String(seen) });
 			this.pills.set(s.n, { el: pill, count: countEl, total });

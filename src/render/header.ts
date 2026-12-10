@@ -170,7 +170,7 @@ function buildCard(plugin: ReelPlugin, card: HTMLElement, entry: Entry, file: TF
 		for (const s of entry.seasons) {
 			const total = (s as { total?: number }).total ?? 0;
 			const seen = rangeCount(s.watched);
-			const pill = strip.createDiv({ cls: "reel-season-pill" });
+			const pill = strip.createDiv({ cls: "reel-season-pill", attr: { role: "button", tabindex: "0" } });
 			pill.createSpan({ cls: "reel-season-n", text: `S${s.n}` });
 			pill.createSpan({ cls: "reel-dim", text: total ? `${seen}/${total}` : String(seen) });
 			if (total && seen >= total) pill.addClass("is-complete");

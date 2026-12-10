@@ -501,6 +501,7 @@
         continue;
       star.setAttr("role", "button");
       star.setAttr("tabindex", "0");
+      star.setAttr("aria-label", `${i} star${i === 1 ? "" : "s"}`);
       const pick = (clientX) => {
         const rect = star.getBoundingClientRect();
         const isLeftHalf = clientX - rect.left < rect.width / 2;
@@ -516,7 +517,7 @@
           return;
         e.preventDefault();
         const rect = star.getBoundingClientRect();
-        pick(rect.left + rect.width * 0.75);
+        pick(rect.left + rect.width * (value === i || value === i - 0.5 ? 0.25 : 0.75));
       });
     }
     paint();
@@ -3073,6 +3074,7 @@ ${body}
       e.preventDefault();
       open2(e.clientX, e.clientY);
     });
+    el.addEventListener("keydown", () => held = false);
     el.addEventListener(
       "click",
       (e) => {
@@ -5033,6 +5035,7 @@ ${body}
             timer = null;
           });
         }
+        row.addEventListener("keydown", () => held = false);
         row.addEventListener("contextmenu", (e) => {
           e.preventDefault();
           menuAt(e.clientX, e.clientY);
@@ -5396,7 +5399,7 @@ ${body}
     watchRow(entry) {
       const row = createDiv({ cls: "reel-upnext-row reel-watch-row" });
       row.dataset.reelPath = entry.path;
-      const thumb = row.createDiv({ cls: "reel-upnext-thumb" });
+      const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}` } });
       this.plugin.posters.attach(thumb, entry);
       const open2 = () => void this.plugin.openDetail(entry);
       thumb.addEventListener("click", open2);
@@ -5440,7 +5443,7 @@ ${body}
       const row = createDiv({ cls: "reel-upnext-row" });
       row.dataset.reelPath = entry.path;
       onHold(this.plugin, row, entry);
-      const thumb = row.createDiv({ cls: "reel-upnext-thumb" });
+      const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}` } });
       this.plugin.posters.attach(thumb, entry);
       thumb.addEventListener("click", () => void this.plugin.openDetail(entry));
       const body = row.createDiv({ cls: "reel-upnext-body" });
@@ -5533,7 +5536,7 @@ ${body}
     row(entry, today) {
       const row = createDiv({ cls: "reel-upnext-row" });
       onHold(this.plugin, row, entry);
-      const thumb = row.createDiv({ cls: "reel-upnext-thumb" });
+      const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}` } });
       this.plugin.posters.attach(thumb, entry);
       const body = row.createDiv({ cls: "reel-upnext-body" });
       upnextTitle(body, entry.title);
@@ -5565,6 +5568,32 @@ ${body}
     for (let i = 0; i < count; i++)
       grid.createDiv({ cls: "reel-skel reel-skel-poster" });
     return grid;
+  }
+
+  // src/ui/keys.ts
+  var STOPS = "button, a[href], input:not([type='hidden']), select, textarea, summary, [tabindex]:not([tabindex='-1'])";
+  function stops(root) {
+    return Array.from(root.querySelectorAll(STOPS)).filter(
+      (el) => !el.disabled && el.getClientRects().length > 0 && !el.closest("[aria-hidden='true']")
+    );
+  }
+  function keepFocus(root) {
+    const active = root.ownerDocument.activeElement;
+    if (!active || active === root || !root.contains(active))
+      return () => {
+      };
+    const name = (el) => el.getAttribute("aria-label") ?? el.textContent?.trim() ?? "";
+    const label = name(active);
+    const cls = active.className;
+    const index = stops(root).indexOf(active);
+    return () => {
+      if (active.isConnected)
+        return;
+      const all2 = stops(root);
+      const same = all2.filter((el2) => name(el2) === label && el2.className === cls);
+      const el = same[0] ?? all2[Math.min(Math.max(index, 0), all2.length - 1)];
+      el?.focus({ preventScroll: true });
+    };
   }
 
   // src/ui/personSheet.ts
@@ -6344,8 +6373,11 @@ ${body}
     }
     /** Repaint using the current entry, without re-reading the index. */
     rerender() {
-      if (this.rootEl)
-        this.render(this.rootEl);
+      if (!this.rootEl)
+        return;
+      const refocus = keepFocus(this.rootEl);
+      this.render(this.rootEl);
+      refocus();
     }
     /**
      * Adopt the latest indexed version of this entry.
@@ -7555,7 +7587,7 @@ ${body}
       for (const s of e.seasons) {
         const total = s.total ?? 0;
         const seen = rangeCount(s.watched);
-        const pill = strip.createDiv({ cls: "reel-season-pill" });
+        const pill = strip.createDiv({ cls: "reel-season-pill", attr: { role: "button", tabindex: "0" } });
         pill.createSpan({ cls: "reel-season-n", text: `S${s.n}` });
         const countEl = pill.createSpan({ cls: "reel-dim", text: total ? `${seen}/${total}` : String(seen) });
         this.pills.set(s.n, { el: pill, count: countEl, total });
@@ -11207,6 +11239,17 @@ ${body}
     session: "Nothing is written to disk. Reel asks for your TMDB key the first time it needs one and forgets it when Obsidian closes, so you enter it again every time you start, on every device.",
     plain: ""
   };
+  var TOOL_HELP = {
+    "whats-new": "Read what changed in each version.",
+    "backfill-headshots": "Get photos for cast and crew that have none.",
+    "import-legacy": "Convert notes made by another movie tracker. Asks first.",
+    "enrich-all": "Get ratings and content notes for titles that have none.",
+    "create-bases": "Add ready-made table views to your film folder.",
+    "lock-key": "Ask for your passphrase again before keys are used.",
+    "rebuild-index": "Read every title again if something looks out of date.",
+    "copy-ui-snapshot-delayed": "For a bug report. Copies the screen as text after ten seconds.",
+    "copy-layout-diagnostics": "For a bug report. Copies the pane's size and layout."
+  };
   var ReelSettingTab = class extends PluginSettingTab {
     constructor(app2, plugin2) {
       super(app2, plugin2);
@@ -12558,6 +12601,18 @@ ${body}
           this.display();
         })
       );
+      for (const tool of this.plugin.tools) {
+        if (tool.checkCallback && !tool.checkCallback(true))
+          continue;
+        new Setting(maint).setName(tool.name).setDesc(TOOL_HELP[tool.id] ?? "").addButton(
+          (b) => b.setButtonText("Run").onClick(() => {
+            if (tool.callback)
+              tool.callback();
+            else
+              tool.checkCallback?.(false);
+          })
+        );
+      }
       new Setting(maint).setName("Clear cached responses").setDesc("Metadata Reel has already fetched. Clearing costs requests, not data \u2014 everything refetches on demand.").addButton(
         (b) => b.setButtonText("Clear").onClick(async () => {
           const n2 = await this.plugin.tmdb.clearCache();
@@ -13460,6 +13515,18 @@ ${body}
       blocked.push(`${el.className.split(" ")[0] || el.tagName} under ${hit.className.split(" ")[0] || hit.tagName}`);
     }
     check("controlsNotCovered", blocked.length === 0, [...new Set(blocked)].slice(0, 4).join(", "));
+    const FOCUSABLE = "button, a[href], input, select, textarea, summary, label, [tabindex]:not([tabindex='-1'])";
+    const mouseOnly = /* @__PURE__ */ new Set();
+    for (const el of view.querySelectorAll("*")) {
+      if (getComputedStyle(el).cursor !== "pointer" || !el.getClientRects().length)
+        continue;
+      if (el.closest(FOCUSABLE) || el.querySelector(FOCUSABLE))
+        continue;
+      if (el.parentElement && getComputedStyle(el.parentElement).cursor === "pointer")
+        continue;
+      mouseOnly.add(el.className.toString().split(" ")[0] || el.tagName);
+    }
+    check("keyboardReachable", mouseOnly.size === 0, [...mouseOnly].slice(0, 6).join(", "));
     const tiny = /* @__PURE__ */ new Set();
     for (const el of view.querySelectorAll("*")) {
       if (el.childElementCount || !el.textContent?.trim())
@@ -13882,6 +13949,8 @@ ${body}
     }
   };
   var plugin = {
+    tools: [{ id: "rebuild-index", name: "Rebuild the library index", callback: () => {
+    } }],
     settings: { ...DEFAULT_SETTINGS, recentSearches: ["Inside Man"] },
     app: {
       vault: {
@@ -14410,7 +14479,7 @@ ${body}
         h.createDiv({ cls: "reel-drow-reason", text: reason });
       const strip = section.createDiv({ cls: "reel-drow-strip" });
       for (const e of all.slice(0, 10)) {
-        const card = strip.createDiv({ cls: "reel-dcard" });
+        const card = strip.createDiv({ cls: "reel-dcard", attr: { tabindex: "0" } });
         plugin.posters.attach(card.createDiv({ cls: "reel-dcard-poster" }), e);
         card.createDiv({ cls: "reel-dcard-title", text: e.title });
       }
@@ -14448,7 +14517,7 @@ ${body}
     write.createSpan({ text: "Write a review" });
     const diary = root.createDiv({ cls: "reel-diary" });
     for (const e of all.slice(0, 3)) {
-      const row = diary.createDiv({ cls: "reel-diary-row" });
+      const row = diary.createDiv({ cls: "reel-diary-row", attr: { tabindex: "0" } });
       row.createDiv({ cls: "reel-diary-day", text: "4" });
       plugin.posters.attach(row.createDiv({ cls: "reel-diary-thumb" }), e);
       const body = row.createDiv({ cls: "reel-diary-body" });
@@ -14529,7 +14598,7 @@ ${body}
     const starRow = modal.createDiv({ cls: "reel-rating-row big centred" });
     const stars2 = starRow.createDiv({ cls: "reel-stars" });
     for (let i = 1; i <= 5; i++) {
-      const star = stars2.createDiv({ cls: `reel-star${i <= 4 ? " is-full" : ""}` });
+      const star = stars2.createDiv({ cls: `reel-star${i <= 4 ? " is-full" : ""}`, attr: { role: "button", tabindex: "0" } });
       star.createSpan({ cls: "reel-star-bg", text: "\u2605" });
       star.createSpan({ cls: "reel-star-fg", text: "\u2605" });
     }
