@@ -241,7 +241,7 @@ export class PersonSheet extends Modal {
 			text: "Tap for the role · press and hold for the full part",
 		});
 
-		const grid = this.contentEl.createDiv({ cls: "reel-person-credits" });
+		const grid = this.contentEl.createDiv({ cls: "reel-person-credits", attr: { "data-sidebar-jump-grid": "" } });
 		for (const c of credits.slice(0, 60)) {
 			const type = c.media_type === "tv" ? "tv" : "film";
 			const mine = this.plugin.library.byTmdbId(c.id, type);

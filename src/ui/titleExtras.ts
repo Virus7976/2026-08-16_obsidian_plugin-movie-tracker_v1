@@ -147,7 +147,7 @@ export function paintCast(plugin: ReelPlugin, slot: HTMLElement, meta: TmdbFilm 
 	 * The track already existed with the right rules on it. This was a wrapper
 	 * I failed to create, not a style I failed to write.
 	 */
-	const strip = slot.createDiv({ cls: "reel-caststrip" }).createDiv({ cls: "reel-caststrip-track" });
+	const strip = slot.createDiv({ cls: "reel-caststrip" }).createDiv({ cls: "reel-caststrip-track", attr: { "data-sidebar-jump-grid": "" } });
 	for (const person of cast) {
 		const card = strip.createDiv({ cls: "reel-castcard" });
 		const face = card.createDiv({ cls: "reel-castface" });

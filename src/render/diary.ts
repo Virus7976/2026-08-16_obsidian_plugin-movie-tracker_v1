@@ -189,7 +189,8 @@ export function paintDiaryRows(
 
 	for (const v of rows) {
 		const month = v.date.slice(0, 7);
-		if (month !== currentMonth) {
+		const newMonth = month !== currentMonth;
+		if (newMonth) {
 			currentMonth = month;
 			currentDay = "";
 			const [y, m] = month.split("-");
@@ -203,6 +204,8 @@ export function paintDiaryRows(
 		}
 
 		const row = list.createDiv({ cls: "reel-diary-row" });
+		// { and } jump from month to month.
+		if (newMonth) row.setAttr("data-sidebar-jump-group", "");
 		// The day number, the poster and the stars are all visual, so without
 		// this there is nothing for a screen reader to announce.
 		row.setAttr("role", "button");

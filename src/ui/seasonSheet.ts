@@ -87,7 +87,7 @@ export class SeasonSheet extends Modal {
 
 		for (const ep of this.episodes) {
 			const n = ep.episode_number;
-			const row = listEl.createDiv({ cls: "reel-episode" });
+			const row = listEl.createDiv({ cls: "reel-episode", attr: { "data-sidebar-jump-row": "" } });
 			rows.set(n, row);
 
 			// Tick zone: its own target, so tapping it can't be read as a

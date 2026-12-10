@@ -943,7 +943,7 @@ function feed(root: HTMLElement): void {
 		const h = section.createDiv({ cls: "reel-drow-head" });
 		h.createDiv({ cls: "reel-drow-title", text: title });
 		if (reason) h.createDiv({ cls: "reel-drow-reason", text: reason });
-		const strip = section.createDiv({ cls: "reel-drow-strip" });
+		const strip = section.createDiv({ cls: "reel-drow-strip", attr: { "data-sidebar-jump-grid": "" } });
 		for (const e of all.slice(0, 10)) {
 			const card = strip.createDiv({ cls: "reel-dcard", attr: { tabindex: "0" } });
 			plugin.posters.attach(card.createDiv({ cls: "reel-dcard-poster" }), e);

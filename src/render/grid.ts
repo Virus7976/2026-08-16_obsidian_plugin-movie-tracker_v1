@@ -93,6 +93,8 @@ function wireCell(plugin: ReelPlugin, cell: HTMLElement, entry: Entry, onSelect?
 
 	cell.addEventListener("keydown", (e) => {
 		if (e.key !== "Enter") return;
+		// Handled here, so the shared key listener does not open it a second time.
+		e.preventDefault();
 		if (onSelect) {
 			onSelect(entry);
 			return;
@@ -128,7 +130,7 @@ function describe(el: HTMLElement, entry: Entry): void {
 }
 
 export function renderPosterGrid(plugin: ReelPlugin, el: HTMLElement, rows: Entry[], onSelect?: (e: Entry) => void): void {
-	const grid = el.createDiv({ cls: "reel-grid" });
+	const grid = el.createDiv({ cls: "reel-grid", attr: { "data-sidebar-jump-grid": "" } });
 	for (const entry of rows) {
 		const cell = grid.createDiv({ cls: "reel-cell" });
 		cell.dataset.reelPath = entry.path;

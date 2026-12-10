@@ -36,6 +36,7 @@ export interface RelatedOptions {
 
 export function paintRelatedFeed(plugin: ReelPlugin, el: HTMLElement, opts: RelatedOptions): void {
 	const list = el.createDiv({ cls: opts.layout === "grid" ? "reel-related" : "reel-related reel-morelike" });
+	list.setAttr("data-sidebar-jump-grid", "");
 	const seen = new Set<number>([opts.tmdbId]);
 	let sources: Source[] = ["recommendations", "similar"];
 	let page = 1;

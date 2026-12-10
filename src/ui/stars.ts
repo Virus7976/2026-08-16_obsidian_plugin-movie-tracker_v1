@@ -27,6 +27,11 @@ export function renderStars(parent: HTMLElement, opts: StarsOptions = {}): HTMLE
 	if (opts.readonly) root.addClass("is-readonly");
 	if (opts.compact) root.addClass("is-compact");
 	let value = opts.value != null ? clampRating(opts.value) : undefined;
+	// One stop for j and k, unless it already sits in a row that is one.
+	if (!opts.readonly && !parent.closest("[data-sidebar-jump-row]")) {
+		root.setAttr("data-sidebar-jump-row", "");
+		root.setAttr("data-sidebar-jump-step", "");
+	}
 
 	const paint = () => {
 		root.setAttr("aria-label", value ? `${value} out of 5` : "No rating");
@@ -50,6 +55,11 @@ export function renderStars(parent: HTMLElement, opts: StarsOptions = {}): HTMLE
 		star.setAttr("tabindex", "0");
 		star.setAttr("aria-label", `${i} star${i === 1 ? "" : "s"}`);
 
+		/** From a key: whole, again for the half below it, again to clear. */
+		const keyPoint = (): number => {
+			const rect = star.getBoundingClientRect();
+			return rect.left + rect.width * (value === i || value === i - 0.5 ? 0.25 : 0.75);
+		};
 		const pick = (clientX: number) => {
 			const rect = star.getBoundingClientRect();
 			const isLeftHalf = clientX - rect.left < rect.width / 2;
@@ -64,13 +74,12 @@ export function renderStars(parent: HTMLElement, opts: StarsOptions = {}): HTMLE
 			opts.onChange?.(value);
 		};
 
-		star.addEventListener("click", (e) => pick(e.clientX));
+		// A click with no pointer behind it (another plugin's Enter) has no side of the star.
+		star.addEventListener("click", (e) => pick(e.detail === 0 ? keyPoint() : e.clientX));
 		star.addEventListener("keydown", (e) => {
 			if (e.key !== "Enter" && e.key !== " ") return;
 			e.preventDefault();
-			// Enter on a star: whole, again for the half below it, again to clear.
-			const rect = star.getBoundingClientRect();
-			pick(rect.left + rect.width * (value === i || value === i - 0.5 ? 0.25 : 0.75));
+			pick(keyPoint());
 		});
 	}
 

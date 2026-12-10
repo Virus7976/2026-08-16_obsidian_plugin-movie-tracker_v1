@@ -151,7 +151,7 @@ export class DetailScreen {
 
 		/* ---- top bar --------------------------------------------------- */
 		const bar = container.createDiv({ cls: "reel-detail-bar" });
-		const back = bar.createEl("button", { cls: "reel-btn reel-back" });
+		const back = bar.createEl("button", { cls: "reel-btn reel-back", attr: { "data-sidebar-jump-back": "" } });
 		setIcon(back.createSpan(), "arrow-left");
 		back.createSpan({ text: this.backLabel });
 		back.addEventListener("click", () => this.onBack());
@@ -497,7 +497,7 @@ export class DetailScreen {
 		};
 
 		tabs.forEach((t, i) => {
-			const b = bar.createEl("button", { cls: "reel-facet-tab", text: t.label, attr: { type: "button" } });
+			const b = bar.createEl("button", { cls: "reel-facet-tab", text: t.label, attr: { type: "button", "data-sidebar-jump-tab": "" } });
 			buttons.push(b);
 			b.addEventListener("click", () => show(i));
 		});
@@ -571,7 +571,7 @@ export class DetailScreen {
 		head.createSpan({ cls: "reel-facet-label", text: "Top cast" });
 		head.createSpan({ cls: "reel-dim", text: String(cast.length) });
 
-		const strip = box.createDiv({ cls: "reel-caststrip-track" });
+		const strip = box.createDiv({ cls: "reel-caststrip-track", attr: { "data-sidebar-jump-grid": "" } });
 		for (const p of cast.slice(0, 12)) {
 			const cell = strip.createDiv({ cls: "reel-caststrip-cell" });
 			cell.setAttr("role", "button");
@@ -1607,7 +1607,7 @@ export class DetailScreen {
 
 		for (const ep of episodes) {
 			const n = ep.episode_number;
-			const epRow = listEl.createDiv({ cls: "reel-episode" });
+			const epRow = listEl.createDiv({ cls: "reel-episode", attr: { "data-sidebar-jump-row": "" } });
 			epRow.toggleClass("is-watched", watched.has(n));
 
 			const tick = epRow.createDiv({ cls: "reel-episode-tick" });

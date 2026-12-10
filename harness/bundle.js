@@ -483,6 +483,10 @@
     if (opts.compact)
       root.addClass("is-compact");
     let value = opts.value != null ? clampRating(opts.value) : void 0;
+    if (!opts.readonly && !parent.closest("[data-sidebar-jump-row]")) {
+      root.setAttr("data-sidebar-jump-row", "");
+      root.setAttr("data-sidebar-jump-step", "");
+    }
     const paint = () => {
       root.setAttr("aria-label", value ? `${value} out of 5` : "No rating");
       root.findAll(".reel-star").forEach((star, i) => {
@@ -502,6 +506,10 @@
       star.setAttr("role", "button");
       star.setAttr("tabindex", "0");
       star.setAttr("aria-label", `${i} star${i === 1 ? "" : "s"}`);
+      const keyPoint = () => {
+        const rect = star.getBoundingClientRect();
+        return rect.left + rect.width * (value === i || value === i - 0.5 ? 0.25 : 0.75);
+      };
       const pick = (clientX) => {
         const rect = star.getBoundingClientRect();
         const isLeftHalf = clientX - rect.left < rect.width / 2;
@@ -511,13 +519,12 @@
         haptic("tick");
         opts.onChange?.(value);
       };
-      star.addEventListener("click", (e) => pick(e.clientX));
+      star.addEventListener("click", (e) => pick(e.detail === 0 ? keyPoint() : e.clientX));
       star.addEventListener("keydown", (e) => {
         if (e.key !== "Enter" && e.key !== " ")
           return;
         e.preventDefault();
-        const rect = star.getBoundingClientRect();
-        pick(rect.left + rect.width * (value === i || value === i - 0.5 ? 0.25 : 0.75));
+        pick(keyPoint());
       });
     }
     paint();
@@ -2334,7 +2341,7 @@ ${body}
     const cast = (credits?.cast ?? []).slice(0, 12);
     if (!cast.length)
       return;
-    const strip = slot.createDiv({ cls: "reel-caststrip" }).createDiv({ cls: "reel-caststrip-track" });
+    const strip = slot.createDiv({ cls: "reel-caststrip" }).createDiv({ cls: "reel-caststrip-track", attr: { "data-sidebar-jump-grid": "" } });
     for (const person of cast) {
       const card = strip.createDiv({ cls: "reel-castcard" });
       const face = card.createDiv({ cls: "reel-castface" });
@@ -3218,7 +3225,8 @@ ${body}
     }
     for (const v of rows2) {
       const month = v.date.slice(0, 7);
-      if (month !== currentMonth) {
+      const newMonth = month !== currentMonth;
+      if (newMonth) {
         currentMonth = month;
         currentDay = "";
         const [y, m] = month.split("-");
@@ -3231,6 +3239,8 @@ ${body}
         }
       }
       const row = list2.createDiv({ cls: "reel-diary-row" });
+      if (newMonth)
+        row.setAttr("data-sidebar-jump-group", "");
       row.setAttr("role", "button");
       row.setAttr("tabindex", "0");
       row.setAttr(
@@ -3650,6 +3660,7 @@ ${body}
     cell.addEventListener("keydown", (e) => {
       if (e.key !== "Enter")
         return;
+      e.preventDefault();
       if (onSelect) {
         onSelect(entry);
         return;
@@ -3674,7 +3685,7 @@ ${body}
     el.setAttr("aria-label", bits.join(", "));
   }
   function renderPosterGrid(plugin2, el, rows2, onSelect) {
-    const grid = el.createDiv({ cls: "reel-grid" });
+    const grid = el.createDiv({ cls: "reel-grid", attr: { "data-sidebar-jump-grid": "" } });
     for (const entry of rows2) {
       const cell = grid.createDiv({ cls: "reel-cell" });
       cell.dataset.reelPath = entry.path;
@@ -4924,7 +4935,7 @@ ${body}
       listEl.empty();
       for (const ep of this.episodes) {
         const n2 = ep.episode_number;
-        const row = listEl.createDiv({ cls: "reel-episode" });
+        const row = listEl.createDiv({ cls: "reel-episode", attr: { "data-sidebar-jump-row": "" } });
         rows2.set(n2, row);
         const tick = row.createDiv({ cls: "reel-episode-tick" });
         tick.createSpan({ text: "\u2713" });
@@ -5766,7 +5777,7 @@ ${body}
         cls: "reel-person-hint",
         text: "Tap for the role \xB7 press and hold for the full part"
       });
-      const grid = this.contentEl.createDiv({ cls: "reel-person-credits" });
+      const grid = this.contentEl.createDiv({ cls: "reel-person-credits", attr: { "data-sidebar-jump-grid": "" } });
       for (const c of credits.slice(0, 60)) {
         const type = c.media_type === "tv" ? "tv" : "film";
         const mine = this.plugin.library.byTmdbId(c.id, type);
@@ -6045,6 +6056,7 @@ ${body}
   var CAP = 240;
   function paintRelatedFeed(plugin2, el, opts) {
     const list2 = el.createDiv({ cls: opts.layout === "grid" ? "reel-related" : "reel-related reel-morelike" });
+    list2.setAttr("data-sidebar-jump-grid", "");
     const seen = /* @__PURE__ */ new Set([opts.tmdbId]);
     let sources = ["recommendations", "similar"];
     let page = 1;
@@ -6404,7 +6416,7 @@ ${body}
       const e = this.entry;
       const isTv = e.type === "tv";
       const bar = container.createDiv({ cls: "reel-detail-bar" });
-      const back = bar.createEl("button", { cls: "reel-btn reel-back" });
+      const back = bar.createEl("button", { cls: "reel-btn reel-back", attr: { "data-sidebar-jump-back": "" } });
       setIcon(back.createSpan(), "arrow-left");
       back.createSpan({ text: this.backLabel });
       back.addEventListener("click", () => this.onBack());
@@ -6641,7 +6653,7 @@ ${body}
         buttons[i]?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
       };
       tabs.forEach((t, i) => {
-        const b = bar.createEl("button", { cls: "reel-facet-tab", text: t.label, attr: { type: "button" } });
+        const b = bar.createEl("button", { cls: "reel-facet-tab", text: t.label, attr: { type: "button", "data-sidebar-jump-tab": "" } });
         buttons.push(b);
         b.addEventListener("click", () => show(i));
       });
@@ -6707,7 +6719,7 @@ ${body}
       const head = box.createDiv({ cls: "reel-caststrip-head" });
       head.createSpan({ cls: "reel-facet-label", text: "Top cast" });
       head.createSpan({ cls: "reel-dim", text: String(cast.length) });
-      const strip = box.createDiv({ cls: "reel-caststrip-track" });
+      const strip = box.createDiv({ cls: "reel-caststrip-track", attr: { "data-sidebar-jump-grid": "" } });
       for (const p of cast.slice(0, 12)) {
         const cell = strip.createDiv({ cls: "reel-caststrip-cell" });
         cell.setAttr("role", "button");
@@ -7660,7 +7672,7 @@ ${body}
       });
       for (const ep of episodes) {
         const n2 = ep.episode_number;
-        const epRow = listEl.createDiv({ cls: "reel-episode" });
+        const epRow = listEl.createDiv({ cls: "reel-episode", attr: { "data-sidebar-jump-row": "" } });
         epRow.toggleClass("is-watched", watched.has(n2));
         const tick = epRow.createDiv({ cls: "reel-episode-tick" });
         tick.createSpan({ text: "\u2713" });
@@ -8808,7 +8820,7 @@ ${body}
       head.createDiv({ cls: "reel-drow-title", text: row.title });
       if (row.reason)
         head.createDiv({ cls: "reel-drow-reason", text: row.reason });
-      const strip = section.createDiv({ cls: "reel-drow-strip" });
+      const strip = section.createDiv({ cls: "reel-drow-strip", attr: { "data-sidebar-jump-grid": "" } });
       for (const item of items)
         strip.appendChild(this.card(item, container));
       const key = row.title;
@@ -8991,7 +9003,7 @@ ${body}
       head.createDiv({ cls: "reel-drow-title", text: row.source.title });
       if (row.source.reason)
         head.createDiv({ cls: "reel-drow-reason", text: row.source.reason });
-      const strip = section.createDiv({ cls: "reel-drow-strip" });
+      const strip = section.createDiv({ cls: "reel-drow-strip", attr: { "data-sidebar-jump-grid": "" } });
       for (const item of items)
         strip.appendChild(this.card(item, container));
       const key = row.source.title;
@@ -9134,7 +9146,7 @@ ${body}
         });
         return;
       }
-      const grid = container.createDiv({ cls: "reel-dgrid" });
+      const grid = container.createDiv({ cls: "reel-dgrid", attr: { "data-sidebar-jump-grid": "" } });
       for (const item of items)
         grid.appendChild(this.card(item, container));
       this.paintSearchSentinel(container, grid, count);
@@ -9151,7 +9163,7 @@ ${body}
       if (!this.searchPeople.length)
         return;
       container.createDiv({ cls: "reel-block-title", text: "People" });
-      const strip = container.createDiv({ cls: "reel-caststrip is-people" }).createDiv({ cls: "reel-caststrip-track" });
+      const strip = container.createDiv({ cls: "reel-caststrip is-people" }).createDiv({ cls: "reel-caststrip-track", attr: { "data-sidebar-jump-grid": "" } });
       for (const p of this.searchPeople) {
         const name = (p.name ?? "").trim();
         if (!name)
@@ -9328,7 +9340,7 @@ ${body}
         });
         return;
       }
-      const grid = container.createDiv({ cls: "reel-dgrid" });
+      const grid = container.createDiv({ cls: "reel-dgrid", attr: { "data-sidebar-jump-grid": "" } });
       for (const item of items)
         grid.appendChild(this.card(item, container));
       if (!this.exhausted) {
@@ -9391,8 +9403,10 @@ ${body}
         openPreview();
       });
       posterEl.addEventListener("keydown", (e) => {
-        if (e.key === "Enter")
-          openPreview();
+        if (e.key !== "Enter")
+          return;
+        e.preventDefault();
+        openPreview();
       });
       const openMenu = (x, y) => {
         const menu = new Menu();
@@ -9481,7 +9495,8 @@ ${body}
         card.createDiv({ cls: "reel-dcard-year", text: String(year2) });
       const corner = posterEl.createEl("button", {
         cls: "reel-dcard-add",
-        attr: { type: "button", "aria-label": `Add ${title} to your watchlist` }
+        // The keyboard stops on the poster; its menu (m) has these choices.
+        attr: { type: "button", "aria-label": `Add ${title} to your watchlist`, "data-sidebar-jump-ignore": "" }
       });
       setIcon(corner, "plus");
       corner.addEventListener("click", (e) => {
@@ -9494,7 +9509,7 @@ ${body}
           this.retire(card);
         })();
       });
-      const actions = card.createDiv({ cls: "reel-dcard-actions" });
+      const actions = card.createDiv({ cls: "reel-dcard-actions", attr: { "data-sidebar-jump-ignore": "" } });
       const button = (icon, label, cls, fn) => {
         const b = actions.createEl("button", { cls: `reel-dcard-btn ${cls}` });
         setIcon(b, icon);
@@ -9751,7 +9766,7 @@ ${body}
       if (!cast.length)
         return;
       slot.createDiv({ cls: "reel-block-title", text: "Cast" });
-      const strip = slot.createDiv({ cls: "reel-caststrip" }).createDiv({ cls: "reel-caststrip-track" });
+      const strip = slot.createDiv({ cls: "reel-caststrip" }).createDiv({ cls: "reel-caststrip-track", attr: { "data-sidebar-jump-grid": "" } });
       for (const p of cast) {
         const cell = strip.createDiv({ cls: "reel-caststrip-cell" });
         const shot = cell.createDiv({ cls: "reel-caststrip-shot" });
@@ -10226,7 +10241,7 @@ ${body}
         void this.explainEmpty(el);
         return;
       }
-      const grid = el.createDiv({ cls: "reel-recipe-results" });
+      const grid = el.createDiv({ cls: "reel-recipe-results", attr: { "data-sidebar-jump-grid": "" } });
       for (const row of this.results.slice(0, 40)) {
         const item = row.item;
         const title = item.title ?? item.name ?? "Untitled";
@@ -14477,7 +14492,7 @@ ${body}
       h.createDiv({ cls: "reel-drow-title", text: title });
       if (reason)
         h.createDiv({ cls: "reel-drow-reason", text: reason });
-      const strip = section.createDiv({ cls: "reel-drow-strip" });
+      const strip = section.createDiv({ cls: "reel-drow-strip", attr: { "data-sidebar-jump-grid": "" } });
       for (const e of all.slice(0, 10)) {
         const card = strip.createDiv({ cls: "reel-dcard", attr: { tabindex: "0" } });
         plugin.posters.attach(card.createDiv({ cls: "reel-dcard-poster" }), e);

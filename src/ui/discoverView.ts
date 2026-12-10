@@ -862,7 +862,7 @@ export class DiscoverScreen {
 		head.createDiv({ cls: "reel-drow-title", text: row.title });
 		if (row.reason) head.createDiv({ cls: "reel-drow-reason", text: row.reason });
 
-		const strip = section.createDiv({ cls: "reel-drow-strip" });
+		const strip = section.createDiv({ cls: "reel-drow-strip", attr: { "data-sidebar-jump-grid": "" } });
 		for (const item of items) strip.appendChild(this.card(item, container));
 
 		// Remember where this shelf was scrolled to, and put it back after any
@@ -1065,7 +1065,7 @@ export class DiscoverScreen {
 		head.createDiv({ cls: "reel-drow-title", text: row.source.title });
 		if (row.source.reason) head.createDiv({ cls: "reel-drow-reason", text: row.source.reason });
 
-		const strip = section.createDiv({ cls: "reel-drow-strip" });
+		const strip = section.createDiv({ cls: "reel-drow-strip", attr: { "data-sidebar-jump-grid": "" } });
 		for (const item of items) strip.appendChild(this.card(item, container));
 
 		// Remember where this shelf was scrolled to, and put it back after any
@@ -1247,7 +1247,7 @@ export class DiscoverScreen {
 			return;
 		}
 
-		const grid = container.createDiv({ cls: "reel-dgrid" });
+		const grid = container.createDiv({ cls: "reel-dgrid", attr: { "data-sidebar-jump-grid": "" } });
 		for (const item of items) grid.appendChild(this.card(item, container));
 		this.paintSearchSentinel(container, grid, count);
 	}
@@ -1265,7 +1265,7 @@ export class DiscoverScreen {
 		container.createDiv({ cls: "reel-block-title", text: "People" });
 		const strip = container
 			.createDiv({ cls: "reel-caststrip is-people" })
-			.createDiv({ cls: "reel-caststrip-track" });
+			.createDiv({ cls: "reel-caststrip-track", attr: { "data-sidebar-jump-grid": "" } });
 		for (const p of this.searchPeople) {
 			const name = (p.name ?? "").trim();
 			if (!name) continue;
@@ -1491,7 +1491,7 @@ export class DiscoverScreen {
 			return;
 		}
 
-		const grid = container.createDiv({ cls: "reel-dgrid" });
+		const grid = container.createDiv({ cls: "reel-dgrid", attr: { "data-sidebar-jump-grid": "" } });
 		for (const item of items) grid.appendChild(this.card(item, container));
 
 		// One page is twenty titles, which runs out quickly once you've
@@ -1567,7 +1567,9 @@ export class DiscoverScreen {
 			openPreview();
 		});
 		posterEl.addEventListener("keydown", (e) => {
-			if (e.key === "Enter") openPreview();
+			if (e.key !== "Enter") return;
+			e.preventDefault();
+			openPreview();
 		});
 
 		// Press and hold, or right-click: the same choices as the three buttons,
@@ -1677,7 +1679,8 @@ export class DiscoverScreen {
 		// press-and-hold away. On a wide pane the three buttons sit under it.
 		const corner = posterEl.createEl("button", {
 			cls: "reel-dcard-add",
-			attr: { type: "button", "aria-label": `Add ${title} to your watchlist` },
+			// The keyboard stops on the poster; its menu (m) has these choices.
+			attr: { type: "button", "aria-label": `Add ${title} to your watchlist`, "data-sidebar-jump-ignore": "" },
 		});
 		setIcon(corner, "plus");
 		corner.addEventListener("click", (e) => {
@@ -1693,7 +1696,7 @@ export class DiscoverScreen {
 
 		// The three decisions, inline. Opening a sheet to say "no" is the
 		// wrong cost for the commonest answer.
-		const actions = card.createDiv({ cls: "reel-dcard-actions" });
+		const actions = card.createDiv({ cls: "reel-dcard-actions", attr: { "data-sidebar-jump-ignore": "" } });
 
 		const button = (icon: string, label: string, cls: string, fn: () => Promise<void> | void) => {
 			const b = actions.createEl("button", { cls: `reel-dcard-btn ${cls}` });
@@ -2053,7 +2056,7 @@ export class PreviewSheet extends Modal {
 		// The track is where the flex row lives — appending cells straight into
 		// `.reel-caststrip` gave one cell per line and a screen of blank space
 		// beside them.
-		const strip = slot.createDiv({ cls: "reel-caststrip" }).createDiv({ cls: "reel-caststrip-track" });
+		const strip = slot.createDiv({ cls: "reel-caststrip" }).createDiv({ cls: "reel-caststrip-track", attr: { "data-sidebar-jump-grid": "" } });
 		for (const p of cast) {
 			const cell = strip.createDiv({ cls: "reel-caststrip-cell" });
 			const shot = cell.createDiv({ cls: "reel-caststrip-shot" });

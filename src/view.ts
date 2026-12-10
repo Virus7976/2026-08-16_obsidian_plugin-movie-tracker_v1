@@ -600,6 +600,8 @@ export class ReelView extends ItemView {
 			// aria-current, not aria-pressed: this is "which screen am I on",
 			// and a tab announced as "pressed" describes the wrong thing.
 			setSelected(el, el.dataset.tab === this.tab, "tab");
+			// On a title page H and L belong to that page's own tabs.
+			el.toggleAttribute("data-sidebar-jump-tab", !this.detail);
 		});
 
 		// Every library change repaints, and rebuilding the body resets its

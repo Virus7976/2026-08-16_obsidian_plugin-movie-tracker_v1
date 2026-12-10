@@ -52,6 +52,16 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.71",
+		date: "2026-12-10",
+		headline: "Vim keys that move where you look.",
+		changes: [
+			{ kind: "new", text: "With Sidebar Jump 1.6.0: h j k l move around poster grids, H and L switch tabs, and q goes back." },
+			{ kind: "better", text: "Each episode and each star rating is one stop for j and k. l goes into it." },
+			{ kind: "fixed", text: "Enter on a poster no longer opens it twice." },
+		],
+	},
+	{
 		version: "0.9.70",
 		date: "2026-12-10",
 		headline: "Use all of Reel from the keyboard, with far fewer commands.",

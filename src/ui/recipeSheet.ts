@@ -427,7 +427,7 @@ export class RecipeSheet extends Modal {
 			return;
 		}
 
-		const grid = el.createDiv({ cls: "reel-recipe-results" });
+		const grid = el.createDiv({ cls: "reel-recipe-results", attr: { "data-sidebar-jump-grid": "" } });
 		for (const row of this.results.slice(0, 40)) {
 			const item = row.item;
 			const title = item.title ?? item.name ?? "Untitled";
