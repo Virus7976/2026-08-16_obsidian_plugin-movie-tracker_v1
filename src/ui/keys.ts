@@ -73,6 +73,12 @@ export function handleKey(e: KeyboardEvent, fallback: () => HTMLElement | null):
 	if (!root) return;
 
 	const key = e.key;
+	// On a title page they belong to that page's own tabs.
+	if ((key === "H" || key === "L") && root.classList.contains("reel-view") && !root.querySelector(".reel-view-body.reel-detail") && (bare || !isTyping(target))) {
+		e.preventDefault();
+		root.dispatchEvent(new CustomEvent("reel-tab", { detail: key === "L" ? 1 : -1 }));
+		return;
+	}
 	if ((key === "Enter" || key === " ") && !bare) {
 		if (target.matches(NATIVE) || !target.matches("[tabindex], [role='button']")) return;
 		e.preventDefault();
@@ -92,9 +98,12 @@ export function handleKey(e: KeyboardEvent, fallback: () => HTMLElement | null):
 	if (!all.length) return;
 	if (key === "/") {
 		const box = all.find((el) => el.tagName === "INPUT" && isTyping(el));
-		if (!box) return;
+		// The box is put away until asked for: its toolbar button opens it.
+		const button = box ? null : root.querySelector<HTMLElement>(".reel-tool-search .text-icon-button, .text-icon-button[aria-label='Search']");
+		if (!box && !button) return;
 		e.preventDefault();
-		go(box);
+		if (box) go(box);
+		else button?.click();
 		return;
 	}
 	e.preventDefault();

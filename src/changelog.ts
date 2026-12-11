@@ -52,6 +52,16 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.72",
+		date: "2026-12-10",
+		headline: "On a computer, Reel now looks like Obsidian.",
+		changes: [
+			{ kind: "better", text: "One slim toolbar like Obsidian's Bases: section, count, View, Sort, Filter, Search and New. Posters are cards like a Bases gallery. Phones and tablets are unchanged." },
+			{ kind: "better", text: "/ opens search under the toolbar, and Escape puts it away. H and L switch sections at any window size." },
+			{ kind: "fixed", text: "Opening a title from the keyboard puts you on its back button, and going back returns you to the same poster." },
+		],
+	},
+	{
 		version: "0.9.71",
 		date: "2026-12-10",
 		headline: "Vim keys that move where you look.",

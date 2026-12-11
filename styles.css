@@ -21102,3 +21102,51 @@ body:not(.is-phone) .reel-titlepage .reel-money {
 		height: 34px;
 	}
 }
+
+/* ---- Obsidian's own look, on a computer ----------------------- */
+
+.reel-view.is-native .reel-view-header { display: none; }
+.reel-view.is-native.is-search-open .reel-view-header { display: flex; padding: var(--size-4-2) var(--size-4-2) 0; border: 0; }
+.reel-view.is-native.is-search-open .reel-view-header .reel-nav-btn,
+.reel-view.is-native.is-search-open .reel-view-header .reel-omni-bar { display: none; }
+.reel-view.is-native.is-search-open .reel-view-header .reel-search-wrap { display: flex; flex: 1; }
+
+.reel-view.is-native .reel-view-filters { padding: 0; gap: 0; border: 0; }
+.reel-view.is-native .reel-toolbar { width: 100%; box-sizing: border-box; }
+.reel-view.is-native .reel-toolbar .bases-toolbar { width: 100%; flex-wrap: wrap; align-items: center; }
+.reel-view.is-native .reel-toolbar .bases-toolbar-views-menu { margin-inline-end: 0; }
+.reel-view.is-native .reel-tool-count { color: var(--text-muted); font-size: var(--font-ui-small); white-space: nowrap; margin-inline-end: auto; padding-inline-start: var(--size-4-2); }
+/* With no count, the first button after the section name takes up the space. */
+.reel-view.is-native .reel-toolbar .bases-toolbar-views-menu + .bases-toolbar-item:not(.reel-tool-count) { margin-inline-start: auto; }
+.reel-view.is-native .reel-toolbar .text-icon-button { cursor: var(--cursor); }
+.reel-view.is-native .reel-toolbar .text-icon-button:hover { background-color: var(--background-modifier-hover); }
+.reel-view.is-native .reel-tagbar { padding: var(--size-4-1) var(--size-4-2); }
+.reel-view.is-native .reel-summary { display: none; }
+
+/* A poster is a Bases card: a thin border, the cover, then the name. */
+.reel-view.is-native .reel-gridwrap { padding-top: var(--size-4-2); }
+.reel-view.is-native .reel-gridwrap:not(.is-dense) .reel-cell {
+	border-radius: var(--radius-m);
+	box-shadow: 0 0 0 1px var(--background-modifier-border);
+	overflow: hidden;
+	background: var(--background-primary);
+}
+.reel-view.is-native .reel-gridwrap:not(.is-dense) .reel-cell:hover { box-shadow: 0 0 0 1px var(--background-modifier-border-hover); }
+.reel-view.is-native .reel-gridwrap:not(.is-dense) .reel-cell:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
+.reel-view.is-native .reel-gridwrap:not(.is-dense) .reel-cell-poster { border-radius: 0; box-shadow: none; }
+.reel-view.is-native .reel-gridwrap:not(.is-dense) .reel-cell-caption { padding: var(--size-4-2); }
+.reel-view.is-native .reel-gridwrap .reel-cell:active .reel-cell-poster { transform: none; }
+/* The narrow-pane rules hide what is inside the box until it is opened their way. */
+.reel-view.is-native.is-search-open .reel-view-header.reel-view-header .reel-search-wrap > * { visibility: visible; opacity: 1; pointer-events: auto; }
+.reel-view.is-native.is-search-open .reel-view-header.reel-view-header .reel-search-wrap .reel-search-input { flex: 1; width: 100%; }
+/* As in Bases, the search box opens under the toolbar, not over it. */
+.reel-view.is-native .reel-view-filters { order: -2; }
+.reel-view.is-native.is-search-open .reel-view-header { order: -1; }
+/* Obsidian's search box draws its own magnifier, and is its normal height. */
+.reel-view.is-native.is-search-open .reel-view-header.reel-view-header .reel-search-wrap .reel-search-icon { display: none; }
+.reel-view.is-native.is-search-open .reel-view-header.reel-view-header .reel-search-wrap .reel-search-input { height: var(--input-height); min-height: var(--input-height); }
+/* The box already shows what you typed: no bubble repeating it. */
+.reel-view.is-native.is-search-open .reel-tagbar button.reel-filter-tag { display: none; }
+.reel-view.is-native.is-search-open .reel-tagbar:not(:has([role="group"])) { display: none; }
+.reel-view.is-native .reel-tagbar .reel-chip { height: 26px; min-height: 26px; border-radius: var(--radius-s); font-size: var(--font-ui-smaller); }
+.reel-view.is-native .reel-tagbar .reel-chip button { height: 26px; min-height: 26px; }

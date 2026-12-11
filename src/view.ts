@@ -26,7 +26,7 @@ import { redact } from "./secrets";
 import { renderEmpty } from "./ui/empty";
 import { paintReviews } from "./ui/reviewPane";
 import { openAsk } from "./ui/askSheet";
-import { keepFocus } from "./ui/keys";
+import { handleKey, keepFocus } from "./ui/keys";
 import { paintHero } from "./ui/hero";
 import { setSelected } from "./ui/a11y";
 import { suggestions, rememberSearch } from "./util/suggest";
@@ -136,6 +136,8 @@ export class ReelView extends ItemView {
 		this.contentEl.setAttr("data-sidebar-jump", "");
 		this.contentEl.toggleClass("is-phone", Platform.isPhone);
 		this.contentEl.toggleClass("is-mobile", Platform.isMobile);
+		// On a computer only (phones and tablets keep their own layout), the controls are Obsidian's own Bases toolbar.
+		this.contentEl.toggleClass("is-native", !Platform.isMobile);
 		// The compact layout keys off `is-narrow`, which is *measured*.
 		//
 		// Two previous attempts guessed and both were wrong. A width media
@@ -201,6 +203,13 @@ export class ReelView extends ItemView {
 		// registerDomEvent, not addEventListener: Obsidian unbinds it when the
 		// view closes, so reopening the tab can't stack duplicate handlers.
 		this.registerDomEvent(this.contentEl, "keydown", this.onKey);
+		// "/", H and L are taken here, before any listener on the page can use them up.
+		this.registerDomEvent(this.contentEl, "keydown", (ev) => {
+			if (ev.key === "/" || ev.key === "H" || ev.key === "L") handleKey(ev, () => null);
+		});
+		// H and L: the section before or after this one (sent by ui/keys.ts).
+		this.contentEl.addEventListener("reel-tab", this.stepTab);
+		this.register(() => this.contentEl.removeEventListener("reel-tab", this.stepTab));
 
 		/*
 		 * View actions, where Obsidian already draws its own.
@@ -276,7 +285,7 @@ export class ReelView extends ItemView {
 		 */
 		const nav = header.createEl("button", { cls: "reel-nav-btn", attr: { type: "button" } });
 		this.navEl = nav;
-		nav.addEventListener("click", (ev) => this.openNav(ev));
+		nav.addEventListener("click", () => this.openNav(nav));
 
 		/*
 		 * A search button in Reel's own row, not only in Obsidian's header.
@@ -312,6 +321,17 @@ export class ReelView extends ItemView {
 			this.paint();
 		});
 		this.searchEl = search;
+		// As in Bases: Escape empties the box and puts it away.
+		search.addEventListener("keydown", (ev) => {
+			if (ev.key !== "Escape" || Platform.isMobile) return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			search.value = "";
+			this.query = "";
+			this.contentEl.removeClass("is-search-open");
+			this.paint();
+			this.filterEl.querySelector<HTMLElement>(".reel-tool-search .text-icon-button")?.focus();
+		});
 		// On a wide window, Discover's search is a quick-switcher list under the
 		// field: type, arrow, Enter.
 		new DiscoverSuggest(this.plugin, search, searchWrap, () => this.tab === "discover" && this.contentEl.hasClass("is-w700"));
@@ -319,7 +339,7 @@ export class ReelView extends ItemView {
 		// second search of its own. Click, not focus: closing the modal returns
 		// focus here, and focus would open it again.
 		search.addEventListener("click", () => {
-			if (!this.contentEl.hasClass("is-w700")) {
+			if (Platform.isMobile && !this.contentEl.hasClass("is-w700")) {
 				search.blur();
 				this.openOmni();
 			}
@@ -594,7 +614,11 @@ export class ReelView extends ItemView {
 
 	private paint(): void {
 		// Runs once this redraw is done, so a keyboard user stays where they were.
-		queueMicrotask(keepFocus(this.bodyEl));
+		// Opening a title or going back is not a redraw: the cursor starts fresh there.
+		if (!this.moving) {
+			queueMicrotask(keepFocus(this.bodyEl));
+			queueMicrotask(keepFocus(this.filterEl));
+		}
 
 		this.contentEl.findAll(".reel-tab").forEach((el) => {
 			// aria-current, not aria-pressed: this is "which screen am I on",
@@ -747,6 +771,7 @@ export class ReelView extends ItemView {
 			// something here too. It searches TMDB, which is the only sensible
 			// reading of a query on a screen about titles you do not own.
 			this.discoverScreen.query = this.query;
+			if (!Platform.isMobile) this.paintToolbar({ sort: false, filter: false });
 			this.discoverScreen.render(this.bodyEl);
 		} else if (this.tab === "rate") {
 			if (!this.rateScreen) this.rateScreen = new RateScreen(this.plugin);
@@ -836,7 +861,7 @@ export class ReelView extends ItemView {
 	 * behaviour and the safe-area handling rather than reimplementing three
 	 * things that are easy to get subtly wrong on a phone.
 	 */
-	private openNav(ev: MouseEvent): void {
+	private openNav(el: HTMLElement): void {
 		const menu = new Menu();
 		for (const t of TABS) {
 			menu.addItem((item) =>
@@ -855,7 +880,7 @@ export class ReelView extends ItemView {
 					})
 			);
 		}
-		menu.showAtMouseEvent(ev);
+		this.openMenuUnder(menu, el);
 	}
 
 	/** Keep the dropdown's label in step with the tab it names. */
@@ -1040,10 +1065,19 @@ export class ReelView extends ItemView {
 			back.addEventListener("click", () => this.showTab(origin.tab));
 		}
 
+		const set = activeFilters(this.filters);
+		if (!Platform.isMobile) {
+			this.paintToolbar({ sort: showSort, filter: true });
+			// A second row only while something is narrowing the list.
+			const tags = this.filterEl.createDiv({ cls: "reel-chips reel-filterbar reel-tagbar" });
+			this.paintFilterTags(tags, showSort);
+			if (!tags.childElementCount) tags.remove();
+			return tags;
+		}
+
 		this.paintSuggestions();
 
 		const bar = this.filterEl.createDiv({ cls: "reel-chips reel-filterbar" });
-		const set = activeFilters(this.filters);
 
 		const open = bar.createEl("button", {
 			cls: "reel-chip reel-filter-btn",
@@ -1080,6 +1114,13 @@ export class ReelView extends ItemView {
 			askBtn.addEventListener("click", () => openAsk(this.plugin, (entry) => this.openDetail(entry)));
 		}
 
+		this.paintFilterTags(bar, showSort);
+		return bar;
+	}
+
+	/** What is narrowing the list right now, each with its own way off. */
+	private paintFilterTags(bar: HTMLElement, showSort: boolean): void {
+		const set = activeFilters(this.filters);
 
 		/*
 		 * The search reads as a filter, because it is one.
@@ -1141,9 +1182,89 @@ export class ReelView extends ItemView {
 				this.paint();
 			});
 		}
-
-		return bar;
 	}
+
+	/**
+	 * The controls as Obsidian's Bases draws them: one slim row of flat buttons,
+	 * with Obsidian's own classes, so a theme styles it like any other base.
+	 */
+	private paintToolbar(opts: { sort: boolean; filter: boolean }): void {
+		this.filterEl.removeClass("is-empty");
+		this.contentEl.toggleClass("is-search-open", this.contentEl.hasClass("is-search-open") || Boolean(this.query));
+		// A grid to Sidebar Jump: h and l move along the row, j goes down into the page.
+		const header = this.filterEl.createDiv({ cls: "bases-header reel-toolbar", attr: { "data-sidebar-jump-grid": "" } });
+		const bar = header.createDiv({ cls: "bases-toolbar" });
+		const tool = (cls: string, icon: string, label: string, run: (el: HTMLElement) => void, aux = false): HTMLElement => {
+			const item = bar.createDiv({ cls: `bases-toolbar-item ${cls}` });
+			const b = item.createDiv({
+				cls: "text-icon-button",
+				attr: { tabindex: "0", role: "button", "aria-label": label },
+			});
+			setIcon(b.createSpan({ cls: "text-button-icon" }), icon);
+			b.createSpan({ cls: "text-button-label", text: label });
+			if (aux) setIcon(b.createSpan({ cls: "text-button-icon mod-aux" }), "chevrons-up-down");
+			b.addEventListener("click", () => run(b));
+			return b;
+		};
+
+		const current = TABS.find((t) => t.id === this.tab);
+		tool("bases-toolbar-views-menu", current?.icon ?? "layout-grid", current?.label ?? "Library", (el) => this.openNav(el), true);
+		if (this.tab === "library") {
+			const n = this.scoped().length;
+			bar.createDiv({ cls: "bases-toolbar-item reel-tool-count", text: `${n} title${n === 1 ? "" : "s"}` });
+		}
+		if (opts.sort) {
+			const layout = LAYOUTS.find((l) => l.id === this.filters.layout) ?? LAYOUTS[0];
+			tool("reel-tool-layout", layout.icon, "View", (el) => this.openLayoutMenu(el));
+			tool("reel-tool-sort", "arrow-up-down", "Sort", (el) => this.openSortMenu(el));
+		}
+		if (opts.filter) {
+			const b = tool("reel-tool-filter", "list-filter", "Filter", () => this.openFilters(opts.sort));
+			const n = activeFilters(this.filters).length;
+			if (n) b.createSpan({ cls: "flair toolbar-badge", text: String(n) });
+		}
+		if (this.plugin.ai.configured && opts.filter) {
+			tool("reel-tool-ask", "sparkles", "Ask", () => openAsk(this.plugin, (entry) => this.openDetail(entry)));
+		}
+		tool("reel-tool-search", "search", "Search", () => {
+			this.contentEl.addClass("is-search-open");
+			this.measureWidth();
+			this.searchEl?.focus();
+		});
+		tool("reel-tool-new", "plus", "New", () => this.plugin.openSearch());
+	}
+
+	private openMenuUnder(menu: Menu, el: HTMLElement): void {
+		// Out of the button that asked for it, by mouse or by keyboard.
+		const r = el.getBoundingClientRect();
+		menu.showAtPosition({ x: r.left, y: r.bottom + 4 });
+	}
+
+	private openLayoutMenu(el: HTMLElement): void {
+		const menu = new Menu();
+		for (const l of LAYOUTS) {
+			menu.addItem((i) =>
+				i
+					.setTitle(l.label)
+					.setIcon(l.icon)
+					.setChecked(l.id === this.filters.layout)
+					.onClick(() => {
+						this.filters.layout = l.id;
+						void this.persistLayout();
+						this.paint();
+					})
+			);
+		}
+		this.openMenuUnder(menu, el);
+	}
+
+	private stepTab = (ev: Event): void => {
+		if (this.detail) return;
+		const by = (ev as CustomEvent<number>).detail;
+		const at = TABS.findIndex((t) => t.id === this.tab);
+		const next = TABS[(at + by + TABS.length) % TABS.length];
+		this.showTab(next.id);
+	};
 
 	/** The tags on offer: your lists, then your most-used genres. */
 	private tagList(max: number): { key: "lists" | "genres"; value: string; n: number }[] {
@@ -1224,7 +1345,17 @@ export class ReelView extends ItemView {
 		setIcon(btn.createSpan({ cls: "reel-sort-icon" }), "arrow-up-down");
 		btn.createSpan({ cls: "reel-sort-label", text: label });
 		setIcon(btn.createSpan({ cls: "reel-sort-dir" }), dir === 1 ? "arrow-up" : "arrow-down");
-		btn.addEventListener("click", (ev) => {
+		btn.addEventListener("click", () => this.openSortMenu(btn));
+
+		// The tiebreaker lives in the sheet. It is a real feature and a rare one,
+		// and it was costing a phone a permanent dropdown.
+		if (this.filters.sort2) {
+			const label = SORT_OPTIONS.find(([v]) => v === this.filters.sort2)?.[1] ?? this.filters.sort2;
+			bar.createSpan({ cls: "reel-dim reel-sort-then", text: `then ${label.toLowerCase()}` });
+		}
+	}
+
+	private openSortMenu(el: HTMLElement): void {
 			const menu = new Menu();
 			for (const [value, text] of SORT_OPTIONS) {
 				menu.addItem((i) =>
@@ -1250,15 +1381,7 @@ export class ReelView extends ItemView {
 						this.paint();
 					})
 			);
-			menu.showAtMouseEvent(ev);
-		});
-
-		// The tiebreaker lives in the sheet. It is a real feature and a rare one,
-		// and it was costing a phone a permanent dropdown.
-		if (this.filters.sort2) {
-			const label = SORT_OPTIONS.find(([v]) => v === this.filters.sort2)?.[1] ?? this.filters.sort2;
-			bar.createSpan({ cls: "reel-dim reel-sort-then", text: `then ${label.toLowerCase()}` });
-		}
+			this.openMenuUnder(menu, el);
 	}
 
 	/**
@@ -1327,10 +1450,20 @@ export class ReelView extends ItemView {
 		this.moving = "back";
 		this.paint();
 		this.bodyEl.scrollTop = this.listScroll;
+		// Back on the title you came from.
+		if (this.openedFrom) {
+			this.bodyEl.querySelector<HTMLElement>(`[aria-label="${CSS.escape(this.openedFrom)}"]`)?.focus({ preventScroll: true });
+		}
 	}
+
+	/** The label of the poster a title page was opened from with the keyboard. */
+	private openedFrom: string | null = null;
 
 	openDetail(entry: Entry, tab?: string): void {
 		this.listScroll = this.bodyEl.scrollTop;
+		const from_ = this.bodyEl.ownerDocument.activeElement as HTMLElement | null;
+		const byKeys = !!from_ && this.bodyEl.contains(from_) && from_.matches(":focus-visible");
+		this.openedFrom = byKeys ? from_.getAttribute("aria-label") : null;
 		this.moving = "forward";
 		const from = TABS.find((t) => t.id === this.tab)?.label ?? "Library";
 		this.detail = new DetailScreen(
@@ -1342,6 +1475,7 @@ export class ReelView extends ItemView {
 		);
 		this.paint();
 		this.bodyEl.scrollTop = 0;
+		if (byKeys) this.bodyEl.querySelector<HTMLElement>("[data-sidebar-jump-back]")?.focus({ preventScroll: true });
 	}
 
 	/** Everything visible under the content policy, before UI filters. */
