@@ -52,6 +52,14 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.78",
+		date: "2026-12-11",
+		headline: "j, k, h and l always move.",
+		changes: [
+			{ kind: "fixed", text: "If Sidebar Jump does not move the cursor, Reel now does it itself with j, k, h and l, the same way the arrow keys move." },
+		],
+	},
+	{
 		version: "0.9.77",
 		date: "2026-12-11",
 		headline: "Settings are a list of pages, like Obsidian.",

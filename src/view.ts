@@ -27,7 +27,7 @@ import { redact } from "./secrets";
 import { renderEmpty } from "./ui/empty";
 import { paintReviews } from "./ui/reviewPane";
 import { openAsk } from "./ui/askSheet";
-import { handleKey, keepFocus } from "./ui/keys";
+import { handleKey, isTyping, keepFocus } from "./ui/keys";
 import { paintHero } from "./ui/hero";
 import { setSelected } from "./ui/a11y";
 import { suggestions, rememberSearch } from "./util/suggest";
@@ -214,6 +214,23 @@ export class ReelView extends ItemView {
 			first.scrollIntoView({ block: "nearest" });
 		});
 		// "/", H and L are taken here, before any listener on the page can use them up.
+		/*
+		 * j, k, h and l, as a safety net.
+		 *
+		 * Sidebar Jump is what moves these. If it has not claimed the key by the end
+		 * of this turn of the event loop (it is off, it is older, it did not see the
+		 * pane), Reel moves the cursor itself, the way the arrow keys do. When it
+		 * has, the key is already marked as used and this does nothing.
+		 */
+		this.registerDomEvent(this.contentEl, "keydown", (ev) => {
+			const arrow = { j: "ArrowDown", k: "ArrowUp", h: "ArrowLeft", l: "ArrowRight" }[ev.key as "j"];
+			if (!arrow || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.isComposing) return;
+			const from = ev.target as HTMLElement;
+			if (typeof from?.closest !== "function" || isTyping(from) || from.closest(".reel-view-body.reel-detail")) return;
+			window.setTimeout(() => {
+				if (!ev.defaultPrevented) handleKey(ev, () => null, arrow);
+			}, 0);
+		});
 		this.registerDomEvent(this.contentEl, "keydown", (ev) => {
 			if (ev.key === "/" || ev.key === "H" || ev.key === "L") handleKey(ev, () => null);
 		});

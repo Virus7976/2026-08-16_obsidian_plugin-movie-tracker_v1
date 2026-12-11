@@ -21,7 +21,7 @@ function stops(root: HTMLElement): HTMLElement[] {
 	);
 }
 
-function isTyping(el: HTMLElement): boolean {
+export function isTyping(el: HTMLElement): boolean {
 	if (el.tagName === "TEXTAREA" || el.isContentEditable) return true;
 	return el.tagName === "INPUT" && !["checkbox", "radio", "button", "range"].includes((el as HTMLInputElement).type);
 }
@@ -61,7 +61,7 @@ function go(el: HTMLElement | null | undefined): void {
  * Handle one key. `fallback` is the Reel screen the key is meant for when focus
  * is on the bare page, as it is just after a pop-up opens or a screen redraws.
  */
-export function handleKey(e: KeyboardEvent, fallback: () => HTMLElement | null): void {
+export function handleKey(e: KeyboardEvent, fallback: () => HTMLElement | null, asKey?: string): void {
 	if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
 	const target = e.target as HTMLElement;
 	if (typeof target?.closest !== "function") return;
@@ -72,7 +72,7 @@ export function handleKey(e: KeyboardEvent, fallback: () => HTMLElement | null):
 	const root = inside ?? (bare ? screen : null);
 	if (!root) return;
 
-	const key = e.key;
+	const key = asKey ?? e.key;
 	// On a title page they belong to that page's own tabs.
 	if ((key === "H" || key === "L") && root.classList.contains("reel-view") && !root.querySelector(".reel-view-body.reel-detail") && (bare || !isTyping(target))) {
 		e.preventDefault();
