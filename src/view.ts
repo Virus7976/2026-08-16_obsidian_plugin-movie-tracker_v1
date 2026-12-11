@@ -388,10 +388,13 @@ export class ReelView extends ItemView {
 		this.trackScrollEnd(tabBar);
 
 		this.sideTagsEl = side.createDiv({ cls: "reel-side-tags" });
-		const add = side.createEl("button", { cls: "reel-side-add", attr: { type: "button" } });
-		setIcon(add.createSpan({ cls: "reel-side-add-icon" }), "plus");
-		add.createSpan({ text: "Add title" });
-		add.addEventListener("click", () => this.plugin.openSearch());
+		// On a computer the toolbar already has New.
+		if (Platform.isMobile) {
+			const add = side.createEl("button", { cls: "reel-side-add", attr: { type: "button" } });
+			setIcon(add.createSpan({ cls: "reel-side-add-icon" }), "plus");
+			add.createSpan({ text: "Add title" });
+			add.addEventListener("click", () => this.plugin.openSearch());
+		}
 
 		/*
 		 * When an undo lands, whatever it took back should come back into view.
@@ -1305,7 +1308,8 @@ export class ReelView extends ItemView {
 			el.createDiv({ cls: "reel-side-heading", text: title });
 			for (const t of items) {
 				const row = el.createEl("button", { cls: "reel-side-tag", attr: { type: "button" } });
-				row.createSpan({ cls: "reel-side-tag-name", text: this.tagSlug(t.value) });
+				// Genres are not Obsidian tags, so on a computer they get no "#".
+				row.createSpan({ cls: "reel-side-tag-name", text: Platform.isMobile ? this.tagSlug(t.value) : t.value });
 				row.createSpan({ cls: "reel-side-tag-count", text: String(t.n) });
 				setSelected(row, this.filters[t.key].includes(t.value));
 				row.addEventListener("click", () => this.toggleTag(t.key, t.value));

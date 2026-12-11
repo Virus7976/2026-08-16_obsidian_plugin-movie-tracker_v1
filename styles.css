@@ -21150,3 +21150,60 @@ body:not(.is-phone) .reel-titlepage .reel-money {
 .reel-view.is-native.is-search-open .reel-tagbar:not(:has([role="group"])) { display: none; }
 .reel-view.is-native .reel-tagbar .reel-chip { height: 26px; min-height: 26px; border-radius: var(--radius-s); font-size: var(--font-ui-smaller); }
 .reel-view.is-native .reel-tagbar .reel-chip button { height: 26px; min-height: 26px; }
+
+/* The side list is Obsidian's file list: same row, same type, same hover and
+   selection, all from the theme's own variables. */
+.reel-view.is-native .reel-side {
+	background: transparent;
+	border-radius: 0;
+	border-inline-end: 1px solid var(--background-modifier-border);
+}
+.reel-view.is-native .reel-side .reel-tabs { gap: 0; }
+.reel-view.is-native .reel-side .reel-tab,
+.reel-view.is-native .reel-side .reel-side-tag {
+	height: auto;
+	min-height: 0;
+	flex: 0 0 auto;
+	margin: 0 0 var(--nav-item-margin-bottom, 2px);
+	padding: var(--nav-item-padding, 4px 8px);
+	padding-inline-start: var(--size-4-2);
+	border: 0;
+	border-radius: var(--nav-item-radius, var(--radius-s));
+	background: transparent;
+	box-shadow: none;
+	color: var(--nav-item-color);
+	font-size: var(--nav-item-size);
+	font-weight: var(--nav-item-weight);
+	line-height: var(--line-height-tight);
+}
+.reel-view.is-native .reel-side .reel-tab::before,
+.reel-view.is-native .reel-side .reel-tab::after { content: none; }
+.reel-view.is-native .reel-side .reel-tab:hover,
+.reel-view.is-native .reel-side .reel-side-tag:hover {
+	background: var(--nav-item-background-hover);
+	color: var(--nav-item-color-hover);
+}
+.reel-view.is-native .reel-side .reel-tab.is-active,
+.reel-view.is-native .reel-side .reel-side-tag.is-active,
+.reel-view.is-native .reel-side .reel-side-tag[aria-pressed="true"] {
+	background: var(--nav-item-background-active);
+	box-shadow: none;
+	color: var(--nav-item-color-active);
+	font-weight: var(--nav-item-weight-active);
+}
+.reel-view.is-native .reel-side .reel-tab:focus-visible,
+.reel-view.is-native .reel-side .reel-side-tag:focus-visible { box-shadow: 0 0 0 2px var(--background-modifier-border-focus); }
+.reel-view.is-native .reel-side .reel-tab-icon,
+.reel-view.is-native .reel-side .reel-tab-icon svg { width: var(--icon-s); height: var(--icon-s); }
+.reel-view.is-native .reel-side .reel-side-heading {
+	margin: var(--size-4-4) var(--size-4-2) var(--size-4-1);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-medium);
+	letter-spacing: normal;
+	text-transform: none;
+}
+.reel-view.is-native .reel-side .reel-side-tag-count { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+/* The side list already says where you are. */
+.reel-view.is-native.is-w700 .reel-toolbar .bases-toolbar-views-menu { display: none; }
+.reel-view.is-native.is-w700 .reel-tool-count { padding-inline-start: var(--size-4-1); }

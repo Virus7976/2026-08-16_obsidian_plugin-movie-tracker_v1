@@ -52,6 +52,14 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.73",
+		date: "2026-12-10",
+		headline: "The side list matches Obsidian's file list.",
+		changes: [
+			{ kind: "better", text: "On a computer, the sections and genres look like Obsidian's own file list. The big Add title button is gone: use New in the toolbar. Phones are unchanged." },
+		],
+	},
+	{
 		version: "0.9.72",
 		date: "2026-12-10",
 		headline: "On a computer, Reel now looks like Obsidian.",
