@@ -1,4 +1,4 @@
-import { App, Notice, Platform, PluginSettingTab, Setting, debounce } from "obsidian";
+import { App, Notice, Platform, PluginSettingTab, Setting, debounce, setIcon } from "obsidian";
 import { confirm } from "./ui/confirm";
 import type ReelPlugin from "./main";
 import { KeyMode, SecretBlob } from "./secrets";
@@ -534,10 +534,70 @@ export class ReelSettingTab extends PluginSettingTab {
 		containerEl.addClass("reel-settings");
 		this.cards.clear();
 
-		// On a computer Obsidian's own settings search already finds these rows.
-		if (Platform.isMobile) this.renderSearch(containerEl);
+		if (!Platform.isMobile) {
+			// A list of pages, then a page: how Obsidian's own settings go deeper.
+			const page = this.sections().find((x) => x.id === this.openPage);
+			if (page) this.renderPage(containerEl, page);
+			else this.renderIndex(containerEl);
+			return;
+		}
+
+		this.renderSearch(containerEl);
 		for (const spec of this.sections()) this.renderSection(containerEl, spec);
 		this.applyFilter();
+	}
+
+	/** Which page is open on a computer. Not saved: opening settings starts at the list. */
+	private openPage: string | null = null;
+
+	private go(id: string | null): void {
+		this.openPage = id;
+		this.display();
+		this.containerEl.closest(".vertical-tab-content")?.scrollTo({ top: 0 });
+	}
+
+	/** The list: one row per section, with what it holds underneath. */
+	private renderIndex(root: HTMLElement): void {
+		const state = setupState(this.plugin);
+		const list = root.createDiv({ cls: "setting-group reel-group" }).createDiv({ cls: "setting-items" });
+		if (state.blocked) {
+			new Setting(list)
+				.setName("Reel needs one key before it can do anything")
+				.setDesc("TMDB supplies every poster, cast list and runtime. It is free and takes about two minutes.")
+				.addButton((b) => b.setButtonText("Set up TMDB").setCta().onClick(() => this.openGuide(state.essential)));
+		}
+		for (const spec of this.sections()) {
+			const row = new Setting(list).setName(spec.title).setDesc(spec.summary());
+			row.settingEl.addClass("reel-nav-row");
+			row.settingEl.setAttr("tabindex", "0");
+			row.settingEl.setAttr("role", "button");
+			setIcon(row.controlEl.createDiv({ cls: "reel-nav-chevron" }), "chevron-right");
+			row.settingEl.addEventListener("click", () => this.go(spec.id));
+			row.settingEl.addEventListener("keydown", (ev) => {
+				if (ev.key === "Enter" || ev.key === " ") {
+					ev.preventDefault();
+					this.go(spec.id);
+				}
+			});
+		}
+	}
+
+	/** One section, with a way back to the list. */
+	private renderPage(root: HTMLElement, spec: SectionSpec): void {
+		const head = root.createDiv({ cls: "setting-item setting-item-heading reel-page-head" });
+		const back = head.createDiv({ cls: "clickable-icon", attr: { "aria-label": "Back", tabindex: "0", role: "button" } });
+		setIcon(back, "arrow-left");
+		back.addEventListener("click", () => this.go(null));
+		back.addEventListener("keydown", (ev) => {
+			if (ev.key === "Enter" || ev.key === " ") {
+				ev.preventDefault();
+				this.go(null);
+			}
+		});
+		head.createDiv({ cls: "setting-item-info" }).createDiv({ cls: "setting-item-name", text: spec.title });
+		const group = root.createDiv({ cls: `setting-group reel-group${spec.cls ? ` ${spec.cls}` : ""}` });
+		spec.render(group.createDiv({ cls: "setting-items" }));
+		this.cards.set(spec.id, { spec, el: group });
 	}
 
 	/**

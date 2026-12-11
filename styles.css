@@ -21402,3 +21402,11 @@ body:not(.is-phone) .reel-settings .reel-group .setting-item-control :is(button,
 	padding-block: 0;
 }
 body:not(.is-phone) .reel-settings .reel-group .setting-item-control button { padding-inline: var(--size-4-3); border-radius: var(--button-radius); }
+
+/* ==== settings on a computer: list of pages, then a page ==== */
+body:not(.is-phone) .reel-settings .reel-nav-row { cursor: var(--cursor); }
+body:not(.is-phone) .reel-settings .reel-nav-row:hover { background-color: var(--background-modifier-hover); }
+body:not(.is-phone) .reel-settings .reel-nav-row:focus-visible { box-shadow: 0 0 0 2px var(--background-modifier-border-focus); }
+body:not(.is-phone) .reel-settings .reel-nav-chevron { color: var(--text-faint); display: flex; align-items: center; }
+body:not(.is-phone) .reel-settings .reel-nav-chevron .svg-icon { width: var(--icon-s); height: var(--icon-s); }
+body:not(.is-phone) .reel-settings .reel-page-head { display: flex; align-items: center; gap: var(--size-4-2); justify-content: flex-start; }

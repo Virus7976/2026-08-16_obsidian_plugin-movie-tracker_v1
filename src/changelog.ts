@@ -52,6 +52,14 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.77",
+		date: "2026-12-11",
+		headline: "Settings are a list of pages, like Obsidian.",
+		changes: [
+			{ kind: "better", text: "On a computer, Reel settings open as a list. Click a row to go into that page, and use the arrow to come back. Phones are unchanged." },
+		],
+	},
+	{
 		version: "0.9.76",
 		date: "2026-12-11",
 		headline: "Settings controls line up.",
