@@ -21207,3 +21207,135 @@ body:not(.is-phone) .reel-titlepage .reel-money {
 /* The side list already says where you are. */
 .reel-view.is-native.is-w700 .reel-toolbar .bases-toolbar-views-menu { display: none; }
 .reel-view.is-native.is-w700 .reel-tool-count { padding-inline-start: var(--size-4-1); }
+
+/* ==== desktop: every screen in Obsidian's own shapes ==== */
+/* Phones and tablets never get .is-native, so nothing here reaches them. */
+
+/* No drop shadows anywhere: Obsidian draws edges with a thin line. */
+.reel-view.is-native.is-native .reel-main :is(.reel-dcard, .reel-dcard-poster, .reel-upnext-row, .reel-rate-poster, .reel-chart, .reel-facts, .reel-fact-thumb, .reel-hero-poster, .reel-otd-card, .reel-tile) { box-shadow: none; }
+
+/* Chips are flat, square-cornered text buttons, like Bases' toolbar. */
+.reel-view.is-native.is-native .reel-main button.reel-chip,
+.reel-view.is-native.is-native .reel-main span.reel-chip,
+.reel-view.is-native.is-native .reel-main .reel-season-pill,
+.reel-view.is-native.is-native .reel-main .reel-facet-tab {
+	height: var(--input-height);
+	min-height: var(--input-height);
+	padding: 0 var(--size-4-2);
+	gap: var(--size-4-1);
+	border: 0;
+	border-radius: var(--button-radius);
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-normal);
+}
+.reel-view.is-native.is-native .reel-main button.reel-chip:hover,
+.reel-view.is-native.is-native .reel-main .reel-season-pill:hover,
+.reel-view.is-native.is-native .reel-main .reel-facet-tab:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+.reel-view.is-native.is-native .reel-main button.reel-chip.is-active,
+.reel-view.is-native.is-native .reel-main button.reel-chip[aria-pressed='true'],
+.reel-view.is-native.is-native .reel-main .reel-season-pill.is-active,
+.reel-view.is-native.is-native .reel-main .reel-season-pill[aria-selected='true'],
+.reel-view.is-native.is-native .reel-main .reel-facet-tab.is-active {
+	background: var(--background-modifier-active-hover);
+	box-shadow: none;
+	color: var(--text-normal);
+}
+.reel-view.is-native.is-native .reel-main button.reel-chip .reel-chip-count { color: var(--text-muted); background: transparent; }
+
+/* Real buttons are Obsidian's buttons. */
+.reel-view.is-native.is-native .reel-main button.reel-btn {
+	border-radius: var(--button-radius);
+	box-shadow: var(--input-shadow);
+	font-size: var(--font-ui-small);
+}
+.reel-view.is-native.is-native .reel-main button.reel-btn.reel-back,
+.reel-view.is-native.is-native .reel-main button.reel-btn.reel-detail-more { background: transparent; box-shadow: none; color: var(--text-muted); }
+.reel-view.is-native.is-native .reel-main button.reel-btn.reel-back:hover,
+.reel-view.is-native.is-native .reel-main button.reel-btn.reel-detail-more:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+
+/* The round buttons are Obsidian's small icon buttons. */
+.reel-view.is-native.is-native .reel-main button.reel-tick,
+.reel-view.is-native.is-native .reel-main button.reel-more,
+.reel-view.is-native.is-native .reel-main button.reel-drow-arrow,
+.reel-view.is-native.is-native .reel-main button.reel-heart,
+.reel-view.is-native.is-native .reel-main button.reel-dcard-btn {
+	width: 28px;
+	height: 28px;
+	min-width: 28px;
+	min-height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--clickable-icon-radius, var(--radius-s));
+	box-shadow: none;
+}
+.reel-view.is-native.is-native .reel-main button.reel-tick,
+.reel-view.is-native.is-native .reel-main button.reel-more,
+.reel-view.is-native.is-native .reel-main button.reel-drow-arrow,
+.reel-view.is-native.is-native .reel-main button.reel-heart { background: transparent; color: var(--icon-color); }
+.reel-view.is-native.is-native .reel-main button.reel-tick:hover,
+.reel-view.is-native.is-native .reel-main button.reel-more:hover,
+.reel-view.is-native.is-native .reel-main button.reel-drow-arrow:hover,
+.reel-view.is-native.is-native .reel-main button.reel-heart:hover { background: var(--background-modifier-hover); color: var(--icon-color-hover); }
+.reel-view.is-native.is-native .reel-main button.reel-drow-arrow { font-size: var(--font-ui-large); line-height: 1; }
+
+/* Cards: the Bases card, a thin border and no fill. */
+.reel-view.is-native.is-native .reel-main .reel-upnext-row,
+.reel-view.is-native.is-native .reel-main .reel-rate-card,
+.reel-view.is-native.is-native .reel-main .reel-chart,
+.reel-view.is-native.is-native .reel-main .reel-facts,
+.reel-view.is-native.is-native .reel-main .reel-tile,
+.reel-view.is-native.is-native .reel-main .reel-otd-card {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background: transparent;
+}
+.reel-view.is-native.is-native .reel-main .reel-upnext-row:hover,
+.reel-view.is-native.is-native .reel-main .reel-otd-card:hover { border-color: var(--background-modifier-border-hover); background: var(--background-modifier-hover); }
+.reel-view.is-native.is-native .reel-main .reel-upnext-row { padding: var(--size-4-2); margin-bottom: var(--size-4-2); }
+.reel-view.is-native.is-native .reel-main .reel-upnext-thumb,
+.reel-view.is-native.is-native .reel-main .reel-upnext-thumb img { width: 48px; height: 72px; border-radius: var(--radius-s); }
+.reel-view.is-native.is-native .reel-main .reel-dcard {
+	border-radius: var(--radius-m);
+	outline: 1px solid var(--background-modifier-border);
+	outline-offset: -1px;
+	overflow: hidden;
+	background: var(--background-primary);
+}
+.reel-view.is-native.is-native .reel-main .reel-dcard-poster { border-radius: 0; }
+.reel-view.is-native.is-native .reel-main .reel-dcard-title,
+.reel-view.is-native.is-native .reel-main .reel-dcard-year { padding-inline: var(--size-4-2); }
+
+/* Headings in sentence case, as Obsidian writes them. */
+.reel-view.is-native.is-native .reel-main :is(.reel-block-title, .reel-hero-band-label, .reel-diary-month, .reel-diary-month-name, .reel-diary-month-stat, .reel-diary-weekday, .reel-badge, .reel-tile-label, .reel-chart-title, .reel-score-label, .reel-panel-title, .reel-meta-key, .reel-facet-label, .reel-credit-label, .reel-fl-title) {
+	text-transform: none;
+	letter-spacing: normal;
+}
+.reel-view.is-native.is-native .reel-main .reel-block-title,
+.reel-view.is-native.is-native .reel-main .reel-chart-title,
+.reel-view.is-native.is-native .reel-main .reel-panel-title,
+.reel-view.is-native.is-native .reel-main .reel-diary-month-name {
+	color: var(--text-normal);
+	font-size: var(--font-ui-medium);
+	font-weight: var(--font-semibold);
+}
+.reel-view.is-native.is-native .reel-main .reel-badge { border-radius: var(--radius-s); }
+
+/* Rows of controls sit close under the toolbar. */
+.reel-view.is-native.is-native .reel-main .reel-filterbar,
+.reel-view.is-native.is-native .reel-main .reel-chips { gap: var(--size-4-1); }
+.reel-view.is-native.is-native .reel-main .reel-discover .reel-filterbar { margin-block: var(--size-4-2); min-height: 0; }
+.reel-view.is-native.is-native .reel-main .reel-upnext-thumb { width: 48px; min-width: 48px; flex: 0 0 48px; background: transparent; }
+.reel-view.is-native.is-native .reel-main .reel-discover-filters { min-height: 0; margin: 0 0 var(--size-4-2); }
+.reel-view.is-native.is-native .reel-main .reel-discover-filters .reel-filterbar { align-items: center; min-height: 0; margin: 0; padding: 0; }
+.reel-view.is-native.is-native .reel-main .reel-discover-filters .reel-seg { margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.reel-view.is-native.is-native .reel-main .reel-discover-head { margin: 0 0 var(--size-4-2); }
+.reel-view.is-native.is-native .reel-main .reel-year-chips .reel-chip-wash { display: none; }
+.reel-view.is-native.is-native .reel-main .reel-year-chips button.reel-chip { background: transparent; color: var(--text-muted); }
+.reel-view.is-native.is-native .reel-main .reel-year-chips button.reel-chip:is(.is-active, [aria-pressed="true"]) { background: var(--background-modifier-active-hover); color: var(--text-normal); }
+.reel-view.is-native.is-native .reel-main .reel-discover-filters { flex-shrink: 0; min-height: var(--input-height); }

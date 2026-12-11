@@ -203,6 +203,15 @@ export class ReelView extends ItemView {
 		// registerDomEvent, not addEventListener: Obsidian unbinds it when the
 		// view closes, so reopening the tab can't stack duplicate handlers.
 		this.registerDomEvent(this.contentEl, "keydown", this.onKey);
+		// l in the side list goes across into the page, as in the file list it goes into a folder.
+		this.registerDomEvent(this.contentEl, "keydown", (ev) => {
+			if (ev.key !== "l" || ev.ctrlKey || ev.metaKey || ev.altKey || !(ev.target as HTMLElement).closest(".reel-side")) return;
+			const first = this.bodyEl.querySelector<HTMLElement>("[tabindex]:not([tabindex='-1']), button, a[href]");
+			if (!first) return;
+			ev.preventDefault();
+			first.focus({ preventScroll: true });
+			first.scrollIntoView({ block: "nearest" });
+		});
 		// "/", H and L are taken here, before any listener on the page can use them up.
 		this.registerDomEvent(this.contentEl, "keydown", (ev) => {
 			if (ev.key === "/" || ev.key === "H" || ev.key === "L") handleKey(ev, () => null);
