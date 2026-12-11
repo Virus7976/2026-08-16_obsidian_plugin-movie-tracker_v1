@@ -52,6 +52,14 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.76",
+		date: "2026-12-11",
+		headline: "Settings controls line up.",
+		changes: [
+			{ kind: "fixed", text: "On a computer, the boxes and buttons in a settings row are now the same height and sit on one line." },
+		],
+	},
+	{
 		version: "0.9.75",
 		date: "2026-12-11",
 		headline: "One top bar on every screen, and native settings.",

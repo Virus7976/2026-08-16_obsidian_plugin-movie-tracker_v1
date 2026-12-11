@@ -21390,3 +21390,15 @@ body:not(.is-phone) .reel-settings .reel-group :is(.reel-health-row, .reel-folde
 	font-size: var(--font-ui-small);
 }
 body:not(.is-phone) .reel-settings .reel-group :is(.reel-folder-extra, .reel-health) { padding-inline: var(--size-4-5); }
+/* Controls in a row share one height and one centre line, as Obsidian's do. */
+body:not(.is-phone) .reel-settings .reel-group .setting-item-control { align-items: center; }
+body:not(.is-phone) .reel-settings .reel-group .setting-item-control :is(button, select, input.reel-input, input[type="text"], input[type="password"]) {
+	box-sizing: border-box;
+	height: var(--input-height);
+	min-height: var(--input-height);
+	margin: 0;
+	font-size: var(--font-ui-small);
+	line-height: normal;
+	padding-block: 0;
+}
+body:not(.is-phone) .reel-settings .reel-group .setting-item-control button { padding-inline: var(--size-4-3); border-radius: var(--button-radius); }
