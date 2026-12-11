@@ -52,6 +52,14 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.75",
+		date: "2026-12-11",
+		headline: "One top bar on every screen.",
+		changes: [
+			{ kind: "better", text: "On a computer, each screen's buttons now sit in the top bar, like a Bases view: what you are looking at on the left, what you can do on the right. Phones are unchanged." },
+		],
+	},
+	{
 		version: "0.9.74",
 		date: "2026-12-10",
 		headline: "Every screen now looks like Obsidian.",

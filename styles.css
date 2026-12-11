@@ -21339,3 +21339,9 @@ body:not(.is-phone) .reel-titlepage .reel-money {
 .reel-view.is-native.is-native .reel-main .reel-year-chips button.reel-chip { background: transparent; color: var(--text-muted); }
 .reel-view.is-native.is-native .reel-main .reel-year-chips button.reel-chip:is(.is-active, [aria-pressed="true"]) { background: var(--background-modifier-active-hover); color: var(--text-normal); }
 .reel-view.is-native.is-native .reel-main .reel-discover-filters { flex-shrink: 0; min-height: var(--input-height); }
+
+/* A screen's own controls, in the one top bar. */
+.reel-view.is-native.is-native .reel-toolbar .reel-screen-left { margin-inline: 0 auto; }
+.reel-view.is-native.is-native .reel-toolbar .reel-screen-left + .bases-toolbar-item { margin-inline-start: 0; }
+.reel-view.is-native.is-native .reel-toolbar .text-icon-button[aria-pressed="true"] { background-color: var(--background-modifier-active-hover); color: var(--text-normal); }
+.reel-view.is-native.is-native.is-native .reel-toolbar .bases-toolbar-item.reel-screen-left { margin-inline: 0 auto; }

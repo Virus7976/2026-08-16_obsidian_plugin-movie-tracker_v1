@@ -11,6 +11,7 @@
  */
 
 import { Notice, Platform, TFile } from "obsidian";
+import { switcher, type SetScreenTools } from "./screenTools";
 import type ReelPlugin from "../main";
 import type { Entry } from "../types";
 import { onHold } from "./titleMenu";
@@ -64,6 +65,9 @@ export class RateScreen {
 	 */
 	scope: Entry[] | null = null;
 
+	/** The view's top bar, when there is one. */
+	tools?: SetScreenTools;
+
 	private get def(): QueueDef {
 		return QUEUES.find((q) => q.id === this.queue) ?? QUEUES[0];
 	}
@@ -83,17 +87,22 @@ export class RateScreen {
 		container.empty();
 		container.addClass("reel-rate");
 
-		const bar = container.createDiv({ cls: "reel-chips" });
-		for (const q of QUEUES) {
-			const chip = bar.createEl("button", { cls: "reel-chip", text: q.label });
-			chip.toggleClass("is-active", this.queue === q.id);
-			chip.addEventListener("click", () => {
-				this.queue = q.id;
-				this.index = 0;
-				this.handled.clear();
-				this.skipped.clear();
-				this.render(container);
-			});
+		const choose = (id: RateQueue): void => {
+			this.queue = id;
+			this.index = 0;
+			this.handled.clear();
+			this.skipped.clear();
+			this.render(container);
+		};
+		if (this.tools) {
+			this.tools([switcher("star", QUEUES.map((q) => ({ value: q.id, label: q.label })), this.queue, choose)]);
+		} else {
+			const bar = container.createDiv({ cls: "reel-chips" });
+			for (const q of QUEUES) {
+				const chip = bar.createEl("button", { cls: "reel-chip", text: q.label });
+				chip.toggleClass("is-active", this.queue === q.id);
+				chip.addEventListener("click", () => choose(q.id));
+			}
 		}
 
 		this.renderLibraryQueue(container);

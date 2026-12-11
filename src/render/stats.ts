@@ -11,6 +11,7 @@
  * is something you could estimate; those aren't.
  */
 
+import { switcher, type SetScreenTools } from "../ui/screenTools";
 import { MarkdownPostProcessorContext, MarkdownRenderChild, Menu, Notice } from "obsidian";
 import { holdAt, onHold } from "../ui/titleMenu";
 import type ReelPlugin from "../main";
@@ -28,6 +29,8 @@ import { paintHero } from "../ui/hero";
 
 export interface StatsOptions {
 	year?: number;
+	/** The view's top bar, when there is one to put the year in. */
+	tools?: SetScreenTools;
 	include: "all" | "film" | "tv";
 	/**
 	 * The titles to count, when the caller has already narrowed them.
@@ -120,7 +123,16 @@ export function paintStats(plugin: ReelPlugin, el: HTMLElement, opts: StatsOptio
 	// second time just to collect the years.
 	const allViewings = opts.year ? viewings(films) : watched;
 	const years = [...new Set(allViewings.map((v) => v.date.slice(0, 4)))].sort().reverse();
-	if (years.length > 1) {
+	if (years.length > 1 && opts.tools) {
+		opts.tools([
+			switcher<number | undefined>(
+				"calendar",
+				[{ value: undefined, label: "All time" }, ...years.map((y) => ({ value: Number(y), label: y }))],
+				opts.year,
+				(year) => paintStats(plugin, el, { ...opts, year })
+			),
+		]);
+	} else if (years.length > 1) {
 		const bar = el.createDiv({ cls: "reel-chips reel-year-chips" });
 
 		/*

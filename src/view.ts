@@ -8,6 +8,7 @@
  * as you move between them.
  */
 
+import { switcher, type ScreenTool, type SetScreenTools } from "./ui/screenTools";
 import { DiscoverSuggest } from "./ui/discoverSuggest";
 import { ItemView, Menu, Platform, WorkspaceLeaf, setIcon } from "obsidian";
 import type ReelPlugin from "./main";
@@ -784,14 +785,17 @@ export class ReelView extends ItemView {
 			// reading of a query on a screen about titles you do not own.
 			this.discoverScreen.query = this.query;
 			if (!Platform.isMobile) this.paintToolbar({ sort: false, filter: false });
+			this.discoverScreen.tools = this.toolSlot;
 			this.discoverScreen.render(this.bodyEl);
 		} else if (this.tab === "rate") {
 			if (!this.rateScreen) this.rateScreen = new RateScreen(this.plugin);
 			this.paintFilters({ showSort: false });
 			this.rateScreen.scope = this.narrowed() ? this.scoped() : null;
+			this.rateScreen.tools = this.toolSlot;
 			this.rateScreen.render(this.bodyEl);
 		} else if (this.tab === "upnext") {
 			this.paintFilters({ showSort: false });
+			this.paintBarCount(this.scoped().filter((e) => e.status === "watchlist").length, "on the watchlist");
 			this.paintUpNextHero();
 			// Above Up Next, not below: it is a grace note on the way to the
 			// thing you opened the screen for, and it renders nothing at all on
@@ -814,8 +818,18 @@ export class ReelView extends ItemView {
 				include: this.filters.type,
 				entries: this.scoped(),
 				query: this.query,
+				tools: this.toolSlot,
 			});
 		}
+	}
+
+	/** The left of the bar, where Bases says how many results there are. */
+	private paintBarCount(n: number, what: string): void {
+		const bar = this.filterEl.querySelector<HTMLElement>(".reel-toolbar > .bases-toolbar");
+		if (!bar) return;
+		const count = bar.createDiv({ cls: "bases-toolbar-item reel-tool-count", text: `${n} ${what}` });
+		const views = bar.querySelector(".bases-toolbar-views-menu");
+		bar.insertBefore(count, views ? views.nextSibling : bar.firstChild);
 	}
 
 	/* ---------------------------------------------------------------- */
@@ -1246,6 +1260,42 @@ export class ReelView extends ItemView {
 		tool("reel-tool-new", "plus", "New", () => this.plugin.openSearch());
 	}
 
+	/** Put a screen's own controls into the top bar, replacing what it put there last. */
+	private screenTools(tools: ScreenTool[]): void {
+		const bar = this.filterEl.querySelector<HTMLElement>(".reel-toolbar > .bases-toolbar");
+		if (!bar) return;
+		// A screen redraws itself after a choice; the cursor stays on the button.
+		const held = bar.querySelector<HTMLElement>(".reel-screen-tool:focus-within")?.dataset.slot;
+		bar.findAll(".reel-screen-tool").forEach((el) => el.remove());
+		const before = bar.querySelector(".reel-tool-search");
+		const views = bar.querySelector(".bases-toolbar-views-menu");
+		tools.forEach((t, slot) => {
+			const item = bar.createDiv({ cls: "bases-toolbar-item reel-screen-tool", attr: { "data-slot": String(slot) } });
+			const b = item.createDiv({ cls: "text-icon-button", attr: { tabindex: "0", role: "button", "aria-label": t.label } });
+			setIcon(b.createSpan({ cls: "text-button-icon" }), t.icon);
+			b.createSpan({ cls: "text-button-label", text: t.label });
+			if (t.left) setIcon(b.createSpan({ cls: "text-button-icon mod-aux" }), "chevrons-up-down");
+			if (t.badge) b.createSpan({ cls: "flair toolbar-badge", text: String(t.badge) });
+			if (t.pressed !== undefined) b.setAttr("aria-pressed", String(t.pressed));
+			b.addEventListener("click", () => t.run(b));
+			if (t.left) {
+				item.addClass("reel-screen-left");
+				bar.insertBefore(item, views ? views.nextSibling : bar.firstChild);
+			} else bar.insertBefore(item, before);
+			if (held === String(slot)) b.focus({ preventScroll: true });
+		});
+	}
+
+	/** The way a screen reaches the top bar. Phones have no such bar. */
+	private get toolSlot(): SetScreenTools | undefined {
+		if (Platform.isMobile) return undefined;
+		const tab = this.tab;
+		// A screen that finishes loading after you left it must not take over the bar.
+		return (tools) => {
+			if (this.tab === tab && !this.detail) this.screenTools(tools);
+		};
+	}
+
 	private openMenuUnder(menu: Menu, el: HTMLElement): void {
 		// Out of the button that asked for it, by mouse or by keyboard.
 		const r = el.getBoundingClientRect();
@@ -1657,7 +1707,19 @@ export class ReelView extends ItemView {
 		// could only ever show everything.
 		const all = viewings(this.scoped());
 		const years = [...new Set(all.map((v) => v.date.slice(0, 4)))].sort().reverse();
-		if (years.length > 1) {
+		if (years.length > 1 && !Platform.isMobile) {
+			this.screenTools([
+				switcher<number | null>(
+					"calendar",
+					[{ value: null, label: "All time" }, ...years.map((y) => ({ value: Number(y), label: y }))],
+					this.diaryYear,
+					(year) => {
+						this.diaryYear = year;
+						this.paint();
+					}
+				),
+			]);
+		} else if (years.length > 1) {
 			this.filterEl.removeClass("is-empty");
 			const bar = this.filterEl.createDiv({ cls: "reel-chips" });
 			const chip = (label: string, active: boolean, year: number | null) => {

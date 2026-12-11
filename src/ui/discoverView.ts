@@ -29,6 +29,7 @@ import { badgePerson } from "./personBadge";
 import { skeletonCards, skeletonGrid } from "./skeleton";
 import { haptic } from "../util/haptics";
 import { setSelected } from "./a11y";
+import { switcher, type SetScreenTools } from "./screenTools";
 import { diagnoseError } from "./failure";
 import { gestureIntent } from "../util/gesture";
 import { paintExtras, paintLinks as paintLinksShared, paintTrailer as paintTrailerShared, paintWash } from "./titleExtras";
@@ -84,6 +85,8 @@ export class DiscoverScreen {
 	 * the same no matter what tab you are on".
 	 */
 	query = "";
+	/** The view's top bar, when there is one. */
+	tools?: SetScreenTools;
 	private searchResults: TmdbSearchResult[] | null = null;
 	/** What `searchResults` is an answer to, so a new query refetches. */
 	private searchedFor = "";
@@ -666,11 +669,7 @@ export class DiscoverScreen {
 		if (this.filters.decade != null) set.push({ label: `${this.filters.decade}s`, clear: () => (this.filters.decade = null) });
 		if (this.filters.minRating != null) set.push({ label: `${this.filters.minRating}+`, clear: () => (this.filters.minRating = null) });
 
-		const open = bar.createEl("button", { cls: "reel-chip reel-filter-btn", attr: { type: "button" } });
-		setIcon(open.createSpan({ cls: "reel-filter-btn-icon" }), "sliders-horizontal");
-		open.createSpan({ text: "Filters" });
-		if (set.length) open.createSpan({ cls: "reel-filter-count", text: String(set.length) });
-		open.addEventListener("click", () => {
+		const openSheet = (): void => {
 			const sheet = new DiscoverFilterSheet(this.plugin.app, this.filters, {
 				onChange: apply,
 				setType,
@@ -697,7 +696,64 @@ export class DiscoverScreen {
 			});
 			this.filterSheet = sheet;
 			sheet.open();
-		});
+		};
+
+		const chooseType = (id: "movie" | "tv"): void => {
+			setType(id);
+			apply();
+		};
+		const toggleQuick = (): void => {
+			this.quick = !this.quick;
+			this.quickAt = 0;
+			apply();
+		};
+
+		// What is set, as tags you can tap away: the same pills the Library draws.
+		const paintTags = (): void => {
+			for (const f of set) {
+				const tag = bar.createDiv({ cls: "reel-chip is-active reel-filter-tag" });
+				tag.setAttr("role", "group");
+				tag.setAttr("aria-label", `${f.label} filter`);
+				const label = tag.createEl("button", { cls: "reel-filter-tag-label", text: f.label, attr: { type: "button" } });
+				label.addEventListener("click", openSheet);
+				const drop = tag.createEl("button", {
+					cls: "reel-filter-tag-x",
+					attr: { type: "button", "aria-label": `Remove the ${f.label} filter` },
+				});
+				setIcon(drop.createSpan({ cls: "reel-filter-x" }), "x");
+				drop.addEventListener("click", () => {
+					f.clear();
+					apply();
+				});
+			}
+		};
+
+		if (this.tools) {
+			this.tools([
+				switcher(
+					this.filters.type === "tv" ? "tv" : "film",
+					[
+						{ value: "movie" as const, label: "Films" },
+						{ value: "tv" as const, label: "Series" },
+					],
+					this.filters.type,
+					chooseType
+				),
+				{ icon: "list-filter", label: "Filter", badge: set.length, run: openSheet },
+				{ icon: "zap", label: "Quick", pressed: this.quick, run: toggleQuick },
+				{ icon: "refresh-cw", label: "Refresh", run: () => this.refresh(container) },
+			]);
+			// A second row only while something is narrowing the shelves.
+			if (set.length) paintTags();
+			else wrap.remove();
+			return;
+		}
+
+		const open = bar.createEl("button", { cls: "reel-chip reel-filter-btn", attr: { type: "button" } });
+		setIcon(open.createSpan({ cls: "reel-filter-btn-icon" }), "sliders-horizontal");
+		open.createSpan({ text: "Filters" });
+		if (set.length) open.createSpan({ cls: "reel-filter-count", text: String(set.length) });
+		open.addEventListener("click", openSheet);
 
 		// Films | Series, as the Library's view switch.
 		const seg = bar.createDiv({ cls: "reel-seg reel-layout-seg", attr: { role: "group", "aria-label": "Type" } });
@@ -711,10 +767,7 @@ export class DiscoverScreen {
 			});
 			b.toggleClass("is-active", this.filters.type === id);
 			setIcon(b, icon);
-			b.addEventListener("click", () => {
-				setType(id);
-				apply();
-			});
+			b.addEventListener("click", () => chooseType(id));
 		}
 
 		// Browsing mode, not a filter: one title at a time instead of shelves.
@@ -722,29 +775,9 @@ export class DiscoverScreen {
 		setIcon(quick.createSpan({ cls: "reel-filter-btn-icon" }), "zap");
 		quick.createSpan({ text: "Quick" });
 		setSelected(quick, this.quick);
-		quick.addEventListener("click", () => {
-			this.quick = !this.quick;
-			this.quickAt = 0;
-			apply();
-		});
+		quick.addEventListener("click", toggleQuick);
 
-		// What is set, as tags you can tap away: the same pills the Library draws.
-		for (const f of set) {
-			const tag = bar.createDiv({ cls: "reel-chip is-active reel-filter-tag" });
-			tag.setAttr("role", "group");
-			tag.setAttr("aria-label", `${f.label} filter`);
-			const label = tag.createEl("button", { cls: "reel-filter-tag-label", text: f.label, attr: { type: "button" } });
-			label.addEventListener("click", () => open.click());
-			const drop = tag.createEl("button", {
-				cls: "reel-filter-tag-x",
-				attr: { type: "button", "aria-label": `Remove the ${f.label} filter` },
-			});
-			setIcon(drop.createSpan({ cls: "reel-filter-x" }), "x");
-			drop.addEventListener("click", () => {
-				f.clear();
-				apply();
-			});
-		}
+		paintTags();
 	}
 
 	/** The genre list for the current type; the sheet and the tags both read it. */
@@ -809,23 +842,32 @@ export class DiscoverScreen {
 				text: `Based on your library — mostly ${this.profile.genreNames.slice(0, 3).join(", ").toLowerCase()}.`,
 			});
 		}
+		// On a computer Refresh is in the top bar.
+		if (this.tools) {
+			if (!head.childElementCount) head.remove();
+			return;
+		}
 		const reload = head.createEl("button", { cls: "reel-chip reel-refresh", attr: { type: "button" } });
 		setIcon(reload.createSpan({ cls: "reel-refresh-icon" }), "refresh-cw");
 		reload.createSpan({ text: "Refresh" });
 		reload.addEventListener("click", () => {
 			reload.addClass("is-spinning");
-			/*
-			 * Refresh used to clear the cache and re-request the same pages, which
-			 * is asking TMDB the identical question and hoping for a different
-			 * answer — the trending list does not change between two taps. Rolling
-			 * the feed forward asks a different question, so it comes back with
-			 * different titles.
-			 */
-			this.plugin.discover.reroll();
-			void this.plugin.tmdb.clearDiscoverCache().then(() => {
-				this.reset();
-				this.render(container);
-			});
+			this.refresh(container);
+		});
+	}
+
+	private refresh(container: HTMLElement): void {
+		/*
+		 * Refresh used to clear the cache and re-request the same pages, which
+		 * is asking TMDB the identical question and hoping for a different
+		 * answer — the trending list does not change between two taps. Rolling
+		 * the feed forward asks a different question, so it comes back with
+		 * different titles.
+		 */
+		this.plugin.discover.reroll();
+		void this.plugin.tmdb.clearDiscoverCache().then(() => {
+			this.reset();
+			this.render(container);
 		});
 	}
 
