@@ -1,4 +1,4 @@
-import { App, Notice, PluginSettingTab, Setting, debounce } from "obsidian";
+import { App, Notice, Platform, PluginSettingTab, Setting, debounce } from "obsidian";
 import { confirm } from "./ui/confirm";
 import type ReelPlugin from "./main";
 import { KeyMode, SecretBlob } from "./secrets";
@@ -534,7 +534,8 @@ export class ReelSettingTab extends PluginSettingTab {
 		containerEl.addClass("reel-settings");
 		this.cards.clear();
 
-		this.renderSearch(containerEl);
+		// On a computer Obsidian's own settings search already finds these rows.
+		if (Platform.isMobile) this.renderSearch(containerEl);
 		for (const spec of this.sections()) this.renderSection(containerEl, spec);
 		this.applyFilter();
 	}
@@ -563,7 +564,23 @@ export class ReelSettingTab extends PluginSettingTab {
 		});
 	}
 
+	/**
+	 * A section as Obsidian draws its own: a heading, then one rounded group of
+	 * rows. No folding, no summary line, no search box of our own.
+	 */
+	private renderGroup(root: HTMLElement, spec: SectionSpec): void {
+		const group = root.createDiv({ cls: `setting-group reel-group${spec.cls ? ` ${spec.cls}` : ""}` });
+		const head = group.createDiv({ cls: "setting-item setting-item-heading" });
+		head.createDiv({ cls: "setting-item-info" }).createDiv({ cls: "setting-item-name", text: spec.title });
+		spec.render(group.createDiv({ cls: "setting-items" }));
+		this.cards.set(spec.id, { spec, el: group });
+	}
+
 	private renderSection(root: HTMLElement, spec: SectionSpec): void {
+		if (!Platform.isMobile) {
+			this.renderGroup(root, spec);
+			return;
+		}
 		const card = root.createDiv({ cls: `reel-settings-section${spec.cls ? ` ${spec.cls}` : ""}` });
 		const open = spec.pinned || this.plugin.settings.settingsOpen.includes(spec.id);
 		card.toggleClass("is-open", open);
@@ -805,6 +822,11 @@ export class ReelSettingTab extends PluginSettingTab {
 	private renderSetup(el: HTMLElement): void {
 		const state = setupState(this.plugin);
 
+		if (!Platform.isMobile) {
+			this.renderSetupNative(el, state);
+			return;
+		}
+
 		if (state.blocked) {
 			// The only genuinely blocking state Reel has. It gets said once,
 			// plainly, at the top, rather than being inferred from an empty
@@ -862,6 +884,47 @@ export class ReelSettingTab extends PluginSettingTab {
 
 		el.createDiv({
 			cls: "reel-settings-note",
+			text:
+				"Each guide opens the pages you need, takes the key in the guide itself, and can check it works " +
+				"before you leave. Every one says what leaves your vault before you commit to anything.",
+		});
+	}
+
+	/** Getting started, as plain Obsidian rows with a button each. */
+	private renderSetupNative(el: HTMLElement, state: ReturnType<typeof setupState>): void {
+		if (state.blocked) {
+			new Setting(el)
+				.setName("Reel needs one key before it can do anything")
+				.setDesc(
+					"TMDB supplies every poster, cast list and runtime in the plugin. It is free and takes about " +
+						"two minutes. Everything else on this screen is optional."
+				)
+				.addButton((b) => b.setButtonText("Set up TMDB").setCta().onClick(() => this.openGuide(state.essential)));
+		} else {
+			const on = state.done.length;
+			const total = FEATURES.length - 1;
+			const half = partialPhrase(state.partial);
+			new Setting(el)
+				.setName("Reel works")
+				.setDesc(
+					(on === 0 ? `${total} optional features are available below.` : `${on} of ${total} optional features are on.`) +
+						(half ? ` ${half}.` : "")
+				);
+		}
+		for (const spec of FEATURES) {
+			if (state.blocked && spec.essential) continue;
+			const done = isConfigured(this.plugin, spec);
+			const part = isPartial(this.plugin, spec);
+			const health = this.featureHealth(spec);
+			const sick = done && health?.tone === "warn";
+			const desc = sick && health ? health.text : done ? "Set up." : part ? "Half done." : `${spec.gives} ${spec.effort}`;
+			new Setting(el)
+				.setName(spec.name)
+				.setDesc(desc)
+				.addButton((b) => b.setButtonText(done || part ? "Edit" : "Set up").onClick(() => this.openGuide(spec)));
+		}
+		el.createDiv({
+			cls: "setting-item-description reel-settings-note",
 			text:
 				"Each guide opens the pages you need, takes the key in the guide itself, and can check it works " +
 				"before you leave. Every one says what leaves your vault before you commit to anything.",
