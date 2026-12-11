@@ -3783,6 +3783,23 @@ ${body}
     }
   }
 
+  // src/ui/screenTools.ts
+  function switcher(icon, choices, current, pick) {
+    return {
+      icon,
+      label: choices.find((c) => c.value === current)?.label ?? choices[0].label,
+      left: true,
+      run: (el) => {
+        const menu = new Menu();
+        for (const c of choices) {
+          menu.addItem((i) => i.setTitle(c.label).setChecked(c.value === current).onClick(() => pick(c.value)));
+        }
+        const r = el.getBoundingClientRect();
+        menu.showAtPosition({ x: r.left, y: r.bottom + 4 });
+      }
+    };
+  }
+
   // src/ui/a11y.ts
   function setSelected(el, on, kind = "toggle") {
     el.toggleClass("is-active", on);
@@ -3909,7 +3926,16 @@ ${body}
     }
     const allViewings = opts.year ? viewings(films) : watched;
     const years = [...new Set(allViewings.map((v) => v.date.slice(0, 4)))].sort().reverse();
-    if (years.length > 1) {
+    if (years.length > 1 && opts.tools) {
+      opts.tools([
+        switcher(
+          "calendar",
+          [{ value: void 0, label: "All time" }, ...years.map((y) => ({ value: Number(y), label: y }))],
+          opts.year,
+          (year2) => paintStats(plugin2, el, { ...opts, year: year2 })
+        )
+      ]);
+    } else if (years.length > 1) {
       const bar = el.createDiv({ cls: "reel-chips reel-year-chips" });
       const artFor = (year2) => {
         const pool2 = year2 == null ? allViewings : allViewings.filter((v) => v.date.startsWith(String(year2)));
@@ -8645,12 +8671,7 @@ ${body}
         set.push({ label: `${this.filters.decade}s`, clear: () => this.filters.decade = null });
       if (this.filters.minRating != null)
         set.push({ label: `${this.filters.minRating}+`, clear: () => this.filters.minRating = null });
-      const open2 = bar.createEl("button", { cls: "reel-chip reel-filter-btn", attr: { type: "button" } });
-      setIcon(open2.createSpan({ cls: "reel-filter-btn-icon" }), "sliders-horizontal");
-      open2.createSpan({ text: "Filters" });
-      if (set.length)
-        open2.createSpan({ cls: "reel-filter-count", text: String(set.length) });
-      open2.addEventListener("click", () => {
+      const openSheet = () => {
         const sheet = new DiscoverFilterSheet(this.plugin.app, this.filters, {
           onChange: apply,
           setType,
@@ -8676,7 +8697,61 @@ ${body}
         });
         this.filterSheet = sheet;
         sheet.open();
-      });
+      };
+      const chooseType = (id) => {
+        setType(id);
+        apply();
+      };
+      const toggleQuick = () => {
+        this.quick = !this.quick;
+        this.quickAt = 0;
+        apply();
+      };
+      const paintTags = () => {
+        for (const f of set) {
+          const tag = bar.createDiv({ cls: "reel-chip is-active reel-filter-tag" });
+          tag.setAttr("role", "group");
+          tag.setAttr("aria-label", `${f.label} filter`);
+          const label = tag.createEl("button", { cls: "reel-filter-tag-label", text: f.label, attr: { type: "button" } });
+          label.addEventListener("click", openSheet);
+          const drop = tag.createEl("button", {
+            cls: "reel-filter-tag-x",
+            attr: { type: "button", "aria-label": `Remove the ${f.label} filter` }
+          });
+          setIcon(drop.createSpan({ cls: "reel-filter-x" }), "x");
+          drop.addEventListener("click", () => {
+            f.clear();
+            apply();
+          });
+        }
+      };
+      if (this.tools) {
+        this.tools([
+          switcher(
+            this.filters.type === "tv" ? "tv" : "film",
+            [
+              { value: "movie", label: "Films" },
+              { value: "tv", label: "Series" }
+            ],
+            this.filters.type,
+            chooseType
+          ),
+          { icon: "list-filter", label: "Filter", badge: set.length, run: openSheet },
+          { icon: "zap", label: "Quick", pressed: this.quick, run: toggleQuick },
+          { icon: "refresh-cw", label: "Refresh", run: () => this.refresh(container) }
+        ]);
+        if (set.length)
+          paintTags();
+        else
+          wrap.remove();
+        return;
+      }
+      const open2 = bar.createEl("button", { cls: "reel-chip reel-filter-btn", attr: { type: "button" } });
+      setIcon(open2.createSpan({ cls: "reel-filter-btn-icon" }), "sliders-horizontal");
+      open2.createSpan({ text: "Filters" });
+      if (set.length)
+        open2.createSpan({ cls: "reel-filter-count", text: String(set.length) });
+      open2.addEventListener("click", openSheet);
       const seg = bar.createDiv({ cls: "reel-seg reel-layout-seg", attr: { role: "group", "aria-label": "Type" } });
       for (const [id, label, icon] of [
         ["movie", "Films", "film"],
@@ -8688,36 +8763,14 @@ ${body}
         });
         b.toggleClass("is-active", this.filters.type === id);
         setIcon(b, icon);
-        b.addEventListener("click", () => {
-          setType(id);
-          apply();
-        });
+        b.addEventListener("click", () => chooseType(id));
       }
       const quick2 = bar.createEl("button", { cls: "reel-chip reel-chip-mode", attr: { type: "button" } });
       setIcon(quick2.createSpan({ cls: "reel-filter-btn-icon" }), "zap");
       quick2.createSpan({ text: "Quick" });
       setSelected(quick2, this.quick);
-      quick2.addEventListener("click", () => {
-        this.quick = !this.quick;
-        this.quickAt = 0;
-        apply();
-      });
-      for (const f of set) {
-        const tag = bar.createDiv({ cls: "reel-chip is-active reel-filter-tag" });
-        tag.setAttr("role", "group");
-        tag.setAttr("aria-label", `${f.label} filter`);
-        const label = tag.createEl("button", { cls: "reel-filter-tag-label", text: f.label, attr: { type: "button" } });
-        label.addEventListener("click", () => open2.click());
-        const drop = tag.createEl("button", {
-          cls: "reel-filter-tag-x",
-          attr: { type: "button", "aria-label": `Remove the ${f.label} filter` }
-        });
-        setIcon(drop.createSpan({ cls: "reel-filter-x" }), "x");
-        drop.addEventListener("click", () => {
-          f.clear();
-          apply();
-        });
-      }
+      quick2.addEventListener("click", toggleQuick);
+      paintTags();
     }
     /** The genre list for the current type; the sheet and the tags both read it. */
     loadGenres() {
@@ -8776,16 +8829,24 @@ ${body}
           text: `Based on your library \u2014 mostly ${this.profile.genreNames.slice(0, 3).join(", ").toLowerCase()}.`
         });
       }
+      if (this.tools) {
+        if (!head.childElementCount)
+          head.remove();
+        return;
+      }
       const reload = head.createEl("button", { cls: "reel-chip reel-refresh", attr: { type: "button" } });
       setIcon(reload.createSpan({ cls: "reel-refresh-icon" }), "refresh-cw");
       reload.createSpan({ text: "Refresh" });
       reload.addEventListener("click", () => {
         reload.addClass("is-spinning");
-        this.plugin.discover.reroll();
-        void this.plugin.tmdb.clearDiscoverCache().then(() => {
-          this.reset();
-          this.render(container);
-        });
+        this.refresh(container);
+      });
+    }
+    refresh(container) {
+      this.plugin.discover.reroll();
+      void this.plugin.tmdb.clearDiscoverCache().then(() => {
+        this.reset();
+        this.render(container);
       });
     }
     /**
@@ -10446,17 +10507,22 @@ ${body}
     render(container) {
       container.empty();
       container.addClass("reel-rate");
-      const bar = container.createDiv({ cls: "reel-chips" });
-      for (const q of QUEUES) {
-        const chip = bar.createEl("button", { cls: "reel-chip", text: q.label });
-        chip.toggleClass("is-active", this.queue === q.id);
-        chip.addEventListener("click", () => {
-          this.queue = q.id;
-          this.index = 0;
-          this.handled.clear();
-          this.skipped.clear();
-          this.render(container);
-        });
+      const choose = (id) => {
+        this.queue = id;
+        this.index = 0;
+        this.handled.clear();
+        this.skipped.clear();
+        this.render(container);
+      };
+      if (this.tools) {
+        this.tools([switcher("star", QUEUES.map((q) => ({ value: q.id, label: q.label })), this.queue, choose)]);
+      } else {
+        const bar = container.createDiv({ cls: "reel-chips" });
+        for (const q of QUEUES) {
+          const chip = bar.createEl("button", { cls: "reel-chip", text: q.label });
+          chip.toggleClass("is-active", this.queue === q.id);
+          chip.addEventListener("click", () => choose(q.id));
+        }
       }
       this.renderLibraryQueue(container);
     }
