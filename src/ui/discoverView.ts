@@ -949,6 +949,9 @@ export class DiscoverScreen {
 		this.paintHead(container);
 
 		const feedEl = container.createDiv({ cls: "reel-feed" });
+		// On a computer Reel moves the cursor in these rows itself, keeping the
+		// column on up and down. "reel" tells Sidebar Jump to leave the keys here.
+		if (!Platform.isMobile) feedEl.setAttr("data-sidebar-jump-ignore", "reel");
 		this.feedEl = feedEl;
 		for (const row of this.feed) this.mountRow(feedEl, row, container);
 

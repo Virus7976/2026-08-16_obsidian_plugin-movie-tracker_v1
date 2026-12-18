@@ -204,6 +204,46 @@ export class ReelView extends ItemView {
 		// registerDomEvent, not addEventListener: Obsidian unbinds it when the
 		// view closes, so reopening the tab can't stack duplicate handlers.
 		this.registerDomEvent(this.contentEl, "keydown", this.onKey);
+		// Mouse-only buttons (row arrows, a poster's hover buttons) still work on
+		// click but never take the cursor. Otherwise a click leaves the cursor on
+		// a button that j, k, h and l skip, and the keys stop moving.
+		this.registerDomEvent(this.contentEl, "mousedown", (ev) => {
+			const t = ev.target as HTMLElement;
+			if (typeof t?.closest === "function" && t.closest("[data-sidebar-jump-ignore]:not([data-sidebar-jump-ignore='reel'])")) ev.preventDefault();
+		});
+		// Up or down into another row of posters lands on the poster in the same
+		// spot, not the row's first one. Sidebar Jump moves row to row; this
+		// keeps the column.
+		let upDownAt = 0;
+		this.registerDomEvent(this.contentEl.ownerDocument, "keydown", (ev) => {
+			if (["j", "k", "ArrowUp", "ArrowDown"].includes(ev.key)) upDownAt = Date.now();
+		}, { capture: true });
+		this.registerDomEvent(this.contentEl, "focusin", (ev) => {
+			if (Platform.isMobile || Date.now() - upDownAt > 400) return;
+			const to = ev.target as HTMLElement;
+			const from = ev.relatedTarget as HTMLElement | null;
+			if (typeof to?.closest !== "function" || !from || typeof from.closest !== "function") return;
+			const strip = to.closest<HTMLElement>("[data-sidebar-jump-grid]");
+			if (!strip || strip.contains(from) || !this.bodyEl.contains(strip)) return;
+			const fr = from.getBoundingClientRect();
+			const want = fr.left + fr.width / 2;
+			const sr = strip.getBoundingClientRect();
+			let best: HTMLElement | null = null;
+			let bestGap = Infinity;
+			strip.querySelectorAll<HTMLElement>("[tabindex='0'], button, a[href]").forEach((el) => {
+				if (el.closest("[data-sidebar-jump-ignore]:not([data-sidebar-jump-ignore='reel'])")) return;
+				const r = el.getBoundingClientRect();
+				const mid = r.left + r.width / 2;
+				if (!r.width || mid < sr.left || mid > sr.right) return;
+				const gap = Math.abs(mid - want);
+				if (gap < bestGap) {
+					bestGap = gap;
+					best = el;
+				}
+			});
+			const pick = best as HTMLElement | null;
+			if (pick && pick !== to) window.setTimeout(() => pick.focus({ preventScroll: true }), 0);
+		});
 		// Where the keyboard cursor was, so coming back to Reel puts it there again.
 		this.registerDomEvent(this.contentEl, "focusin", (ev) => {
 			this.lastSpot = ev.target as HTMLElement;
@@ -239,6 +279,10 @@ export class ReelView extends ItemView {
 			if (typeof from?.closest !== "function" || isTyping(from) || from.closest(".reel-view-body.reel-detail")) return;
 			window.setTimeout(() => {
 				if (!ev.defaultPrevented) handleKey(ev, () => null, arrow);
+				// In the top bar, Sidebar Jump takes j and k but finds nothing in the
+				// rows below it (Reel moves there itself). If the cursor did not move,
+				// Reel moves it.
+				else if (from.closest(".reel-toolbar") && from.ownerDocument.activeElement === from) handleKey(ev, () => null, arrow, true);
 			}, 0);
 		});
 		this.registerDomEvent(this.contentEl, "keydown", (ev) => {
@@ -1340,7 +1384,7 @@ export class ReelView extends ItemView {
 			this.lastSpot?.isConnected &&
 			this.contentEl.contains(this.lastSpot) &&
 			this.lastSpot.getClientRects().length &&
-			!this.lastSpot.closest("[data-sidebar-jump-ignore]")
+			!this.lastSpot.closest("[data-sidebar-jump-ignore]:not([data-sidebar-jump-ignore='reel'])")
 				? this.lastSpot
 				: this.bodyEl.querySelector<HTMLElement>("[tabindex='0'], button, a[href]");
 		spot?.focus({ preventScroll: true });

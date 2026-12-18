@@ -19,7 +19,7 @@ function stops(root: HTMLElement): HTMLElement[] {
 	return Array.from(root.querySelectorAll<HTMLElement>(STOPS)).filter(
 		(el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0 && !el.closest("[aria-hidden='true']") &&
 			// Same rule as Sidebar Jump: marked parts are for the mouse, not for moving.
-			!el.closest("[data-sidebar-jump-ignore]")
+			!el.closest("[data-sidebar-jump-ignore]:not([data-sidebar-jump-ignore='reel'])")
 	);
 }
 
@@ -63,6 +63,14 @@ function nearest(from: HTMLElement, all: HTMLElement[], dir: Dir): HTMLElement |
 		found.push({ el, b, along });
 	}
 	if (!found.length) return null;
+	// Up and down never cross between the page and the side list: h and l do that.
+	if (vertical) {
+		const inSide = !!from.closest(".reel-side");
+		const same = found.filter((f) => !!f.el.closest(".reel-side") === inSide);
+		if (!same.length) return null;
+		found.length = 0;
+		found.push(...same);
+	}
 	if (!vertical) {
 		found.sort((x, y) => x.along - y.along);
 		return found[0].el;
@@ -86,8 +94,8 @@ function go(el: HTMLElement | null | undefined): void {
  * Handle one key. `fallback` is the Reel screen the key is meant for when focus
  * is on the bare page, as it is just after a pop-up opens or a screen redraws.
  */
-export function handleKey(e: KeyboardEvent, fallback: () => HTMLElement | null, asKey?: string): void {
-	if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+export function handleKey(e: KeyboardEvent, fallback: () => HTMLElement | null, asKey?: string, force = false): void {
+	if ((e.defaultPrevented && !force) || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
 	const target = e.target as HTMLElement;
 	if (typeof target?.closest !== "function") return;
 	const inside = target.closest<HTMLElement>(".reel-modal, .reel-view");

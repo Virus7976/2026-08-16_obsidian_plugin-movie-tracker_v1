@@ -5612,7 +5612,7 @@ ${body}
   function stops(root) {
     return Array.from(root.querySelectorAll(STOPS)).filter(
       (el) => !el.disabled && el.getClientRects().length > 0 && !el.closest("[aria-hidden='true']") && // Same rule as Sidebar Jump: marked parts are for the mouse, not for moving.
-      !el.closest("[data-sidebar-jump-ignore]")
+      !el.closest("[data-sidebar-jump-ignore]:not([data-sidebar-jump-ignore='reel'])")
     );
   }
   function keepFocus(root) {
@@ -8929,6 +8929,8 @@ ${body}
       }
       this.paintHead(container);
       const feedEl = container.createDiv({ cls: "reel-feed" });
+      if (!Platform.isMobile)
+        feedEl.setAttr("data-sidebar-jump-ignore", "reel");
       this.feedEl = feedEl;
       for (const row of this.feed)
         this.mountRow(feedEl, row, container);

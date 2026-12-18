@@ -52,6 +52,16 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.81",
+		date: "2026-12-18",
+		headline: "Discover works with the keys.",
+		changes: [
+			{ kind: "fixed", text: "Clicking a row's arrows no longer leaves the cursor stuck on the arrow. The row scrolls and the cursor stays on your poster." },
+			{ kind: "fixed", text: "On Discover, j and k go to the poster straight below or above, even with Sidebar Jump on. k from the top row goes to the top bar, and j comes back down." },
+			{ kind: "fixed", text: "Up and down in the page no longer jump into the side list. Use h and l for that." },
+		],
+	},
+	{
 		version: "0.9.80",
 		date: "2026-12-18",
 		headline: "Tighter title pages, Library-style Discover cards, and keys that go where you look.",
