@@ -52,6 +52,18 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.80",
+		date: "2026-12-18",
+		headline: "Tighter title pages, Library-style Discover cards, and keys that go where you look.",
+		changes: [
+			{ kind: "fixed", text: "On a title page, j and k now go down the page in the order you see it: buttons, rating, like, status, review, cast, credits, more like this." },
+			{ kind: "fixed", text: "On Discover, k no longer jumps to the far end of the row above. Up and down only pick posters you can see." },
+			{ kind: "better", text: "On a computer, the title page wastes less space: your entry and the credits are tight rows, and the cast and posters are smaller." },
+			{ kind: "better", text: "Discover cards look like Library cards: a thin border, the cover, then the name. The rows still scroll sideways." },
+			{ kind: "better", text: "Up and down in Reel now go to the next line first, then the closest item on it." },
+		],
+	},
+	{
 		version: "0.9.79",
 		date: "2026-12-18",
 		headline: "Every screen looks and moves like Obsidian.",

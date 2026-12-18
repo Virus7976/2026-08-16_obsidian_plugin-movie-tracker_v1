@@ -28,29 +28,52 @@ export function isTyping(el: HTMLElement): boolean {
 	return el.tagName === "INPUT" && !["checkbox", "radio", "button", "range"].includes((el as HTMLInputElement).type);
 }
 
+/**
+ * Whether the middle of a control is inside every sideways-scrolling box around
+ * it. A row of posters that scrolls sideways keeps most posters out of sight;
+ * up and down must never pick one of those, or the row jumps to its far end.
+ */
+function inSight(el: HTMLElement, b: DOMRect): boolean {
+	const mid = b.left + b.width / 2;
+	for (let p = el.parentElement; p; p = p.parentElement) {
+		if (p.scrollWidth <= p.clientWidth + 1) continue;
+		const ox = getComputedStyle(p).overflowX;
+		if (ox === "visible") continue;
+		const r = p.getBoundingClientRect();
+		if (mid < r.left || mid > r.right) return false;
+	}
+	return true;
+}
+
 /** The closest control in the direction pressed, favouring ones in line with this one. */
 function nearest(from: HTMLElement, all: HTMLElement[], dir: Dir): HTMLElement | null {
 	const a = from.getBoundingClientRect();
 	const vertical = dir === "ArrowUp" || dir === "ArrowDown";
 	const sign = dir === "ArrowDown" || dir === "ArrowRight" ? 1 : -1;
-	let best: HTMLElement | null = null;
-	let bestScore = Infinity;
+	const mid = (r: DOMRect) => (vertical ? r.left + r.width / 2 : r.top + r.height / 2);
+	const found: { el: HTMLElement; b: DOMRect; along: number }[] = [];
 	for (const el of all) {
 		if (el === from || el.contains(from) || from.contains(el)) continue;
 		const b = el.getBoundingClientRect();
 		const along = sign * (vertical ? b.top + b.height / 2 - (a.top + a.height / 2) : b.left + b.width / 2 - (a.left + a.width / 2));
 		if (along <= 2) continue;
+		if (vertical && !inSight(el, b)) continue;
 		// Left and right stay on the row.
 		if (!vertical && (b.bottom <= a.top + 2 || b.top >= a.bottom - 2)) continue;
-		const gap = vertical ? Math.max(0, b.left - a.right, a.left - b.right) : 0;
-		const centre = vertical ? Math.abs(b.left + b.width / 2 - (a.left + a.width / 2)) : 0;
-		const score = along + gap * 3 + centre * 0.1;
-		if (score < bestScore) {
-			bestScore = score;
-			best = el;
-		}
+		found.push({ el, b, along });
 	}
-	return best;
+	if (!found.length) return null;
+	if (!vertical) {
+		found.sort((x, y) => x.along - y.along);
+		return found[0].el;
+	}
+	// Up and down: the next line first, then the item on it closest to this one.
+	found.sort((x, y) => x.along - y.along);
+	const line = found[0].b;
+	const onLine = found.filter(({ b }) => b.top < line.bottom - 2 && b.bottom > line.top + 2);
+	const here = mid(a);
+	onLine.sort((x, y) => Math.abs(mid(x.b) - here) - Math.abs(mid(y.b) - here));
+	return onLine[0].el;
 }
 
 function go(el: HTMLElement | null | undefined): void {

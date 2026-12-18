@@ -16,7 +16,7 @@
  */
 
 import { keepFocus } from "./keys";
-import { Menu, Notice, TFile, setIcon } from "obsidian";
+import { Menu, Notice, Platform, TFile, setIcon } from "obsidian";
 import type ReelPlugin from "../main";
 import type {
 	Entry,
@@ -317,9 +317,17 @@ export class DetailScreen {
 		const side = cols.createDiv({ cls: "reel-detail-side" });
 		const main = cols.createDiv({ cls: "reel-detail-main" });
 
-		this.renderControls(side);
-		this.renderActions(side);
-		this.renderMeta(side);
+		// On a computer the page is one column, so the parts are written in the
+		// order they are seen: buttons, your entry, the rest, then the facts.
+		// Sidebar Jump and Tab walk this order, so it must match the screen.
+		if (Platform.isMobile) {
+			this.renderControls(side);
+			this.renderActions(side);
+			this.renderMeta(side);
+		} else {
+			this.renderActions(side);
+			this.renderControls(side);
+		}
 
 		if (isTv) this.renderSeasons(main);
 		else this.renderHistory(main);
@@ -327,7 +335,9 @@ export class DetailScreen {
 		// Everything TMDB knows, behind tabs. Loaded lazily so the screen you
 		// came for — rating, status, progress — paints immediately and the
 		// reference material arrives a moment later.
+		const facts = Platform.isMobile ? null : cols.createDiv({ cls: "reel-detail-facts" });
 		void this.renderFacets(main, isTv);
+		if (facts) this.renderMeta(facts);
 	}
 
 	/* ------------------------------------------------------------------ */

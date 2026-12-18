@@ -6550,14 +6550,22 @@ ${body}
       const cols = page.createDiv({ cls: "reel-detail-cols" });
       const side = cols.createDiv({ cls: "reel-detail-side" });
       const main = cols.createDiv({ cls: "reel-detail-main" });
-      this.renderControls(side);
-      this.renderActions(side);
-      this.renderMeta(side);
+      if (Platform.isMobile) {
+        this.renderControls(side);
+        this.renderActions(side);
+        this.renderMeta(side);
+      } else {
+        this.renderActions(side);
+        this.renderControls(side);
+      }
       if (isTv)
         this.renderSeasons(main);
       else
         this.renderHistory(main);
+      const facts = Platform.isMobile ? null : cols.createDiv({ cls: "reel-detail-facts" });
       void this.renderFacets(main, isTv);
+      if (facts)
+        this.renderMeta(facts);
     }
     /* ------------------------------------------------------------------ */
     /* Facets — everything TMDB knows, behind tabs                         */

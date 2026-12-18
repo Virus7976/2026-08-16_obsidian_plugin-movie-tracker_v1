@@ -21725,3 +21725,102 @@ body:not(.is-phone) .vertical-tab-content .reel-pill {
 }
 body:not(.is-phone) .vertical-tab-content .reel-pill.warn { color: var(--text-warning) !important; }
 body:not(.is-phone) .vertical-tab-content .reel-pill + .reel-pill::before { content: "·"; margin-inline: var(--size-4-2); color: var(--text-faint); }
+
+/* ==================================================================
+   0.9.80: less empty space. Title page rows are tight property rows,
+   Discover posters are smaller so more fit on screen.
+   ================================================================== */
+.reel-view.is-native .reel-detail .reel-detail-page { max-width: 1000px; }
+.reel-view.is-native .reel-detail .reel-detail-cols { gap: var(--size-4-3); }
+.reel-view.is-native .reel-detail .reel-facets { gap: var(--size-4-3); }
+.reel-view.is-native .reel-detail .reel-control,
+.reel-view.is-native .reel-detail .reel-meta-row { min-height: 28px; padding-block: 2px; }
+/* Review: the hint and the button on one line. */
+.reel-view.is-native .reel-detail .reel-yours-empty { flex-wrap: nowrap; justify-content: flex-start; gap: var(--size-4-3); text-align: start; }
+.reel-view.is-native .reel-detail .reel-yours-empty .reel-dim { order: 2; color: var(--text-faint); }
+.reel-view.is-native .reel-detail .reel-yours-empty .reel-btn { order: 1; height: auto; padding: var(--size-2-1) var(--size-4-2); font-size: var(--font-ui-small); }
+.reel-view.is-native .reel-detail .reel-yours { min-height: 0; }
+/* Credits: property rows, same as Your entry. */
+.reel-view.is-native .reel-detail .reel-credit-rows { display: flex; flex-direction: column; gap: 0; border: none !important; }
+.reel-view.is-native .reel-detail .reel-credit-row {
+	display: grid; grid-template-columns: 9em 1fr; align-items: center; gap: var(--size-4-2);
+	min-height: 28px; padding: 2px var(--size-2-3); border: none !important; border-radius: var(--radius-s);
+}
+.reel-view.is-native .reel-detail .reel-credit-row:hover { background: var(--background-modifier-hover); }
+.reel-view.is-native .reel-detail .reel-credit-label { font-size: var(--font-ui-small); color: var(--text-muted); font-weight: var(--font-normal); }
+.reel-view.is-native .reel-detail .reel-credit-names { display: flex; flex-wrap: wrap; align-items: center; min-height: 0; }
+.reel-view.is-native .reel-detail .reel-credit-name {
+	min-height: 0 !important; height: auto !important; padding: 1px var(--size-2-2); margin: 0;
+	background: none; border: none; box-shadow: none; font-size: var(--font-ui-small); color: var(--text-normal);
+	border-radius: var(--radius-s);
+}
+.reel-view.is-native .reel-detail .reel-credit-name:hover { color: var(--text-accent); background: none; }
+.reel-view.is-native .reel-detail :is(.reel-credit-name, .reel-caststrip-cell, .reel-related-card, .reel-link, .reel-chip, .reel-btn):focus-visible {
+	outline: none; box-shadow: 0 0 0 2px var(--interactive-accent); border-radius: var(--radius-s);
+}
+/* Cast: smaller faces, no rule above. */
+.reel-view.is-native .reel-detail .reel-caststrip { border: none !important; margin: 0; }
+.reel-view.is-native .reel-detail .reel-caststrip-head { margin-bottom: var(--size-4-1); }
+.reel-view.is-native .reel-detail .reel-caststrip-head .reel-facet-label { font-size: var(--font-ui-small); font-weight: var(--font-semibold); color: var(--text-muted); }
+.reel-view.is-native .reel-detail .reel-caststrip-track { gap: var(--size-4-2); }
+.reel-view.is-native .reel-detail .reel-caststrip-cell { width: 64px; flex: 0 0 64px; }
+.reel-view.is-native .reel-detail .reel-caststrip-shot { width: 52px; height: 52px; margin-inline: auto; }
+.reel-view.is-native .reel-detail :is(.reel-caststrip-name, .reel-caststrip-role) { font-size: var(--font-ui-smaller); line-height: 1.25; }
+.reel-view.is-native .reel-detail .reel-caststrip-role { color: var(--text-faint); max-height: 2.5em; overflow: hidden; }
+/* More like this: smaller posters. */
+.reel-view.is-native .reel-detail .reel-related-card { width: 88px; flex: 0 0 88px; }
+.reel-view.is-native .reel-detail .reel-related-poster { width: 88px; height: 132px; }
+.reel-view.is-native .reel-detail :is(.reel-related-title, .reel-related-sub) { font-size: var(--font-ui-smaller); }
+.reel-view.is-native .reel-detail .reel-block-title { margin-bottom: var(--size-4-1); }
+.reel-view.is-native .reel-detail hr,
+.reel-view.is-native .reel-detail .reel-facets > hr { display: none; }
+
+/* Discover: smaller posters, tight rows, thin scrollbars. */
+.reel-view.is-native .reel-discover-head { display: none; }
+.reel-view.is-native .reel-feed { gap: var(--size-4-3); }
+.reel-view.is-native .reel-drow { margin: 0; padding: 0; }
+.reel-view.is-native .reel-drow-head { margin-bottom: var(--size-4-1); min-height: 0; }
+.reel-view.is-native .reel-drow-strip { gap: var(--size-4-2); padding-bottom: var(--size-4-1); scrollbar-width: thin; }
+.reel-view.is-native .reel-dcard { width: 128px !important; flex: 0 0 128px !important; }
+.reel-view.is-native .reel-dcard-poster { width: 128px !important; height: 192px !important; }
+.reel-view.is-native .reel-dcard-poster img { width: 100%; height: 100%; object-fit: cover; }
+.reel-view.is-native .reel-dcard-title { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.reel-view.is-native .reel-dcard-actions { transform: scale(0.85); transform-origin: top right; }
+
+/* Discover cards on a computer = Library cards: a thin border, the cover, then the name. */
+.reel-view.is-native .reel-dcard {
+	width: 168px !important; flex: 0 0 168px !important;
+	border-radius: var(--radius-m) !important;
+	box-shadow: 0 0 0 1px var(--background-modifier-border) !important;
+	background: var(--background-primary) !important;
+	overflow: hidden;
+}
+.reel-view.is-native .reel-dcard:hover { box-shadow: 0 0 0 1px var(--background-modifier-border-hover) !important; }
+.reel-view.is-native .reel-dcard-poster {
+	width: 168px !important; height: 252px !important; border-radius: 0 !important;
+}
+.reel-view.is-native .reel-dcard-title,
+.reel-view.is-native .reel-dcard-year { padding-inline: var(--size-4-2); }
+.reel-view.is-native .reel-dcard-title { padding-top: var(--size-4-2); font-size: var(--font-ui-medium); -webkit-line-clamp: 2; }
+.reel-view.is-native .reel-dcard-year { padding-bottom: var(--size-4-2); font-size: var(--font-ui-small); color: var(--text-muted); }
+.reel-view.is-native .reel-dcard-actions { transform: none; }
+/* Focus: the whole card gets the ring, as in Library. */
+.reel-view.is-native .reel-dcard-poster::after { display: none; }
+.reel-view.is-native .reel-dcard:has(.reel-dcard-poster:is(:focus, :focus-visible, .sidebar-jump-here)) {
+	box-shadow: 0 0 0 2px var(--interactive-accent) !important;
+}
+.reel-view.is-native .reel-drow { margin-bottom: var(--size-4-4); }
+.reel-view.is-native .reel-drow-strip { padding: 2px 2px var(--size-4-2); gap: 12px; }
+.reel-view.is-native .reel-detail .reel-panel { display: flex; flex-direction: column; gap: 0 !important; }
+.reel-view.is-native .reel-detail .reel-yours { margin: 0 !important; }
+.reel-view.is-native .reel-detail .reel-yours-empty { flex-direction: row !important; align-items: center !important; }
+.reel-view.is-native .reel-detail .reel-heart { min-height: 0 !important; }
+.reel-view.is-native .reel-detail .reel-status-row .reel-chip { min-height: 0 !important; }
+.reel-view.is-native .reel-detail .reel-credit-row { min-height: 28px !important; height: auto !important; margin: 0 !important; }
+.reel-view.is-native .reel-detail .reel-credit-rows { gap: 0 !important; }
+.reel-view.is-native .reel-detail .reel-detail-actions { margin-bottom: var(--size-4-2); }
+.reel-view.is-native .reel-detail .reel-credit-name { line-height: var(--line-height-tight) !important; display: inline-flex; }
+.reel-view.is-native .reel-detail .reel-credit-rows { margin-top: 0 !important; }
+/* The page parts are now written in screen order: no reordering. */
+.reel-view.is-native .reel-detail :is(.reel-detail-side > .reel-panel, .reel-detail-main, .reel-detail-main > *, .reel-detail-facts) { order: 0 !important; }
+.reel-view.is-native .reel-detail .reel-detail-facts { width: 100%; }
