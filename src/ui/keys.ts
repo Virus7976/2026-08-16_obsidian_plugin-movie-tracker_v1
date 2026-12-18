@@ -71,6 +71,17 @@ function nearest(from: HTMLElement, all: HTMLElement[], dir: Dir): HTMLElement |
 		found.length = 0;
 		found.push(...same);
 	}
+	// In the page, the next row wins over the top bar, even when that row is
+	// scrolled out of sight (the top bar then looks closer on screen). The top
+	// bar is only reached from the first row.
+	const body = from.closest(".reel-view-body");
+	if (vertical && body) {
+		const inBody = found.filter((f) => body.contains(f.el));
+		if (inBody.length) {
+			found.length = 0;
+			found.push(...inBody);
+		}
+	}
 	if (!vertical) {
 		found.sort((x, y) => x.along - y.along);
 		return found[0].el;

@@ -52,6 +52,14 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.82",
+		date: "2026-12-18",
+		headline: "k goes up a row, not to the top bar.",
+		changes: [
+			{ kind: "fixed", text: "On Discover and other screens, k goes to the row above even when that row is scrolled out of sight. Before, it jumped to the top bar. The top bar is now reached only from the first row." },
+		],
+	},
+	{
 		version: "0.9.81",
 		date: "2026-12-18",
 		headline: "Discover works with the keys.",
