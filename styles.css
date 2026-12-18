@@ -21824,3 +21824,35 @@ body:not(.is-phone) .vertical-tab-content .reel-pill + .reel-pill::before { cont
 /* The page parts are now written in screen order: no reordering. */
 .reel-view.is-native .reel-detail :is(.reel-detail-side > .reel-panel, .reel-detail-main, .reel-detail-main > *, .reel-detail-facts) { order: 0 !important; }
 .reel-view.is-native .reel-detail .reel-detail-facts { width: 100%; }
+
+/* Quotes marked with ObsiTube, the phone app. */
+.reel-quotes-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--reel-space-2);
+}
+.reel-quotes-group + .reel-quotes-group {
+	margin-top: var(--reel-space-3);
+}
+.reel-quotes-day {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.reel-quote {
+	border-left: 3px solid var(--interactive-accent);
+	padding: 2px 0 2px var(--reel-space-3);
+}
+.reel-quote-text {
+	font-size: var(--font-ui-medium);
+	line-height: 1.45;
+	color: var(--text-normal);
+}
+.reel-quote-time {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+.reel-quotes-open {
+	align-self: flex-start;
+	min-height: 44px;
+}

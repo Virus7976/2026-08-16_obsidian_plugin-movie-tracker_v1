@@ -126,6 +126,11 @@ export class CredentialStore {
 		return !!(s.keyBlob || (s.keysPlain && Object.keys(s.keysPlain).length));
 	}
 
+	/** Can a key be read now without asking for anything? For work nobody is watching. */
+	get readyWithoutAsking(): boolean {
+		return !!this.plaintext || (this.plugin.settings.keyMode === "plain" && this.has("tmdb"));
+	}
+
 	/** Is a given service configured? Answerable without unlocking. */
 	has(name: KeyName): boolean {
 		const s = this.plugin.settings;

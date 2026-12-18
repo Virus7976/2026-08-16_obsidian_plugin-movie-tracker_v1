@@ -52,6 +52,15 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.83",
+		date: "2026-12-18",
+		headline: "Quotes from ObsiTube show on the film's page.",
+		changes: [
+			{ kind: "new", text: "Mark a line in a movie with the ObsiTube phone app. The line and its time now show under Quotes on that film's page in Reel. Open note goes to the full note." },
+			{ kind: "new", text: "Reel adds the day you marked quotes to the film's watch history. A film not in your library yet is added as watched. Turn this off in Settings with Log films from ObsiTube." },
+		],
+	},
+	{
 		version: "0.9.82",
 		date: "2026-12-18",
 		headline: "k goes up a row, not to the top bar.",

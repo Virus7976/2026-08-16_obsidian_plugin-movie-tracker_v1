@@ -19,6 +19,7 @@ import { reportFailure, offline } from "./ui/failure";
 import { PeopleStore } from "./people";
 import { PublishService } from "./publish";
 import { OpenRouterClient } from "./ai/openrouter";
+import { ObsiTubeLink } from "./obsitubeLink";
 import { STARTER_BASES } from "./bases";
 import { SearchModal } from "./ui/searchModal";
 import { RecipeSheet } from "./ui/recipeSheet";
@@ -73,6 +74,8 @@ export default class ReelPlugin extends Plugin {
 	publish!: PublishService;
 	/** The one non-deterministic corner of the app. Off without a key. */
 	ai!: OpenRouterClient;
+	/** Quotes and viewings from ObsiTube, the phone app. */
+	obsitube!: ObsiTubeLink;
 
 
 	/** The Reel screen a key on the bare page is meant for: its top pop-up, else the active view. */
@@ -111,6 +114,7 @@ export default class ReelPlugin extends Plugin {
 		this.publish = new PublishService(this);
 		this.ai = new OpenRouterClient(this);
 		this.undo = new UndoService(this);
+		this.obsitube = new ObsiTubeLink(this);
 		// Steps hold a path, and a path stops meaning anything the moment the
 		// note behind it is renamed or deleted.
 		this.undo.watch();
@@ -157,6 +161,8 @@ export default class ReelPlugin extends Plugin {
 			this.registerEvent(this.library.on("changed", sync));
 			sync();
 			void hideFromGallery(this.app.vault, normalizePath(this.settings.posterFolder));
+			// Films you marked quotes in on the phone become viewings here.
+			this.obsitube.watch();
 		});
 
 		registerHeaderProcessor(this);
@@ -215,6 +221,8 @@ export default class ReelPlugin extends Plugin {
 	/* ------------------------------------------------------------------ */
 
 	async openView(targetTab = false): Promise<void> {
+		// Keys may be unlocked now, so films that waited for them can be added.
+		void this.obsitube.sweep();
 		const existing = this.app.workspace.getLeavesOfType(REEL_VIEW);
 		if (existing.length) {
 			// A command that targets a tab has to switch it explicitly;

@@ -602,6 +602,23 @@ const plugin = {
 		airingToday: () => false,
 	},
 	undo: { offer: () => {}, record: () => {}, recordCreation: () => {}, undo: async () => null, last: null },
+	// Quotes marked with ObsiTube, the phone app. Real notes come from the vault; these stand in.
+	obsitube: {
+		sweep: async () => {},
+		quotesFor: async (e: Entry) =>
+			e.type !== "film"
+				? []
+				: [
+						{
+							file: { path: "Obsi/ObsiTube/Movies/quotes.md", basename: "quotes" },
+							movie: { title: e.title, watched: "2026-12-18" },
+							quotes: [
+								{ text: "I've seen things you people wouldn't believe.", time: "1:51:44", seconds: 6704 },
+								{ text: "All those moments will be lost in time, like tears in rain.", time: "1:52:10", seconds: 6730 },
+							],
+						},
+					],
+	},
 	swatches: { tint: () => {} },
 	discover: {
 		// The screen calls these on mount; without them it threw before it

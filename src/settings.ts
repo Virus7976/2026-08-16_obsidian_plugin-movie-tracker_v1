@@ -61,6 +61,10 @@ export interface ReelSettings {
 	/* Reviews and daily notes */
 	askForReview: boolean;
 	linkFromDailyNote: boolean;
+	/** Log the day you marked quotes in a film with ObsiTube, the phone app. */
+	obsitubeLog: boolean;
+	/** ObsiTube viewings already logged, as `tmdb@day`, so a deleted one stays deleted. */
+	obsitubeLogged: string[];
 	dailyNotePrefix: string;
 	/** Folder holding daily notes. Empty means the vault root. */
 	dailyNoteFolder: string;
@@ -243,6 +247,8 @@ export const DEFAULT_SETTINGS: ReelSettings = {
 
 	askForReview: true,
 	linkFromDailyNote: false,
+	obsitubeLog: true,
+	obsitubeLogged: [],
 	dailyNotePrefix: "- Watched",
 	dailyNoteFolder: "",
 	lastEpisodeCheck: "",
@@ -2444,6 +2450,17 @@ export class ReelSettingTab extends PluginSettingTab {
 
 		this.dailyFolderField(el);
 		this.dailyPrefixField(el);
+
+		new Setting(el)
+			.setName("Log films from ObsiTube")
+			.setDesc("When you mark quotes in a film with the ObsiTube phone app, Reel adds that day to the film's watch history. The quotes show on the film's page either way.")
+			.addToggle((t) =>
+				t.setValue(this.plugin.settings.obsitubeLog).onChange(async (v) => {
+					this.plugin.settings.obsitubeLog = v;
+					await this.plugin.saveSettings();
+					if (v) void this.plugin.obsitube.sweep();
+				})
+			);
 	}
 
 	private renderContent(el: HTMLElement): void {

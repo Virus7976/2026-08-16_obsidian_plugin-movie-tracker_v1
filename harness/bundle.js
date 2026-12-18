@@ -6560,8 +6560,10 @@ ${body}
       }
       if (isTv)
         this.renderSeasons(main);
-      else
+      else {
         this.renderHistory(main);
+        void this.renderQuotes(main.createDiv());
+      }
       const facts = Platform.isMobile ? null : cols.createDiv({ cls: "reel-detail-facts" });
       void this.renderFacets(main, isTv);
       if (facts)
@@ -7794,6 +7796,37 @@ ${body}
       if (firstUnwatched && this.scrolledSeason !== season) {
         this.scrolledSeason = season;
         window.setTimeout(() => firstUnwatched?.scrollIntoView({ block: "nearest" }), 0);
+      }
+    }
+    /** Lines you marked while watching, from ObsiTube notes about this film. */
+    async renderQuotes(slot) {
+      const notes = await this.plugin.obsitube.quotesFor(this.entry);
+      if (!notes.length) {
+        slot.remove();
+        return;
+      }
+      const count = notes.reduce((n2, q) => n2 + q.quotes.length, 0);
+      const wrap = slot.createDiv({ cls: "reel-panel reel-quotes" });
+      wrap.createDiv({ cls: "reel-panel-title", text: `Quotes \u2014 ${count}` });
+      for (const note of notes) {
+        const group = wrap.createDiv({ cls: "reel-quotes-group" });
+        if (notes.length > 1 && note.movie.watched) {
+          group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.movie.watched) });
+        }
+        for (const q of note.quotes) {
+          const row = group.createDiv({ cls: "reel-quote" });
+          row.createDiv({ cls: "reel-quote-text", text: q.text });
+          if (q.time)
+            row.createDiv({ cls: "reel-quote-time", text: q.time });
+        }
+        const open2 = group.createEl("button", {
+          cls: "reel-btn reel-quotes-open",
+          text: "Open note",
+          attr: { type: "button", "aria-label": `Open the quotes note for ${this.entry.title}` }
+        });
+        open2.addEventListener("click", () => {
+          void this.plugin.app.workspace.getLeaf(false).openFile(note.file);
+        });
       }
     }
     renderHistory(main) {
@@ -11397,6 +11430,8 @@ ${body}
     includeSpecials: false,
     askForReview: true,
     linkFromDailyNote: false,
+    obsitubeLog: true,
+    obsitubeLogged: [],
     dailyNotePrefix: "- Watched",
     dailyNoteFolder: "",
     lastEpisodeCheck: "",
@@ -12767,6 +12802,14 @@ ${body}
       );
       this.dailyFolderField(el);
       this.dailyPrefixField(el);
+      new Setting(el).setName("Log films from ObsiTube").setDesc("When you mark quotes in a film with the ObsiTube phone app, Reel adds that day to the film's watch history. The quotes show on the film's page either way.").addToggle(
+        (t) => t.setValue(this.plugin.settings.obsitubeLog).onChange(async (v) => {
+          this.plugin.settings.obsitubeLog = v;
+          await this.plugin.saveSettings();
+          if (v)
+            void this.plugin.obsitube.sweep();
+        })
+      );
     }
     renderContent(el) {
       el.createDiv({
@@ -14553,6 +14596,21 @@ ${body}
     }, record: () => {
     }, recordCreation: () => {
     }, undo: async () => null, last: null },
+    // Quotes marked with ObsiTube, the phone app. Real notes come from the vault; these stand in.
+    obsitube: {
+      sweep: async () => {
+      },
+      quotesFor: async (e) => e.type !== "film" ? [] : [
+        {
+          file: { path: "Obsi/ObsiTube/Movies/quotes.md", basename: "quotes" },
+          movie: { title: e.title, watched: "2026-12-18" },
+          quotes: [
+            { text: "I've seen things you people wouldn't believe.", time: "1:51:44", seconds: 6704 },
+            { text: "All those moments will be lost in time, like tears in rain.", time: "1:52:10", seconds: 6730 }
+          ]
+        }
+      ]
+    },
     swatches: { tint: () => {
     } },
     discover: {

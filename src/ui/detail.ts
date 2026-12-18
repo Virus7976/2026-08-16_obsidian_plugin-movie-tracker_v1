@@ -330,7 +330,10 @@ export class DetailScreen {
 		}
 
 		if (isTv) this.renderSeasons(main);
-		else this.renderHistory(main);
+		else {
+			this.renderHistory(main);
+			void this.renderQuotes(main.createDiv());
+		}
 
 		// Everything TMDB knows, behind tabs. Loaded lazily so the screen you
 		// came for — rating, status, progress — paints immediately and the
@@ -1717,6 +1720,37 @@ export class DetailScreen {
 			this.scrolledSeason = season;
 			// After layout, or the offset is measured against nothing.
 			window.setTimeout(() => firstUnwatched?.scrollIntoView({ block: "nearest" }), 0);
+		}
+	}
+
+	/** Lines you marked while watching, from ObsiTube notes about this film. */
+	private async renderQuotes(slot: HTMLElement): Promise<void> {
+		const notes = await this.plugin.obsitube.quotesFor(this.entry);
+		if (!notes.length) {
+			slot.remove();
+			return;
+		}
+		const count = notes.reduce((n, q) => n + q.quotes.length, 0);
+		const wrap = slot.createDiv({ cls: "reel-panel reel-quotes" });
+		wrap.createDiv({ cls: "reel-panel-title", text: `Quotes — ${count}` });
+		for (const note of notes) {
+			const group = wrap.createDiv({ cls: "reel-quotes-group" });
+			if (notes.length > 1 && note.movie.watched) {
+				group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.movie.watched) });
+			}
+			for (const q of note.quotes) {
+				const row = group.createDiv({ cls: "reel-quote" });
+				row.createDiv({ cls: "reel-quote-text", text: q.text });
+				if (q.time) row.createDiv({ cls: "reel-quote-time", text: q.time });
+			}
+			const open = group.createEl("button", {
+				cls: "reel-btn reel-quotes-open",
+				text: "Open note",
+				attr: { type: "button", "aria-label": `Open the quotes note for ${this.entry.title}` },
+			});
+			open.addEventListener("click", () => {
+				void this.plugin.app.workspace.getLeaf(false).openFile(note.file);
+			});
 		}
 	}
 
