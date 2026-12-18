@@ -52,6 +52,20 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.79",
+		date: "2026-12-18",
+		headline: "Every screen looks and moves like Obsidian.",
+		changes: [
+			{ kind: "fixed", text: "Opening Reel with a command or a hotkey now puts the cursor in Reel, so j and k move at once. Coming back from a side bar puts you on the poster you left." },
+			{ kind: "fixed", text: "A wide row of posters no longer pushes the page sideways and hides the side list." },
+			{ kind: "better", text: "On a computer, a title page reads like a note: a big title, then your rating, liked and status as properties, then one row of buttons." },
+			{ kind: "better", text: "On a computer, Up next and Diary are plain lists like Obsidian's own, with no boxes." },
+			{ kind: "new", text: "On a computer, Rate shows the whole queue as a list. j and k move, 1 to 5 rate, l likes." },
+			{ kind: "better", text: "On Discover, the poster you are on gets a clear blue frame, and the cards have no boxes." },
+			{ kind: "better", text: "What's new is now a short notice. Click it to read the list." },
+		],
+	},
+	{
 		version: "0.9.78",
 		date: "2026-12-11",
 		headline: "j, k, h and l always move.",

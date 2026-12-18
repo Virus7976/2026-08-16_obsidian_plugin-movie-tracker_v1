@@ -12,7 +12,7 @@
  * to check whether the thing you reported is in it.
  */
 
-import { App, Modal, Platform } from "obsidian";
+import { App, Modal, Notice, Platform } from "obsidian";
 import type ReelPlugin from "../main";
 import { RELEASES, releasesSince, type Change, type ChangeKind, type Release } from "../changelog";
 
@@ -40,6 +40,23 @@ export class WhatsNewModal extends Modal {
 
 	onOpen(): void {
 		const { contentEl, modalEl } = this;
+		if (!Platform.isMobile) {
+			// A plain Obsidian dialog: a title, then each version as a heading and a list.
+			this.setTitle("What's new in Reel");
+			modalEl.addClass("reel-whatsnew-native");
+			for (const r of this.releases) {
+				contentEl.createEl("h4", { text: `${r.version} · ${pretty(r.date)}` });
+				contentEl.createEl("p", { text: r.headline });
+				const ul = contentEl.createEl("ul");
+				for (const c of r.changes) {
+					const li = ul.createEl("li");
+					li.createSpan({ cls: "reel-wn-native-kind", text: `${KIND_LABEL[c.kind]}: ` });
+					li.appendText(c.text);
+				}
+			}
+			if (!this.releases.length) contentEl.createEl("p", { text: "You are on the newest version." });
+			return;
+		}
 		modalEl.addClass("reel-modal");
 		modalEl.addClass("reel-whatsnew");
 		if (Platform.isPhone) modalEl.addClass("reel-sheet");
@@ -141,7 +158,20 @@ export async function showWhatsNewIfUpdated(plugin: ReelPlugin): Promise<void> {
 	if (!seen) return;
 	if (!releases.length) return;
 
-	new WhatsNewModal(plugin.app, releases).open();
+	if (Platform.isMobile) {
+		new WhatsNewModal(plugin.app, releases).open();
+		return;
+	}
+	// On a computer: a short notice, as Obsidian itself does. Click it for the list.
+	const frag = createFragment((f) => {
+		f.appendText(`Reel ${current}: ${releases[0].headline} `);
+		f.createEl("a", { text: "What's new", href: "#" });
+	});
+	const notice = new Notice(frag, 10000);
+	notice.noticeEl.addEventListener("click", (ev) => {
+		ev.preventDefault();
+		new WhatsNewModal(plugin.app, releases).open();
+	});
 }
 
 /** The palette command: every release, newest first. */

@@ -224,6 +224,9 @@ export default class ReelPlugin extends Plugin {
 				if (view instanceof ReelView) view.showTab(this.settings.lastTab);
 			}
 			await this.app.workspace.revealLeaf(existing[0]);
+			this.app.workspace.setActiveLeaf(existing[0], { focus: true });
+			const view = existing[0].view;
+			if (view instanceof ReelView) view.takeFocus();
 			return;
 		}
 		// On a phone the main area is the only sensible place; a sidebar leaf
@@ -231,6 +234,8 @@ export default class ReelPlugin extends Plugin {
 		const leaf = this.app.workspace.getLeaf(true);
 		await leaf.setViewState({ type: REEL_VIEW, active: true });
 		await this.app.workspace.revealLeaf(leaf);
+		this.app.workspace.setActiveLeaf(leaf, { focus: true });
+		if (leaf.view instanceof ReelView) window.setTimeout(() => (leaf.view as ReelView).takeFocus(), 300);
 	}
 
 	/**

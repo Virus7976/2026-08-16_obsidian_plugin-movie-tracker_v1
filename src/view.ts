@@ -204,6 +204,16 @@ export class ReelView extends ItemView {
 		// registerDomEvent, not addEventListener: Obsidian unbinds it when the
 		// view closes, so reopening the tab can't stack duplicate handlers.
 		this.registerDomEvent(this.contentEl, "keydown", this.onKey);
+		// Where the keyboard cursor was, so coming back to Reel puts it there again.
+		this.registerDomEvent(this.contentEl, "focusin", (ev) => {
+			this.lastSpot = ev.target as HTMLElement;
+		});
+		// Reached by a command, a hotkey or another tab: the cursor comes too.
+		this.registerEvent(
+			this.app.workspace.on("active-leaf-change", (leaf) => {
+				if (leaf === this.leaf) window.setTimeout(() => this.takeFocus(), 0);
+			})
+		);
 		// l in the side list goes across into the page, as in the file list it goes into a folder.
 		this.registerDomEvent(this.contentEl, "keydown", (ev) => {
 			if (ev.key !== "l" || ev.ctrlKey || ev.metaKey || ev.altKey || !(ev.target as HTMLElement).closest(".reel-side")) return;
@@ -1311,6 +1321,30 @@ export class ReelView extends ItemView {
 		return (tools) => {
 			if (this.tab === tab && !this.detail) this.screenTools(tools);
 		};
+	}
+
+	private lastSpot: HTMLElement | null = null;
+
+	/**
+	 * Put the keyboard cursor in Reel when Reel becomes the active tab and the
+	 * cursor is nowhere (on the page body). Back on the item you left, or on the
+	 * first thing in the screen. A cursor already in Reel, or in another pane the
+	 * user chose, is left alone.
+	 */
+	takeFocus(): void {
+		if (Platform.isMobile) return;
+		const doc = this.contentEl.ownerDocument;
+		const now = doc.activeElement as HTMLElement | null;
+		if (now && now !== doc.body && !this.containerEl.contains(now) || now && this.contentEl.contains(now)) return;
+		const spot =
+			this.lastSpot?.isConnected &&
+			this.contentEl.contains(this.lastSpot) &&
+			this.lastSpot.getClientRects().length &&
+			!this.lastSpot.closest("[data-sidebar-jump-ignore]")
+				? this.lastSpot
+				: this.bodyEl.querySelector<HTMLElement>("[tabindex='0'], button, a[href]");
+		spot?.focus({ preventScroll: true });
+		spot?.scrollIntoView({ block: "nearest" });
 	}
 
 	private openMenuUnder(menu: Menu, el: HTMLElement): void {

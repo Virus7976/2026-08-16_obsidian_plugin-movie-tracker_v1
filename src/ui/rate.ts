@@ -10,7 +10,7 @@
  * without a second tap, so it stays one thumb and one decision.
  */
 
-import { Notice, Platform, TFile } from "obsidian";
+import { Notice, Platform, TFile, setIcon } from "obsidian";
 import { switcher, type SetScreenTools } from "./screenTools";
 import type ReelPlugin from "../main";
 import type { Entry } from "../types";
@@ -135,7 +135,11 @@ export class RateScreen {
 			return;
 		}
 
-		if (this.index >= rows.length) this.index = 0;
+		if (this.index >= rows.length) this.index = Math.max(0, rows.length - 1);
+		if (!Platform.isMobile) {
+			this.renderList(container, rows);
+			return;
+		}
 		const entry = rows[this.index];
 
 		container.createDiv({ cls: "reel-rate-count", text: `${this.index + 1} of ${rows.length}` });
@@ -231,6 +235,126 @@ export class RateScreen {
 		}
 
 		this.renderNav(container, rows.length);
+	}
+
+	/**
+	 * On a computer: the whole queue as one list, like a Bases table. Each row
+	 * has its own stars, so you rate down the page instead of one card at a time.
+	 */
+	private renderList(container: HTMLElement, rows: Entry[]): void {
+		container.addClass("reel-rate-list-mode");
+		const head = container.createDiv({ cls: "reel-rate-list-head" });
+		head.createSpan({ text: `${rows.length} ${rows.length === 1 ? "title" : "titles"}` });
+		head.createSpan({ cls: "reel-dim", text: "j k to move · 1–5 to rate · shift for halves · l to like · Enter to open" });
+		const list = container.createDiv({ cls: "reel-rate-list", attr: { role: "list" } });
+		const items: HTMLElement[] = [];
+		const go = (i: number): void => {
+			const el = items[Math.max(0, Math.min(items.length - 1, i))];
+			if (!el) return;
+			el.focus({ preventScroll: true });
+			el.scrollIntoView({ block: "nearest" });
+		};
+		rows.forEach((entry, i) => {
+			const year = entry.year ?? entry.firstAirYear;
+			const row = list.createDiv({
+				cls: "reel-rate-row",
+				attr: { tabindex: "0", role: "listitem", "aria-label": `${entry.title}${year ? `, ${year}` : ""}` },
+			});
+			items.push(row);
+			onHold(this.plugin, row, entry);
+			row.addEventListener("focus", () => (this.index = i));
+
+			const thumb = row.createDiv({ cls: "reel-rate-row-thumb" });
+			this.plugin.posters.attach(thumb, entry);
+
+			const body = row.createDiv({ cls: "reel-rate-row-body" });
+			const title = body.createDiv({ cls: "reel-rate-row-title" });
+			title.createSpan({ text: entry.title });
+			if (year) title.createSpan({ cls: "reel-dim", text: ` ${year}` });
+			const people = entry.type === "tv" ? entry.creators : entry.director;
+			const meta = [
+				people.length ? people.map(unlink).slice(0, 2).join(", ") : "",
+				entry.runtime ? formatMinutes(entry.runtime) : "",
+				entry.genres.slice(0, 2).join(", "),
+			].filter(Boolean);
+			if (meta.length) body.createDiv({ cls: "reel-rate-row-meta", text: meta.join(" · ") });
+
+			const stars = row.createDiv({ cls: "reel-rate-row-stars" });
+			renderStars(stars, { value: entry.rating, onChange: (v) => void this.rateRow(entry, v, i, container) });
+
+			const like = row.createEl("button", {
+				cls: "clickable-icon reel-rate-row-like",
+				attr: { "aria-label": entry.liked ? "Liked" : "Like", tabindex: "-1" },
+			});
+			setIcon(like, "heart");
+			like.toggleClass("is-liked", !!entry.liked);
+			const toggleLike = async (): Promise<void> => {
+				const file = this.fileFor(entry);
+				if (!file) return;
+				entry.liked = await this.plugin.notes.toggleLiked(file);
+				like.toggleClass("is-liked", entry.liked);
+				like.setAttr("aria-label", entry.liked ? "Liked" : "Like");
+			};
+			like.addEventListener("click", (ev) => {
+				ev.stopPropagation();
+				void toggleLike();
+			});
+
+			row.addEventListener("click", (ev) => {
+				if ((ev.target as HTMLElement).closest(".reel-rate-row-stars, .reel-rate-row-like")) return;
+				void this.plugin.openDetail(entry);
+			});
+			row.addEventListener("keydown", (ev) => {
+				if (ev.target !== row || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+				const digit = /^Digit([1-5])$/.exec(ev.code);
+				if (digit) {
+					ev.preventDefault();
+					ev.stopPropagation();
+					const whole = Number(digit[1]);
+					void this.rateRow(entry, ev.shiftKey ? whole - 0.5 : whole, i, container);
+					return;
+				}
+				if (ev.defaultPrevented) return;
+				const move = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[ev.key as "j"];
+				if (move && !ev.shiftKey) {
+					ev.preventDefault();
+					ev.stopPropagation();
+					go(i + move);
+				} else if (ev.key === "l" && !ev.shiftKey) {
+					ev.preventDefault();
+					ev.stopPropagation();
+					void toggleLike();
+				} else if (ev.key === "Enter") {
+					ev.preventDefault();
+					void this.plugin.openDetail(entry);
+				}
+			});
+		});
+		window.setTimeout(() => {
+			const now = container.ownerDocument.activeElement;
+			if (!now || now === container.ownerDocument.body || container.contains(now)) go(this.index);
+		}, 0);
+	}
+
+	private async rateRow(entry: Entry, v: number | undefined, i: number, container: HTMLElement): Promise<void> {
+		const file = this.fileFor(entry);
+		if (!file) return;
+		try {
+			await this.plugin.notes.setRating(file, v ?? null);
+			new Notice(v == null ? `${entry.title}: rating cleared` : `${entry.title}: ${v}★`);
+			// Unrated: the row leaves the list, so the next one moves up into place.
+			// Other lists keep the row, so the cursor moves on to the next.
+			if (this.queue === "unrated" && v != null) {
+				this.handled.add(entry.path);
+				this.index = i;
+			} else {
+				entry.rating = v;
+				this.index = i + 1;
+			}
+			this.render(container);
+		} catch (e) {
+			new Notice(`Reel: ${redact(e)}`);
+		}
 	}
 
 	private renderNav(container: HTMLElement, total: number): void {

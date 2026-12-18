@@ -1137,7 +1137,7 @@ export class DiscoverScreen {
 		}
 
 		if (!Platform.isMobile) {
-			const nav = head.createDiv({ cls: "reel-drow-nav" });
+			const nav = head.createDiv({ cls: "reel-drow-nav", attr: { "data-sidebar-jump-ignore": "" } });
 			// A whole page of cards per press, landing on a card edge so the next
 			// titles start at the left, not mid-poster.
 			const by = (dir: 1 | -1) => {
@@ -1148,10 +1148,10 @@ export class DiscoverScreen {
 				const target = Math.round(strip.scrollLeft / step + dir * fit) * step;
 				strip.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
 			};
-			const left = nav.createEl("button", { cls: "reel-drow-arrow", attr: { "aria-label": "Previous titles" } });
+			const left = nav.createEl("button", { cls: "reel-drow-arrow", attr: { "aria-label": "Previous titles", tabindex: "-1" } });
 			setIcon(left, "chevron-left");
 			left.addEventListener("click", () => by(-1));
-			const right = nav.createEl("button", { cls: "reel-drow-arrow", attr: { "aria-label": "Next titles" } });
+			const right = nav.createEl("button", { cls: "reel-drow-arrow", attr: { "aria-label": "Next titles", tabindex: "-1" } });
 			setIcon(right, "chevron-right");
 			right.addEventListener("click", () => by(1));
 		}

@@ -5611,7 +5611,8 @@ ${body}
   var STOPS = "button, a[href], input:not([type='hidden']), select, textarea, summary, [tabindex]:not([tabindex='-1'])";
   function stops(root) {
     return Array.from(root.querySelectorAll(STOPS)).filter(
-      (el) => !el.disabled && el.getClientRects().length > 0 && !el.closest("[aria-hidden='true']")
+      (el) => !el.disabled && el.getClientRects().length > 0 && !el.closest("[aria-hidden='true']") && // Same rule as Sidebar Jump: marked parts are for the mouse, not for moving.
+      !el.closest("[data-sidebar-jump-ignore]")
     );
   }
   function keepFocus(root) {
@@ -9091,7 +9092,7 @@ ${body}
         this.watchers.push(io);
       }
       if (!Platform.isMobile) {
-        const nav = head.createDiv({ cls: "reel-drow-nav" });
+        const nav = head.createDiv({ cls: "reel-drow-nav", attr: { "data-sidebar-jump-ignore": "" } });
         const by = (dir) => {
           const first = strip.querySelector(".reel-dcard");
           const gap = parseFloat(getComputedStyle(strip).columnGap || "0") || 0;
@@ -9100,10 +9101,10 @@ ${body}
           const target = Math.round(strip.scrollLeft / step + dir * fit) * step;
           strip.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
         };
-        const left = nav.createEl("button", { cls: "reel-drow-arrow", attr: { "aria-label": "Previous titles" } });
+        const left = nav.createEl("button", { cls: "reel-drow-arrow", attr: { "aria-label": "Previous titles", tabindex: "-1" } });
         setIcon(left, "chevron-left");
         left.addEventListener("click", () => by(-1));
-        const right = nav.createEl("button", { cls: "reel-drow-arrow", attr: { "aria-label": "Next titles" } });
+        const right = nav.createEl("button", { cls: "reel-drow-arrow", attr: { "aria-label": "Next titles", tabindex: "-1" } });
         setIcon(right, "chevron-right");
         right.addEventListener("click", () => by(1));
       }
@@ -10551,7 +10552,11 @@ ${body}
         return;
       }
       if (this.index >= rows2.length)
-        this.index = 0;
+        this.index = Math.max(0, rows2.length - 1);
+      if (!Platform.isMobile) {
+        this.renderList(container, rows2);
+        return;
+      }
       const entry = rows2[this.index];
       container.createDiv({ cls: "reel-rate-count", text: `${this.index + 1} of ${rows2.length}` });
       const card = container.createDiv({ cls: "reel-rate-card" });
@@ -10637,6 +10642,126 @@ ${body}
         });
       }
       this.renderNav(container, rows2.length);
+    }
+    /**
+     * On a computer: the whole queue as one list, like a Bases table. Each row
+     * has its own stars, so you rate down the page instead of one card at a time.
+     */
+    renderList(container, rows2) {
+      container.addClass("reel-rate-list-mode");
+      const head = container.createDiv({ cls: "reel-rate-list-head" });
+      head.createSpan({ text: `${rows2.length} ${rows2.length === 1 ? "title" : "titles"}` });
+      head.createSpan({ cls: "reel-dim", text: "j k to move \xB7 1\u20135 to rate \xB7 shift for halves \xB7 l to like \xB7 Enter to open" });
+      const list2 = container.createDiv({ cls: "reel-rate-list", attr: { role: "list" } });
+      const items = [];
+      const go = (i) => {
+        const el = items[Math.max(0, Math.min(items.length - 1, i))];
+        if (!el)
+          return;
+        el.focus({ preventScroll: true });
+        el.scrollIntoView({ block: "nearest" });
+      };
+      rows2.forEach((entry, i) => {
+        const year2 = entry.year ?? entry.firstAirYear;
+        const row = list2.createDiv({
+          cls: "reel-rate-row",
+          attr: { tabindex: "0", role: "listitem", "aria-label": `${entry.title}${year2 ? `, ${year2}` : ""}` }
+        });
+        items.push(row);
+        onHold(this.plugin, row, entry);
+        row.addEventListener("focus", () => this.index = i);
+        const thumb = row.createDiv({ cls: "reel-rate-row-thumb" });
+        this.plugin.posters.attach(thumb, entry);
+        const body = row.createDiv({ cls: "reel-rate-row-body" });
+        const title = body.createDiv({ cls: "reel-rate-row-title" });
+        title.createSpan({ text: entry.title });
+        if (year2)
+          title.createSpan({ cls: "reel-dim", text: ` ${year2}` });
+        const people = entry.type === "tv" ? entry.creators : entry.director;
+        const meta = [
+          people.length ? people.map(unlink).slice(0, 2).join(", ") : "",
+          entry.runtime ? formatMinutes(entry.runtime) : "",
+          entry.genres.slice(0, 2).join(", ")
+        ].filter(Boolean);
+        if (meta.length)
+          body.createDiv({ cls: "reel-rate-row-meta", text: meta.join(" \xB7 ") });
+        const stars2 = row.createDiv({ cls: "reel-rate-row-stars" });
+        renderStars(stars2, { value: entry.rating, onChange: (v) => void this.rateRow(entry, v, i, container) });
+        const like = row.createEl("button", {
+          cls: "clickable-icon reel-rate-row-like",
+          attr: { "aria-label": entry.liked ? "Liked" : "Like", tabindex: "-1" }
+        });
+        setIcon(like, "heart");
+        like.toggleClass("is-liked", !!entry.liked);
+        const toggleLike = async () => {
+          const file = this.fileFor(entry);
+          if (!file)
+            return;
+          entry.liked = await this.plugin.notes.toggleLiked(file);
+          like.toggleClass("is-liked", entry.liked);
+          like.setAttr("aria-label", entry.liked ? "Liked" : "Like");
+        };
+        like.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          void toggleLike();
+        });
+        row.addEventListener("click", (ev) => {
+          if (ev.target.closest(".reel-rate-row-stars, .reel-rate-row-like"))
+            return;
+          void this.plugin.openDetail(entry);
+        });
+        row.addEventListener("keydown", (ev) => {
+          if (ev.target !== row || ev.ctrlKey || ev.metaKey || ev.altKey)
+            return;
+          const digit = /^Digit([1-5])$/.exec(ev.code);
+          if (digit) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const whole = Number(digit[1]);
+            void this.rateRow(entry, ev.shiftKey ? whole - 0.5 : whole, i, container);
+            return;
+          }
+          if (ev.defaultPrevented)
+            return;
+          const move = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[ev.key];
+          if (move && !ev.shiftKey) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            go(i + move);
+          } else if (ev.key === "l" && !ev.shiftKey) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            void toggleLike();
+          } else if (ev.key === "Enter") {
+            ev.preventDefault();
+            void this.plugin.openDetail(entry);
+          }
+        });
+      });
+      window.setTimeout(() => {
+        const now = container.ownerDocument.activeElement;
+        if (!now || now === container.ownerDocument.body || container.contains(now))
+          go(this.index);
+      }, 0);
+    }
+    async rateRow(entry, v, i, container) {
+      const file = this.fileFor(entry);
+      if (!file)
+        return;
+      try {
+        await this.plugin.notes.setRating(file, v ?? null);
+        new Notice(v == null ? `${entry.title}: rating cleared` : `${entry.title}: ${v}\u2605`);
+        if (this.queue === "unrated" && v != null) {
+          this.handled.add(entry.path);
+          this.index = i;
+        } else {
+          entry.rating = v;
+          this.index = i + 1;
+        }
+        this.render(container);
+      } catch (e) {
+        new Notice(`Reel: ${redact(e)}`);
+      }
     }
     renderNav(container, total) {
       const nav = container.createDiv({ cls: "reel-rate-nav" });

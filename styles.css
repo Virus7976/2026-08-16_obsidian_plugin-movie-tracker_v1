@@ -21410,3 +21410,318 @@ body:not(.is-phone) .reel-settings .reel-nav-row:focus-visible { box-shadow: 0 0
 body:not(.is-phone) .reel-settings .reel-nav-chevron { color: var(--text-faint); display: flex; align-items: center; }
 body:not(.is-phone) .reel-settings .reel-nav-chevron .svg-icon { width: var(--icon-s); height: var(--icon-s); }
 body:not(.is-phone) .reel-settings .reel-page-head { display: flex; align-items: center; gap: var(--size-4-2); justify-content: flex-start; }
+
+/* What's new on a computer: Obsidian's own dialog. */
+.reel-whatsnew-native .modal-content h4 { margin: var(--size-4-4) 0 var(--size-4-1); font-size: var(--font-ui-medium); }
+.reel-whatsnew-native .modal-content h4:first-child { margin-top: 0; }
+.reel-whatsnew-native .modal-content p { margin: 0 0 var(--size-4-1); color: var(--text-muted); }
+.reel-whatsnew-native .modal-content ul { margin: 0; padding-inline-start: var(--size-4-5); }
+.reel-whatsnew-native .reel-wn-native-kind { color: var(--text-muted); }
+
+/* ==================================================================
+   Desktop title page = an Obsidian note (0.9.79).
+   One column at the note's line width. Title like an inline title,
+   your entry like Properties, actions as one row of buttons.
+   ================================================================== */
+.reel-view.is-native .reel-detail .reel-detail-page {
+	max-width: calc(var(--file-line-width, 700px) + 2 * var(--size-4-8));
+	margin-inline: auto;
+	padding-inline: var(--size-4-8);
+	background: none;
+}
+.reel-view.is-native .reel-detail .reel-hero {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: var(--size-4-2) var(--size-4-5);
+	padding: var(--size-4-6) 0 var(--size-4-2);
+	min-height: 0;
+	background: none !important;
+	border: none;
+	box-shadow: none;
+	border-radius: 0;
+}
+.reel-view.is-native .reel-detail .reel-hero-backdrop { display: none; }
+.reel-view.is-native .reel-detail .reel-hero-poster {
+	width: 96px; height: auto; align-self: start;
+	border-radius: var(--radius-s); overflow: hidden;
+	box-shadow: none; border: 1px solid var(--background-modifier-border);
+}
+.reel-view.is-native .reel-detail .reel-hero-poster img { width: 100%; height: auto; display: block; }
+.reel-view.is-native .reel-detail .reel-hero-body { display: contents; }
+.reel-view.is-native .reel-detail .reel-hero-body > * { grid-column: 2; min-width: 0; }
+.reel-view.is-native .reel-detail .reel-hero-title {
+	font-size: var(--inline-title-size, 2em);
+	font-weight: var(--inline-title-weight, 700);
+	line-height: var(--inline-title-line-height, 1.2);
+	color: var(--inline-title-color, var(--text-normal));
+	text-shadow: none; height: auto;
+}
+.reel-view.is-native .reel-detail .reel-hero-title .reel-dim { font-size: 0.6em; font-weight: var(--font-normal); color: var(--text-faint); }
+.reel-view.is-native .reel-detail .reel-hero-sub,
+.reel-view.is-native .reel-detail .reel-hero-sub span { color: var(--text-muted); font-size: var(--font-ui-small); text-shadow: none; }
+.reel-view.is-native .reel-detail .reel-badge.cert {
+	background: none; border: 1px solid var(--background-modifier-border); color: var(--text-muted);
+}
+.reel-view.is-native .reel-detail .reel-scores { margin: 0; }
+.reel-view.is-native .reel-detail .reel-score { background: none; border: none; padding: 0; text-align: start; }
+/* Genres as Obsidian tags. */
+.reel-view.is-native .reel-detail .reel-hero-genres { gap: var(--size-4-1); }
+.reel-view.is-native .reel-detail .reel-hero-genres .reel-chip {
+	background: var(--tag-background); color: var(--tag-color);
+	border: var(--tag-border-width, 0) solid var(--tag-border-color, transparent);
+	border-radius: var(--tag-radius); padding: var(--tag-padding-y) var(--tag-padding-x);
+	font-size: var(--tag-size); height: auto; min-height: 0; box-shadow: none;
+}
+.reel-view.is-native .reel-detail .reel-hero-overview { color: var(--text-normal); font-size: var(--font-text-size); text-shadow: none; -webkit-line-clamp: unset; display: block; }
+/* The trailer and the links span the full note width. */
+.reel-view.is-native .reel-detail .reel-detail-trailer,
+.reel-view.is-native .reel-detail .reel-links { grid-column: 1 / -1 !important; }
+.reel-view.is-native .reel-detail .reel-detail-trailer { margin-top: var(--size-4-3); }
+.reel-view.is-native .reel-detail .reel-trailer { border-radius: var(--radius-m); box-shadow: none; }
+.reel-view.is-native .reel-detail .reel-links { gap: var(--size-4-1); flex-wrap: wrap; min-height: 0; }
+.reel-view.is-native .reel-detail .reel-link {
+	color: var(--text-muted); text-decoration: none; text-shadow: none;
+	font-size: var(--font-ui-small); min-height: 0; height: auto;
+	padding: var(--size-2-2) var(--size-4-2); border-radius: var(--radius-s);
+	background: none; border: none;
+}
+.reel-view.is-native .reel-detail .reel-link:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.reel-view.is-native .reel-detail .reel-link:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--background-modifier-border-focus); }
+
+/* One column: your entry, actions, then the rest. */
+.reel-view.is-native .reel-detail .reel-detail-cols { display: flex; flex-direction: column; gap: var(--size-4-4); margin-top: var(--size-4-4); }
+.reel-view.is-native .reel-detail .reel-detail-side,
+.reel-view.is-native .reel-detail .reel-detail-main { width: 100%; max-width: none; display: contents; }
+.reel-view.is-native .reel-detail .reel-detail-side > .reel-panel:nth-child(1) { order: 1; }
+.reel-view.is-native .reel-detail .reel-detail-side > .reel-panel:nth-child(2) { order: 0; }
+.reel-view.is-native .reel-detail .reel-detail-main { order: 2; }
+.reel-view.is-native .reel-detail .reel-detail-main > * { order: 2; }
+.reel-view.is-native .reel-detail .reel-detail-side > .reel-panel:nth-child(3) { order: 3; }
+.reel-view.is-native .reel-detail .reel-panel {
+	background: none; border: none; box-shadow: none; padding: 0; border-radius: 0;
+}
+/* Panel titles look like Obsidian's "Properties" heading. */
+.reel-view.is-native .reel-detail .reel-panel-title,
+.reel-view.is-native .reel-detail .reel-block-title {
+	font-size: var(--font-ui-small); font-weight: var(--font-semibold);
+	color: var(--text-muted); margin: 0 0 var(--size-4-2); padding: 0; height: auto;
+}
+.reel-view.is-native .reel-detail .reel-panel-title::after,
+.reel-view.is-native .reel-detail .reel-panel-title::before { display: none; }
+/* Each control is one property row: name on the left, value on the right. */
+.reel-view.is-native .reel-detail .reel-control,
+.reel-view.is-native .reel-detail .reel-meta-row {
+	display: grid; grid-template-columns: 9em 1fr; align-items: center;
+	gap: var(--size-4-2); min-height: 32px; padding: var(--size-2-1) var(--size-2-3);
+	margin: 0; border-radius: var(--radius-s); border: none; background: none;
+}
+.reel-view.is-native .reel-detail .reel-control:hover,
+.reel-view.is-native .reel-detail .reel-meta-row:hover { background: var(--background-modifier-hover); }
+.reel-view.is-native .reel-detail .reel-field-label,
+.reel-view.is-native .reel-detail .reel-meta-key {
+	font-size: var(--font-ui-small); color: var(--text-muted); font-weight: var(--font-normal);
+	margin: 0; text-transform: none; letter-spacing: 0; align-self: center;
+}
+.reel-view.is-native .reel-detail .reel-meta-value { font-size: var(--font-ui-small); color: var(--text-normal); }
+.reel-view.is-native .reel-detail .reel-stars { gap: 0; }
+.reel-view.is-native .reel-detail .reel-star { width: 24px; height: 28px; }
+.reel-view.is-native .reel-detail .reel-star svg { width: 18px; height: 18px; }
+.reel-view.is-native .reel-detail .reel-heart {
+	display: inline-flex; align-items: center; gap: var(--size-2-2);
+	width: auto; height: auto; padding: var(--size-2-1) var(--size-2-3);
+	font-size: var(--font-ui-small); font-weight: var(--font-normal);
+	background: none; border: none; box-shadow: none; color: var(--text-normal); justify-self: start;
+}
+.reel-view.is-native .reel-detail .reel-status-row { gap: var(--size-2-2); }
+.reel-view.is-native .reel-detail .reel-status-row .reel-chip {
+	height: auto; min-height: 0; padding: var(--size-2-1) var(--size-4-2);
+	font-size: var(--font-ui-small); border-radius: var(--radius-s);
+	background: none; border: none; box-shadow: none; color: var(--text-muted);
+}
+.reel-view.is-native .reel-detail .reel-status-row .reel-chip:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.reel-view.is-native .reel-detail .reel-status-row .reel-chip.is-active {
+	background: var(--interactive-accent); color: var(--text-on-accent);
+}
+.reel-view.is-native .reel-detail .reel-yours-empty { display: flex; align-items: center; gap: var(--size-4-2); flex-wrap: wrap; }
+.reel-view.is-native .reel-detail .reel-yours-empty .reel-dim { font-size: var(--font-ui-small); }
+/* Actions: one row, like the buttons under a note's title in Obsidian's own dialogs. */
+.reel-view.is-native .reel-detail .reel-detail-actions {
+	display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--size-4-2);
+}
+.reel-view.is-native .reel-detail .reel-detail-actions .reel-btn { width: auto; flex: 0 0 auto; }
+.reel-view.is-native .reel-detail .reel-detail-actions .reel-btn-danger { margin-inline-start: auto; }
+/* Sections below: plain headings and thin rules, as in a note. */
+.reel-view.is-native .reel-detail .reel-facets { display: flex; flex-direction: column; gap: var(--size-4-4); }
+.reel-view.is-native .reel-detail .reel-caststrip,
+.reel-view.is-native .reel-detail .reel-credit-rows { border: none; padding: 0; }
+.reel-view.is-native .reel-detail .reel-facet-tabwrap.has-wash { background: none; }
+.reel-view.is-native .reel-detail .reel-hero-poster { grid-row: 1 / span 5; }
+.reel-view.is-native .reel-detail .reel-hero-body > * { margin: 0; }
+.reel-view.is-native .reel-detail .reel-detail-page,
+.reel-view.is-native .reel-detail .reel-detail-cols,
+.reel-view.is-native .reel-detail .reel-facets,
+.reel-view.is-native .reel-detail .reel-facets > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.reel-view.is-native .reel-detail .reel-detail-page { overflow-x: clip; }
+.reel-view.is-native .reel-detail .reel-heart > * { display: inline-flex; font-size: inherit; }
+.reel-view.is-native .reel-detail .reel-panel-title { font-size: var(--font-ui-small) !important; }
+.reel-view.is-native .reel-detail .reel-yours-empty .reel-btn { gap: var(--size-2-2); }
+.reel-view.is-native .reel-detail .reel-credit-rows > * { border: none !important; padding-block: var(--size-2-2); }
+.reel-view.is-native .reel-detail .reel-detail-page { max-width: calc(var(--file-line-width, 700px) + 2 * var(--size-4-8)); }
+.reel-view.is-native .reel-detail .reel-heart { flex-direction: row !important; }
+.reel-view.is-native .reel-detail .reel-yours-empty { padding: 0; min-height: 0; }
+
+/* ==================================================================
+   Desktop lists = Obsidian lists (0.9.79).
+   Up next, Diary and Rate: flat rows, no boxes, hover and focus like
+   the file list. One column at the note's line width.
+   ================================================================== */
+.reel-view.is-native .reel-upnext,
+.reel-view.is-native .reel-watchlist,
+.reel-view.is-native .reel-diary,
+.reel-view.is-native .reel-rate-list-mode {
+	max-width: calc(var(--file-line-width, 700px) + 2 * var(--size-4-4));
+	margin-inline: auto;
+	width: 100%;
+	box-sizing: border-box;
+}
+.reel-view.is-native .reel-watchlist .reel-upnext { max-width: none; }
+.reel-view.is-native .reel-upnext {
+	display: flex !important; flex-direction: column; gap: 1px; grid-template-columns: none;
+}
+.reel-view.is-native :is(.reel-upnext-row, .reel-diary-row, .reel-rate-row) {
+	display: flex; align-items: center; gap: var(--size-4-3);
+	padding: var(--size-2-3) var(--size-4-2);
+	min-height: 0; margin: 0;
+	background: none; border: none; box-shadow: none;
+	border-radius: var(--radius-s);
+	cursor: var(--cursor);
+}
+.reel-view.is-native :is(.reel-upnext-row, .reel-diary-row, .reel-rate-row):hover { background: var(--background-modifier-hover); }
+.reel-view.is-native :is(.reel-upnext-row, .reel-diary-row, .reel-rate-row):focus-visible,
+.reel-view.is-native :is(.reel-upnext-row, .reel-diary-row, .reel-rate-row).sidebar-jump-here {
+	outline: none; background: var(--background-modifier-hover);
+	box-shadow: inset 0 0 0 2px var(--background-modifier-border-focus);
+}
+.reel-view.is-native :is(.reel-upnext-thumb, .reel-diary-thumb, .reel-rate-row-thumb) {
+	width: 32px; height: 48px; flex: 0 0 32px;
+	border-radius: var(--radius-s); overflow: hidden; box-shadow: none;
+	background: var(--background-secondary);
+}
+.reel-view.is-native :is(.reel-upnext-thumb, .reel-diary-thumb, .reel-rate-row-thumb) img { width: 100%; height: 100%; object-fit: cover; }
+.reel-view.is-native :is(.reel-upnext-body, .reel-diary-body, .reel-rate-row-body) { flex: 1 1 auto; min-width: 0; gap: 2px; display: flex; flex-direction: column; }
+.reel-view.is-native :is(.reel-upnext-title, .reel-diary-title, .reel-rate-row-title) {
+	font-size: var(--font-ui-medium); font-weight: var(--font-normal); color: var(--text-normal);
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.reel-view.is-native :is(.reel-upnext-title, .reel-diary-title, .reel-rate-row-title) .reel-dim { color: var(--text-faint); }
+.reel-view.is-native :is(.reel-upnext-meta, .reel-diary-meta, .reel-rate-row-meta),
+.reel-view.is-native .reel-upnext-body > :not(.reel-upnext-title):not(.reel-progress) {
+	font-size: var(--font-ui-smaller); color: var(--text-muted);
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.reel-view.is-native .reel-upnext-row .reel-progress { height: 3px; max-width: 240px; }
+.reel-view.is-native :is(.reel-upnext-actions) { flex: 0 0 auto; gap: 0; opacity: 0.6; }
+.reel-view.is-native .reel-upnext-row:is(:hover, :focus-visible, :focus-within) .reel-upnext-actions { opacity: 1; }
+.reel-view.is-native .reel-upnext-actions :is(.reel-tick, .reel-more) {
+	width: auto; height: auto; padding: var(--size-2-2); background: none; border: none; box-shadow: none;
+	color: var(--icon-color); border-radius: var(--clickable-icon-radius);
+}
+.reel-view.is-native .reel-upnext-actions :is(.reel-tick, .reel-more):hover { background: var(--background-modifier-hover); color: var(--icon-color-hover); }
+/* Section headings: like a heading in a note, not a banner. */
+.reel-view.is-native :is(.reel-picks-head, .reel-watchlist-head) { margin-top: var(--size-4-6); padding-inline: var(--size-4-2); }
+.reel-view.is-native :is(.reel-picks-head, .reel-watchlist-head) .reel-block-title {
+	font-size: var(--font-ui-medium); font-weight: var(--font-semibold); color: var(--text-normal);
+}
+.reel-view.is-native .reel-picks-shuffle { background: none; border: none; box-shadow: none; color: var(--text-muted); }
+.reel-view.is-native .reel-watchbar .reel-chip {
+	background: none; border: none; box-shadow: none; height: auto; min-height: 0;
+	padding: var(--size-2-2) var(--size-4-2); border-radius: var(--radius-s);
+	font-size: var(--font-ui-small); color: var(--text-muted);
+}
+.reel-view.is-native .reel-watchbar .reel-chip:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.reel-view.is-native .reel-watchbar .reel-chip.is-active { background: var(--background-modifier-hover); color: var(--text-normal); }
+
+/* Diary: a plain month heading, then rows. No banner on top. */
+.reel-view.is-native .reel-hero-band { display: none; }
+.reel-view.is-native .reel-diary-month {
+	display: flex; align-items: baseline; justify-content: space-between;
+	padding: var(--size-4-5) var(--size-4-2) var(--size-4-1);
+	border: none; background: none; margin: 0;
+}
+.reel-view.is-native .reel-diary-month-name { font-size: var(--font-ui-medium); font-weight: var(--font-semibold); color: var(--text-normal); }
+.reel-view.is-native .reel-diary-month-stat { font-size: var(--font-ui-smaller); color: var(--text-faint); font-weight: var(--font-normal); }
+.reel-view.is-native .reel-diary-day {
+	width: 2.2em; flex: 0 0 2.2em; display: flex; flex-direction: column; align-items: center; gap: 0;
+}
+.reel-view.is-native .reel-diary-daynum { font-size: var(--font-ui-medium); font-weight: var(--font-normal); color: var(--text-muted); line-height: 1.1; }
+.reel-view.is-native .reel-diary-weekday { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.reel-view.is-native .reel-diary .reel-yours,
+.reel-view.is-native .reel-diary .reel-yours-item {
+	font-size: var(--font-ui-small); color: var(--text-muted); background: none; border: none; padding: 0;
+	display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.reel-view.is-native .reel-diary .reel-badge.subtle { background: none; border: 1px solid var(--background-modifier-border); color: var(--text-muted); font-size: var(--font-ui-smaller); }
+
+/* Rate list. */
+.reel-view.is-native .reel-rate-list-head {
+	display: flex; justify-content: space-between; gap: var(--size-4-4); flex-wrap: wrap;
+	padding: var(--size-4-4) var(--size-4-2) var(--size-4-2);
+	font-size: var(--font-ui-small); color: var(--text-muted);
+}
+.reel-view.is-native .reel-rate-list { display: flex; flex-direction: column; gap: 1px; }
+.reel-view.is-native .reel-rate-row-stars { flex: 0 0 auto; }
+.reel-view.is-native .reel-rate-row-stars .reel-stars { gap: 0; }
+.reel-view.is-native .reel-rate-row-stars .reel-star { width: 22px; height: 26px; font-size: 18px; }
+.reel-view.is-native .reel-rate-row-like { flex: 0 0 auto; opacity: 0.5; }
+.reel-view.is-native .reel-rate-row:is(:hover, :focus-visible) .reel-rate-row-like,
+.reel-view.is-native .reel-rate-row-like.is-liked { opacity: 1; }
+.reel-view.is-native .reel-rate-row-like.is-liked { color: var(--color-red); }
+.reel-view.is-native .reel-rate-row-like.is-liked svg { fill: currentColor; }
+
+/* Discover: plain posters, no card boxes, a clear focus ring on the poster. */
+.reel-view.is-native .reel-dcard {
+	background: none !important; border: none !important; box-shadow: none !important;
+	padding: 0; border-radius: 0; outline: none;
+}
+.reel-view.is-native .reel-dcard-poster { border-radius: var(--radius-m); overflow: hidden; }
+.reel-view.is-native .reel-dcard-title { font-size: var(--font-ui-small); font-weight: var(--font-normal); color: var(--text-normal); padding: var(--size-2-3) 0 0; }
+.reel-view.is-native .reel-dcard-year { font-size: var(--font-ui-smaller); color: var(--text-faint); padding: 0; }
+.reel-view.is-native .reel-dcard::after,
+.reel-view.is-native .reel-dcard::before { display: none !important; }
+.reel-view.is-native .reel-dcard:is(:focus, :focus-visible, .sidebar-jump-here) .reel-dcard-poster,
+.reel-view.is-native .reel-dcard:focus-within .reel-dcard-poster {
+	box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 4px var(--interactive-accent);
+}
+.reel-view.is-native .reel-dcard:is(:focus, :focus-visible, .sidebar-jump-here) .reel-dcard-title { color: var(--text-accent); }
+.reel-view.is-native .reel-drow-title { font-size: var(--font-ui-medium); font-weight: var(--font-semibold); }
+.reel-view.is-native .reel-drow-reason { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.reel-view.is-native .reel-discover-head { padding-inline: 0; }
+
+/* The heart on the title page sits on one line. */
+.reel-view.is-native .reel-detail .reel-heart { width: auto !important; height: auto !important; min-width: 0 !important; white-space: nowrap; }
+.reel-view.is-native .reel-dcard { outline: none !important; }
+.reel-view.is-native .reel-dcard img { box-shadow: none; }
+.reel-view.is-native :is(.reel-upnext-row, .reel-diary-row, .reel-rate-row) { border: none !important; }
+.reel-view.is-native .reel-diary-meta .reel-stars { zoom: 0.6; height: auto; }
+/* The row scrolls sideways, which clips a ring drawn outside the poster. Draw it inside. */
+.reel-view.is-native .reel-dcard-poster { position: relative; border: none !important; outline: none !important; }
+.reel-view.is-native .reel-dcard-poster::after {
+	content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+	box-shadow: inset 0 0 0 3px var(--interactive-accent); opacity: 0;
+}
+.reel-view.is-native .reel-dcard-poster:is(:focus, :focus-visible, .sidebar-jump-here)::after,
+.reel-view.is-native .reel-dcard:is(:focus, :focus-visible, .sidebar-jump-here) .reel-dcard-poster::after { opacity: 1; }
+.reel-view.is-native .reel-dcard-poster:is(:focus, :focus-visible) { box-shadow: none !important; }
+/* A wide row of posters must never push the page sideways and hide the side list. */
+.reel-view.is-native { overflow-x: clip; }
+.reel-view.is-native .reel-view-body { min-width: 0; max-width: 100%; }
+.reel-view.is-native .reel-main { min-width: 0; }
+.reel-view.is-native .reel-main > .reel-view-body { width: 100%; box-sizing: border-box; }
+/* Key status in settings: plain grey words, as Obsidian writes a status line. */
+body:not(.is-phone) .vertical-tab-content .reel-pill {
+	background: none !important; border: none !important; box-shadow: none !important;
+	padding: 0; height: auto; min-height: 0; border-radius: 0;
+	font-size: var(--font-ui-small); font-weight: var(--font-normal); color: var(--text-muted) !important;
+}
+body:not(.is-phone) .vertical-tab-content .reel-pill.warn { color: var(--text-warning) !important; }
+body:not(.is-phone) .vertical-tab-content .reel-pill + .reel-pill::before { content: "·"; margin-inline: var(--size-4-2); color: var(--text-faint); }
