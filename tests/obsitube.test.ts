@@ -20,6 +20,7 @@ import {
 	sameFilm,
 	shouldUnlike,
 	verdictKey,
+	viewingDays,
 	viewingKey,
 } from "../src/obsitube";
 import { ObsiTubeLink } from "../src/obsitubeLink";
@@ -185,6 +186,20 @@ ok("an empty folder is no request", readFolderRequest({ type: "obsitube-settings
 ok("other notes are not requests", readFolderRequest({ ...REQ, type: "obsitube-watchlist" }, CUR, "") === null);
 ok("a parsed date stamp works", readFolderRequest({ ...REQ, updated: new Date("2026-12-18T21:40:00Z") }, CUR, "")?.stamp === "2026-12-18T21:40:00");
 
+// `watches`: every viewing day, oldest first. `watched` stays the latest.
+{
+	const m = readObsiMovie({ type: "obsitube-movie", title: "Heat", watched: "2026-12-18", watches: ["2026-12-18", "2025-03-02", "nope", "2025-03-02", "2026-01-10"] })!;
+	ok("watches read oldest first, once each, junk dropped", JSON.stringify(m.watches) === JSON.stringify(["2025-03-02", "2026-01-10", "2026-12-18"]), JSON.stringify(m.watches));
+	ok("viewing days end on watched", JSON.stringify(viewingDays(m)) === JSON.stringify(["2025-03-02", "2026-01-10", "2026-12-18"]));
+	const old = readObsiMovie({ type: "obsitube-movie", title: "Heat", watched: "2026-12-18" })!;
+	ok("an older note without watches: just watched", JSON.stringify(viewingDays(old)) === JSON.stringify(["2026-12-18"]) && old.watches!.length === 0);
+	const noLatest = readObsiMovie({ type: "obsitube-movie", title: "Heat", watches: ["2025-03-02", "2026-01-10"] })!;
+	ok("no watched: the latest of watches stands in", noLatest.watched === "2026-01-10");
+	ok("the latest day keeps the old key", viewingKey(m) === viewingKey(old));
+	const ep = readObsiEpisode({ type: "obsitube-episode", title: "Monk", season: 1, episode: 2, watches: ["2026-01-01", "2026-02-01"] })!;
+	ok("episode watches read too", ep.watches!.length === 2 && ep.watched === "2026-02-01");
+}
+
 /* A vault just real enough for the link and the real note writer. */
 function makeVault(notes: { path: string; fm: Record<string, unknown>; body?: string }[]) {
 	const files = new Map<string, { file: TFile; fm: Record<string, unknown>; body: string }>();
@@ -213,6 +228,10 @@ function makeVault(notes: { path: string; fm: Record<string, unknown>; body?: st
 				getMarkdownFiles: () => [...files.values()].map((r) => r.file),
 				getAbstractFileByPath: (p: string) => files.get(p)?.file ?? null,
 				cachedRead: async (f: TFile) => files.get(f.path)?.body ?? "",
+				append: async (f: TFile, text: string) => {
+					const row = files.get(f.path);
+					if (row) row.body += text;
+				},
 			},
 			metadataCache: { getFileCache: (f: TFile) => ({ frontmatter: files.get(f.path)?.fm }) },
 			fileManager: {
@@ -304,6 +323,64 @@ async function main(): Promise<void> {
 		const w = v.fm("Movies/Blade Runner (1982).md").watched as { date: string }[];
 		ok("imdb match logs the day", w.length === 1 && w[0].date === "2026-12-18", JSON.stringify(w));
 		ok("the same-titled film is untouched", (v.fm("Movies/Other.md").watched as unknown[]).length === 0);
+	}
+
+	// Every day in `watches` is logged once, oldest first; the rating and review go on the latest only.
+	{
+		const v = makeVault([
+			{ path: "Movies/Heat.md", fm: { type: "film", tmdb_id: 949, title: "Heat", year: 1995, status: "watchlist", watched: [] } },
+			{
+				path: "Obsi/ObsiTube/Heat.md",
+				fm: { type: "obsitube-movie", title: "Heat", year: 1995, tmdb_id: 949, watched: "2026-12-18", watches: ["2025-03-02", "2026-01-10", "2026-12-18"], rating: 4.5 },
+				body: "## Review\nThe bank scene.\n\n> You're never going to see me again.\n> — 1:10:00\n",
+			},
+		]);
+		await v.link.sweep();
+		const w = v.fm("Movies/Heat.md").watched as { date: string; rating?: number; rewatch?: boolean }[];
+		ok("every phone day logged", JSON.stringify(w.map((x) => x.date)) === JSON.stringify(["2025-03-02", "2026-01-10", "2026-12-18"]), JSON.stringify(w));
+		ok("first viewing is not a rewatch, later ones are", w[0].rewatch === false && w[1].rewatch === true && w[2].rewatch === true, JSON.stringify(w));
+		ok("the rating is on the latest day only", w[2].rating === 4.5 && w[0].rating == null && w[1].rating == null, JSON.stringify(w));
+		const after = JSON.stringify(v.fm("Movies/Heat.md"));
+		await v.link.sweep();
+		ok("a second sweep doubles nothing", JSON.stringify(v.fm("Movies/Heat.md")) === after);
+		// A viewing deleted here stays deleted.
+		(v.fm("Movies/Heat.md").watched as unknown[]).splice(0, 1);
+		await v.link.sweep();
+		ok("an earlier day deleted here is not logged again", (v.fm("Movies/Heat.md").watched as unknown[]).length === 2);
+	}
+
+	// The review goes under the latest day, once.
+	{
+		const notes = [
+			{ path: "Movies/Heat.md", fm: { type: "film", tmdb_id: 949, title: "Heat", year: 1995, watched: [] } as Record<string, unknown>, body: "" },
+			{
+				path: "Obsi/ObsiTube/Heat.md",
+				fm: { type: "obsitube-movie", title: "Heat", tmdb_id: 949, watched: "2026-12-18", watches: ["2025-03-02", "2026-12-18"], rating: 4 },
+				body: "## Review\nThe bank scene.\n",
+			},
+		];
+		const v = makeVault(notes);
+		await v.link.sweep();
+		await v.link.sweep();
+		const reviews = await (v.plugin.app as { vault: { cachedRead: (f: TFile) => Promise<string> } }).vault.cachedRead(v.file("Movies/Heat.md"));
+		const heads = reviews.match(/^## .*$/gm) ?? [];
+		ok("one review, under the latest day", heads.length === 1 && /2026/.test(heads[0]) && !/2025/.test(heads[0]) && reviews.includes("The bank scene."), JSON.stringify(heads));
+	}
+
+	// An older note already logged by `watched` alone: a `watches` list added later fills in the rest.
+	{
+		const v = makeVault([
+			{ path: "Movies/Heat.md", fm: { type: "film", tmdb_id: 949, title: "Heat", watched: [{ date: "2026-12-18", rewatch: false }] } },
+			{ path: "Obsi/ObsiTube/Heat.md", fm: { type: "obsitube-movie", title: "Heat", tmdb_id: 949, watched: "2026-12-18" } },
+		]);
+		await v.link.sweep();
+		const logged = (v.plugin.settings as { obsitubeLogged: string[] }).obsitubeLogged;
+		ok("watched alone still logs its key", logged.includes("949@2026-12-18"), JSON.stringify(logged));
+		v.fm("Obsi/ObsiTube/Heat.md").watches = ["2025-03-02", "2026-12-18"];
+		await v.link.sweep();
+		const w = v.fm("Movies/Heat.md").watched as { date: string; rewatch?: boolean }[];
+		ok("the earlier day is added, the latest not doubled", JSON.stringify(w.map((x) => x.date)) === JSON.stringify(["2025-03-02", "2026-12-18"]), JSON.stringify(w));
+		ok("the added earlier day is not a rewatch", w[0].rewatch === false, JSON.stringify(w));
 	}
 
 	// liked: false clears; missing liked keeps; an older un-like loses to a like made in Reel.

@@ -38,6 +38,7 @@ import {
 	shouldUnlike,
 	unlikeKey,
 	verdictKey,
+	viewingDays,
 	viewingKey,
 } from "./obsitube";
 import { todayISO } from "./util/dates";
@@ -201,7 +202,11 @@ export class ObsiTubeLink {
 		const wantReview = !!review && !done.includes(reviewKey);
 		const unliked = unlikeKey(m);
 		const wantUnlike = m.liked === false && !done.includes(unliked);
-		if (done.includes(key) && done.includes(verdict) && !wantReview && !wantUnlike) return;
+		// The earlier days of the note's `watches` list, each logged once under its own key.
+		const phoneDays = viewingDays(m);
+		const earlier = phoneDays.filter((d) => d !== m.watched).map((d) => ({ date: d, key: viewingKey({ ...m, watched: d }) }));
+		const wantEarlier = earlier.filter((e) => !done.includes(e.key));
+		if (done.includes(key) && done.includes(verdict) && !wantReview && !wantUnlike && !wantEarlier.length) return;
 
 		const entry =
 			(m.tmdbId ? this.plugin.library.byTmdbId(m.tmdbId, "film") : undefined) ??
@@ -218,6 +223,15 @@ export class ObsiTubeLink {
 						await this.plugin.notes.unlikeFromPhone(film);
 					}
 					added.push(unliked);
+				}
+				// Oldest first. Only the date: the rating, like and review belong to the latest day.
+				const had = Array.isArray(fm?.watched) ? (fm.watched as { date?: unknown }[]).map((w) => String(w?.date ?? w)) : [];
+				for (const e of wantEarlier) {
+					if (needsViewing(fm?.watched, e.date, done, e.key)) {
+						const rewatch = had.some((d) => d < e.date) || phoneDays.some((d) => d < e.date);
+						await this.plugin.notes.logFilm(film, { date: e.date, rewatch, fromPhone: true });
+					}
+					added.push(e.key);
 				}
 				if (!done.includes(key)) {
 					if (needsViewing(fm?.watched, m.watched, done, key)) {
@@ -236,11 +250,25 @@ export class ObsiTubeLink {
 			} else {
 				// Not in the library yet. Needs the TMDB number and a key nobody has to type.
 				if (!m.tmdbId || !this.plugin.credentials.readyWithoutAsking) return;
-				await this.plugin.notes.createFromResult(
-					{ id: m.tmdbId, media_type: "movie" },
-					{ date: m.watched, rating: m.rating, liked: m.liked || undefined, review: review || undefined }
-				);
-				added.push(key, verdict);
+				if (!earlier.length) {
+					await this.plugin.notes.createFromResult(
+						{ id: m.tmdbId, media_type: "movie" },
+						{ date: m.watched, rating: m.rating, liked: m.liked || undefined, review: review || undefined }
+					);
+				} else {
+					// Created on the first day, then each later day in order; the latest carries the verdict.
+					const film = await this.plugin.notes.createFromResult({ id: m.tmdbId, media_type: "movie" }, { date: earlier[0].date });
+					for (const e of earlier.slice(1)) await this.plugin.notes.logFilm(film, { date: e.date, rewatch: true, fromPhone: true });
+					await this.plugin.notes.logFilm(film, {
+						date: m.watched,
+						rewatch: true,
+						rating: m.rating,
+						liked: m.liked || undefined,
+						review: review || undefined,
+						fromPhone: true,
+					});
+				}
+				added.push(key, verdict, ...earlier.map((e) => e.key));
 				if (review) added.push(reviewKey);
 				if (m.liked === false) added.push(unliked);
 			}

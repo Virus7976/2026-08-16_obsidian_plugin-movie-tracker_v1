@@ -2,7 +2,8 @@
  * ObsiTube, the phone app, writes one note per movie you mark quotes in.
  *
  * Its frontmatter says `type: obsitube-movie`, with `title`, `year`,
- * `tmdb_id` (when the movie was picked from TMDB), `watched` (the day) and
+ * `tmdb_id` (when the movie was picked from TMDB), `watched` (the latest day),
+ * `watches` (every viewing day, oldest first; newer notes only) and
  * `quotes` (how many). The body is the quotes, each a block quote with the
  * movie time on its last line:
  *
@@ -81,8 +82,10 @@ export interface ObsiMovie {
 	title: string;
 	year?: number;
 	tmdbId?: number;
-	/** The day it was watched, YYYY-MM-DD. */
+	/** The day it was watched, YYYY-MM-DD: the latest viewing. */
 	watched?: string;
+	/** Every viewing day, oldest first, from the note's `watches` list. Empty on older notes. */
+	watches?: string[];
 	/** Stars, 0.5 to 5. */
 	rating?: number;
 	/**
@@ -107,6 +110,8 @@ export interface ObsiEpisode {
 	/** The series' IMDb id, when the note has one. */
 	imdbId?: string;
 	watched?: string;
+	/** Every viewing day, oldest first. Empty on older notes. */
+	watches?: string[];
 	rating?: number;
 	updated?: string;
 }
@@ -121,11 +126,13 @@ export function readObsiMovie(fm: Record<string, unknown>): ObsiMovie | null {
 	if (!isObsiMovie(fm)) return null;
 	const title = typeof fm.title === "string" ? fm.title.trim() : "";
 	if (!title) return null;
+	const watches = days(fm.watches);
 	return {
 		title,
 		year: num(fm.year),
 		tmdbId: num(fm.tmdb_id),
-		watched: day(fm.watched),
+		watched: day(fm.watched) ?? watches[watches.length - 1],
+		watches,
 		rating: stars(fm.rating),
 		liked: fm.liked === true || fm.liked === "true" ? true : fm.liked === false || fm.liked === "false" ? false : undefined,
 		imdbId: imdb(fm.imdb_id),
@@ -146,6 +153,7 @@ export function readObsiEpisode(fm: Record<string, unknown>): ObsiEpisode | null
 	const episode = num(fm.episode);
 	if (!title || season == null || !episode) return null;
 	const epTitle = typeof fm.episode_title === "string" ? fm.episode_title.trim() : "";
+	const watches = days(fm.watches);
 	return {
 		title,
 		season,
@@ -153,7 +161,8 @@ export function readObsiEpisode(fm: Record<string, unknown>): ObsiEpisode | null
 		episodeTitle: epTitle || undefined,
 		tmdbTvId: num(fm.tmdb_tv_id),
 		imdbId: imdb(fm.imdb_id),
-		watched: day(fm.watched),
+		watched: day(fm.watched) ?? watches[watches.length - 1],
+		watches,
 		rating: stars(fm.rating),
 		updated: day(fm.updated),
 	};
@@ -177,6 +186,17 @@ function whole(v: unknown): number | undefined {
 
 function day(v: unknown): string | undefined {
 	return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? v.trim() : undefined;
+}
+
+/** The valid YYYY-MM-DD days of a list, oldest first, each once. */
+function days(v: unknown): string[] {
+	if (!Array.isArray(v)) return [];
+	const out = new Set<string>();
+	for (const x of v) {
+		const d = day(x);
+		if (d) out.add(d);
+	}
+	return [...out].sort();
 }
 
 function stars(v: unknown): number | undefined {
@@ -322,6 +342,16 @@ export function verdictKey(m: ObsiMovie): string {
 /** One key per film and day, so a note that is saved again is logged once. */
 export function viewingKey(m: ObsiMovie): string {
 	return `${m.tmdbId ?? plain(m.title)}@${m.watched ?? ""}`;
+}
+
+/**
+ * Every day the phone saw this film, oldest first: the `watches` list plus `watched`.
+ * The last one is `watched`, the viewing a rating, like or review belongs to.
+ */
+export function viewingDays(m: ObsiMovie): string[] {
+	const all = new Set(m.watches ?? []);
+	if (m.watched) all.add(m.watched);
+	return [...all].sort();
 }
 
 /** One key per un-like the phone wrote, so an old one is not applied again after you like it here. */
