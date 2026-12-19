@@ -52,6 +52,18 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.85",
+		date: "2026-12-18",
+		headline: "Episodes, un-likes and folder choices from ObsiTube now reach Reel.",
+		changes: [
+			{ kind: "new", text: "An episode you watch in ObsiTube is ticked on that series in Reel." },
+			{ kind: "new", text: "Take Liked off a film in ObsiTube and Reel takes it off too." },
+			{ kind: "new", text: "Change the film, series or poster folder in ObsiTube's movie settings, and Reel uses it the next time Obsidian opens. Turn this off with Take changes from ObsiTube." },
+			{ kind: "new", text: "A series page shows the quotes you marked in its episodes." },
+			{ kind: "fixed", text: "A film from ObsiTube with no TMDB id is matched by its IMDb id." },
+		],
+	},
+	{
 		version: "0.9.84",
 		date: "2026-12-18",
 		headline: "Rate a film on your phone with ObsiTube, and Reel gets it.",
