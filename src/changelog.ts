@@ -52,6 +52,14 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.86",
+		date: "2026-12-19",
+		headline: "Every day you watch a film in ObsiTube now shows in Reel's diary.",
+		changes: [
+			{ kind: "new", text: "Watch a film again in ObsiTube and Reel logs that day too, not only the latest one. Nothing is logged twice, and a viewing you delete in Reel stays deleted." },
+		],
+	},
+	{
 		version: "0.9.85",
 		date: "2026-12-18",
 		headline: "Episodes, un-likes and folder choices from ObsiTube now reach Reel.",
