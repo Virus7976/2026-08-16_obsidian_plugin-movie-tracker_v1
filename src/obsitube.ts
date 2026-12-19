@@ -17,6 +17,18 @@
 import type { WatchEvent } from "./types";
 
 export const OBSITUBE_TYPE = "obsitube-movie";
+export const WATCHLIST_TYPE = "obsitube-watchlist";
+
+/** The phone's watchlist changes: TMDB numbers to add, and to take off. */
+export function readWatchlist(fm: unknown): { want: number[]; dropped: number[] } | null {
+	if (!fm || typeof fm !== "object" || (fm as Record<string, unknown>).type !== WATCHLIST_TYPE) return null;
+	const ids = (v: unknown): number[] =>
+		(Array.isArray(v) ? v : [])
+			.map((x) => (typeof x === "number" ? x : Number(x)))
+			.filter((n) => Number.isInteger(n) && n > 0);
+	const o = fm as Record<string, unknown>;
+	return { want: ids(o.want), dropped: ids(o.dropped) };
+}
 
 export interface ObsiQuote {
 	text: string;
@@ -32,6 +44,9 @@ export interface ObsiMovie {
 	tmdbId?: number;
 	/** The day it was watched, YYYY-MM-DD. */
 	watched?: string;
+	/** Stars, 0.5 to 5. */
+	rating?: number;
+	liked?: boolean;
 }
 
 /** True for a note ObsiTube wrote. */
@@ -49,7 +64,15 @@ export function readObsiMovie(fm: Record<string, unknown>): ObsiMovie | null {
 		return Number.isFinite(n) && n > 0 ? Math.trunc(n) : undefined;
 	};
 	const day = typeof fm.watched === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fm.watched.trim()) ? fm.watched.trim() : undefined;
-	return { title, year: num(fm.year), tmdbId: num(fm.tmdb_id), watched: day };
+	const stars = typeof fm.rating === "number" ? fm.rating : typeof fm.rating === "string" ? Number(fm.rating) : NaN;
+	return {
+		title,
+		year: num(fm.year),
+		tmdbId: num(fm.tmdb_id),
+		watched: day,
+		rating: Number.isFinite(stars) && stars > 0 ? Math.min(5, stars) : undefined,
+		liked: fm.liked === true || fm.liked === "true" ? true : undefined,
+	};
 }
 
 function plain(s: string): string {
@@ -125,6 +148,18 @@ export function needsViewing(watched: unknown, day: string, done: string[], key:
 	if (done.includes(key)) return false;
 	const list = Array.isArray(watched) ? (watched as WatchEvent[]) : [];
 	return !list.some((w) => w && typeof w === "object" && w.date === day);
+}
+
+/** The review ObsiTube wrote under "## Review", or "". */
+export function parseReview(markdown: string): string {
+	const body = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+	const m = body.match(/^## Review[ \t]*\r?\n([\s\S]*?)(?=^>|^## |(?![\s\S]))/m);
+	return m ? m[1].trim() : "";
+}
+
+/** A key for one verdict, so a changed rating is sent again and an unchanged one is not. */
+export function verdictKey(m: ObsiMovie): string {
+	return `${viewingKey(m)}|${m.rating ?? 0}|${m.liked ? 1 : 0}`;
 }
 
 /** One key per film and day, so a note that is saved again is logged once. */

@@ -583,6 +583,26 @@ export class NoteWriter {
 		fm.watched = [event];
 	}
 
+	/**
+	 * A verdict from ObsiTube, the phone app, for the viewing on [day]: stars on that viewing (and on
+	 * the film when it is the newest), and Liked. A rating of 0 or less leaves the stars alone.
+	 */
+	async rateViewing(file: TFile, day: string, rating: number, liked: boolean): Promise<void> {
+		await this.edit(file, `the rating from ObsiTube on ${file.basename}`, (fm) => {
+			if (rating > 0) {
+				const value = clampRating(rating);
+				const history = Array.isArray(fm.watched) ? [...fm.watched] : [];
+				const i = history.findIndex((w) => w && typeof w === "object" && (w as WatchEvent).date === day);
+				if (i >= 0) history[i] = { ...(history[i] as WatchEvent), rating: value };
+				fm.watched = history;
+				const newest = latestRating(history);
+				if (newest != null) fm.rating = newest;
+			}
+			if (liked) fm.liked = true;
+			this.refreshDerived(fm);
+		});
+	}
+
 	async setRating(file: TFile, rating: number | null): Promise<void> {
 		const what = rating == null ? `clearing the rating on ${file.basename}` : `rating ${file.basename}`;
 		await this.edit(file, what, (fm) => {

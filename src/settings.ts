@@ -2452,8 +2452,8 @@ export class ReelSettingTab extends PluginSettingTab {
 		this.dailyPrefixField(el);
 
 		new Setting(el)
-			.setName("Log films from ObsiTube")
-			.setDesc("When you mark quotes in a film with the ObsiTube phone app, Reel adds that day to the film's watch history. The quotes show on the film's page either way.")
+			.setName("Take changes from ObsiTube")
+			.setDesc("Films you watch, rate or add to your watchlist in the ObsiTube phone app are added here. A film you take off the watchlist there goes to the trash here, only if it has no viewing or rating. Quotes show on the film's page either way.")
 			.addToggle((t) =>
 				t.setValue(this.plugin.settings.obsitubeLog).onChange(async (v) => {
 					this.plugin.settings.obsitubeLog = v;

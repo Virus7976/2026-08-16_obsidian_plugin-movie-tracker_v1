@@ -52,6 +52,16 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.84",
+		date: "2026-12-18",
+		headline: "Rate a film on your phone with ObsiTube, and Reel gets it.",
+		changes: [
+			{ kind: "new", text: "Stars, Liked and a review you give a film in ObsiTube now reach Reel. They go on the viewing for that day. A changed rating is sent again." },
+			{ kind: "new", text: "Log a watch in ObsiTube, even without quotes, and Reel adds the viewing." },
+			{ kind: "new", text: "Add a film to your watchlist in ObsiTube and Reel adds it. Take one off there and Reel moves it to the trash, but only if it has no viewing or rating." },
+		],
+	},
+	{
 		version: "0.9.83",
 		date: "2026-12-18",
 		headline: "Quotes from ObsiTube show on the film's page.",
