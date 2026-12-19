@@ -113,7 +113,10 @@ function makeVault(
 			downloadPosters: false,
 			linkPeople: false,
 			castLimit: 10,
+			// A like changed in Reel is dated, so an older un-like from ObsiTube loses.
+			obsitubeLikedAt: {} as Record<string, string>,
 		},
+		saveSettings: async () => {},
 		library: {
 			rebuild: () => {},
 			refresh: () => {},

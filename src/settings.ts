@@ -65,6 +65,10 @@ export interface ReelSettings {
 	obsitubeLog: boolean;
 	/** ObsiTube viewings already logged, as `tmdb@day`, so a deleted one stays deleted. */
 	obsitubeLogged: string[];
+	/** The day each like was last changed in Reel, as `film:603` → YYYY-MM-DD, so an older un-like from ObsiTube loses. */
+	obsitubeLikedAt: Record<string, string>;
+	/** The `updated` stamp of the last folder change ObsiTube asked for and Reel applied, so it is applied once. */
+	obsitubeSettingsStamp: string;
 	dailyNotePrefix: string;
 	/** Folder holding daily notes. Empty means the vault root. */
 	dailyNoteFolder: string;
@@ -249,6 +253,8 @@ export const DEFAULT_SETTINGS: ReelSettings = {
 	linkFromDailyNote: false,
 	obsitubeLog: true,
 	obsitubeLogged: [],
+	obsitubeLikedAt: {},
+	obsitubeSettingsStamp: "",
 	dailyNotePrefix: "- Watched",
 	dailyNoteFolder: "",
 	lastEpisodeCheck: "",
@@ -2453,7 +2459,7 @@ export class ReelSettingTab extends PluginSettingTab {
 
 		new Setting(el)
 			.setName("Take changes from ObsiTube")
-			.setDesc("Films you watch, rate or add to your watchlist in the ObsiTube phone app are added here. A film you take off the watchlist there goes to the trash here, only if it has no viewing or rating. Quotes show on the film's page either way.")
+			.setDesc("Films you watch, rate, like or add to your watchlist in the ObsiTube phone app are added here. Episodes you watch there are ticked on series already in your library. A film you take off the watchlist there goes to the trash here, only if it has no viewing or rating. Quotes show on the film or series page either way.")
 			.addToggle((t) =>
 				t.setValue(this.plugin.settings.obsitubeLog).onChange(async (v) => {
 					this.plugin.settings.obsitubeLog = v;

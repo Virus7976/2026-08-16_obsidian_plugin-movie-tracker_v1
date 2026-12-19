@@ -33,6 +33,8 @@ export interface LogPayload {
 	watchlist?: boolean;
 	rewatch?: boolean;
 	review?: string;
+	/** Written because ObsiTube, the phone app, said so: not a like change made in Reel. */
+	fromPhone?: boolean;
 }
 
 export class NoteWriter {
@@ -260,10 +262,13 @@ export class NoteWriter {
 	/* ------------------------------------------------------------------ */
 
 	async logFilm(file: TFile, log: LogPayload): Promise<void> {
+		let likeKey = null as string | null;
 		await this.edit(file, `the change to ${file.basename}`, (fm) => {
+			const wasLiked = !!fm.liked;
 			if (log.watchlist) {
 				fm.status = "watchlist";
 				if (log.liked != null) fm.liked = log.liked;
+				if (!log.fromPhone && !!fm.liked !== wasLiked) likeKey = likeChangeKey(fm);
 				return;
 			}
 
@@ -281,8 +286,10 @@ export class NoteWriter {
 			if (newest != null) fm.rating = newest;
 			if (log.liked === true) fm.liked = true;
 			else if (log.liked === false) delete fm.liked;
+			if (!log.fromPhone && !!fm.liked !== wasLiked) likeKey = likeChangeKey(fm);
 			this.refreshDerived(fm);
 		});
+		if (likeKey) await this.noteLikeChange(likeKey);
 
 		if (log.review?.trim()) await this.appendReview(file, log.date, log.rating, log.review);
 		await this.linkFromDailyNote(file);
@@ -652,12 +659,36 @@ export class NoteWriter {
 
 	async toggleLiked(file: TFile): Promise<boolean> {
 		let next = false;
+		let key = null as string | null;
 		await this.edit(file, `the like on ${file.basename}`, (fm) => {
 			next = !fm.liked;
 			if (next) fm.liked = true;
 			else delete fm.liked;
+			key = likeChangeKey(fm);
 		});
+		if (key) await this.noteLikeChange(key);
 		return next;
+	}
+
+	/**
+	 * The phone un-liked this film: clear the like. The caller has already checked that the phone's
+	 * note is no older than the last like change made in Reel.
+	 */
+	async unlikeFromPhone(file: TFile): Promise<void> {
+		await this.edit(file, `the un-like from ObsiTube on ${file.basename}`, (fm) => {
+			delete fm.liked;
+		});
+	}
+
+	/** The day the like on [key] was last changed in Reel, so an older un-like from the phone loses. */
+	likeChangedOn(fm: Record<string, unknown> | undefined): string | undefined {
+		const key = fm ? likeChangeKey(fm) : null;
+		return key ? this.plugin.settings.obsitubeLikedAt[key] : undefined;
+	}
+
+	private async noteLikeChange(key: string): Promise<void> {
+		this.plugin.settings.obsitubeLikedAt = { ...this.plugin.settings.obsitubeLikedAt, [key]: todayISO() };
+		await this.plugin.saveSettings();
 	}
 
 	/* ------------------------------------------------------------------ */
@@ -839,6 +870,12 @@ export class NoteWriter {
 }
 
 /** Nullable-to-undefined, since TMDB returns `null` for a missing imdb_id. */
+/** `film:603`: whose like changed, for the ObsiTube un-like check. Null without a TMDB number. */
+function likeChangeKey(fm: Record<string, unknown>): string | null {
+	const id = Number(fm.tmdb_id);
+	return Number.isInteger(id) && id > 0 ? `${String(fm.type ?? "film")}:${id}` : null;
+}
+
 function str(value: unknown): string | undefined {
 	if (value == null) return undefined;
 	const s = String(value).trim();

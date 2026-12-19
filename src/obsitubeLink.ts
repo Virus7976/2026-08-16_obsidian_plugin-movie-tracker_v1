@@ -1,9 +1,13 @@
 /**
  * The link to ObsiTube, the phone app that marks quotes while a movie plays.
  *
- * Two jobs. The film's page asks `quotesFor` for the quotes saved in it. And
- * when an ObsiTube note arrives or changes, `sweep` adds that day to the
- * film's watch history, if "Log films from ObsiTube" is on.
+ * Two jobs. The film's or series' page asks `quotesFor` for the quotes saved
+ * in it. And when an ObsiTube note arrives or changes, `sweep` adds that day
+ * to the film's watch history, or ticks the episode on the series, if "Take
+ * changes from ObsiTube" is on.
+ *
+ * An episode is only ever ticked on a series already in the library. A series
+ * is never created from an episode note.
  *
  * A film not yet in the library is added as watched, but only when the TMDB
  * key can be read without a prompt. A passphrase box that opens on its own,
@@ -11,15 +15,40 @@
  * the next sweep after the keys are unlocked.
  */
 
-import { TFile, debounce } from "obsidian";
+import { Notice, TFile, debounce } from "obsidian";
 import type ReelPlugin from "./main";
 import type { Entry } from "./types";
-import { type ObsiMovie, type ObsiQuote, isObsiMovie, needsViewing, parseQuotes, parseReview, readObsiMovie, readWatchlist, sameFilm, verdictKey, viewingKey } from "./obsitube";
+import {
+	type ObsiEpisode,
+	type ObsiMovie,
+	type ObsiQuote,
+	episodeKey,
+	episodeLabel,
+	findSeries,
+	isObsiEpisode,
+	isObsiMovie,
+	needsViewing,
+	parseQuotes,
+	parseReview,
+	readFolderRequest,
+	readObsiEpisode,
+	readObsiMovie,
+	readWatchlist,
+	sameFilm,
+	shouldUnlike,
+	unlikeKey,
+	verdictKey,
+	viewingKey,
+} from "./obsitube";
 import { todayISO } from "./util/dates";
+import { inRange } from "./util/ranges";
 
 export interface QuoteNote {
 	file: TFile;
-	movie: ObsiMovie;
+	/** The day it was watched, YYYY-MM-DD. */
+	watched?: string;
+	/** "S3 E4" for an episode's quotes; none for a film's. */
+	label?: string;
 	quotes: ObsiQuote[];
 }
 
@@ -35,7 +64,7 @@ export class ObsiTubeLink {
 		this.plugin.registerEvent(
 			this.plugin.app.metadataCache.on("changed", (file) => {
 				const fm = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
-				if (isObsiMovie(fm) || readWatchlist(fm)) soon();
+				if (isObsiMovie(fm) || isObsiEpisode(fm) || readWatchlist(fm) || fm?.type === "obsitube-settings") soon();
 			})
 		);
 		soon();
@@ -53,17 +82,40 @@ export class ObsiTubeLink {
 		return out;
 	}
 
-	/** The ObsiTube notes for this film, newest viewing first, with their quotes. */
-	async quotesFor(entry: Entry): Promise<QuoteNote[]> {
-		if (entry.type !== "film") return [];
-		const film = { tmdbId: entry.tmdbId, title: entry.title, year: entry.year };
-		const found = this.notes().filter((n) => sameFilm(n.movie, film));
-		const out: QuoteNote[] = [];
-		for (const n of found) {
-			const quotes = parseQuotes(await this.plugin.app.vault.cachedRead(n.file));
-			if (quotes.length) out.push({ ...n, quotes });
+	/** Every ObsiTube episode note in the vault. */
+	episodes(): { file: TFile; episode: ObsiEpisode }[] {
+		const out: { file: TFile; episode: ObsiEpisode }[] = [];
+		for (const file of this.plugin.app.vault.getMarkdownFiles()) {
+			const fm = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
+			if (!isObsiEpisode(fm)) continue;
+			const episode = readObsiEpisode(fm as Record<string, unknown>);
+			if (episode) out.push({ file, episode });
 		}
-		return out.sort((a, b) => (b.movie.watched ?? "").localeCompare(a.movie.watched ?? ""));
+		return out;
+	}
+
+	/**
+	 * The ObsiTube notes for this film, newest viewing first, with their quotes. For a series, its
+	 * episodes' notes, latest episode first, each labelled "S3 E4".
+	 */
+	async quotesFor(entry: Entry): Promise<QuoteNote[]> {
+		const out: QuoteNote[] = [];
+		if (entry.type === "film") {
+			const film = { tmdbId: entry.tmdbId, title: entry.title, year: entry.year, imdbId: entry.imdbId };
+			for (const n of this.notes().filter((x) => sameFilm(x.movie, film))) {
+				const quotes = parseQuotes(await this.plugin.app.vault.cachedRead(n.file));
+				if (quotes.length) out.push({ file: n.file, watched: n.movie.watched, quotes });
+			}
+			return out.sort((a, b) => (b.watched ?? "").localeCompare(a.watched ?? ""));
+		}
+		const shows = this.plugin.library.shows();
+		const mine = this.episodes().filter((n) => findSeries(n.episode, shows)?.path === entry.path);
+		mine.sort((a, b) => b.episode.season - a.episode.season || b.episode.episode - a.episode.episode);
+		for (const n of mine) {
+			const quotes = parseQuotes(await this.plugin.app.vault.cachedRead(n.file));
+			if (quotes.length) out.push({ file: n.file, watched: n.episode.watched, label: episodeLabel(n.episode), quotes });
+		}
+		return out;
 	}
 
 	/** Log the days ObsiTube saw. Safe to call any time: each day is logged once. */
@@ -78,7 +130,12 @@ export class ObsiTubeLink {
 			do {
 				this.again = false;
 				for (const n of this.notes()) await this.logOne(n.file, n.movie);
+				// Oldest first, so the last-watched episode ends on the one you watched last.
+				const eps = this.episodes().map((n) => n.episode);
+				eps.sort((x, y) => (x.watched ?? "").localeCompare(y.watched ?? "") || x.season - y.season || x.episode - y.episode);
+				for (const ep of eps) await this.logEpisode(ep);
 				await this.watchlist();
+				await this.folderRequests();
 			} while (this.again);
 		} finally {
 			this.running = false;
@@ -112,6 +169,28 @@ export class ObsiTubeLink {
 		}
 	}
 
+	/**
+	 * Folder changes made in the phone's Movie settings. The phone cannot write Reel's settings while
+	 * Obsidian runs, so it leaves a request note. Each real change is applied the way the folder box
+	 * in Reel's settings applies it (save, then re-read the library; no notes are moved), and said in
+	 * one Notice. Each request is applied once.
+	 */
+	private async folderRequests(): Promise<void> {
+		const s = this.plugin.settings;
+		const names = { filmFolder: "Films folder", seriesFolder: "Series folder", posterFolder: "Poster folder" };
+		for (const file of this.plugin.app.vault.getMarkdownFiles()) {
+			const fm = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
+			const req = readFolderRequest(fm, s, s.obsitubeSettingsStamp);
+			if (!req) continue;
+			for (const c of req.changes) s[c.key] = c.to;
+			s.obsitubeSettingsStamp = req.stamp;
+			await this.plugin.saveSettings();
+			if (!req.changes.length) continue;
+			this.plugin.library.rebuild();
+			new Notice(req.changes.map((c) => `${names[c.key]} is now ${c.to} (changed in ObsiTube).`).join("\n"));
+		}
+	}
+
 	private async logOne(file: TFile, m: ObsiMovie): Promise<void> {
 		if (!m.watched) return;
 		const key = viewingKey(m);
@@ -120,20 +199,29 @@ export class ObsiTubeLink {
 		const done = this.plugin.settings.obsitubeLogged;
 		const review = parseReview(await this.plugin.app.vault.cachedRead(file));
 		const wantReview = !!review && !done.includes(reviewKey);
-		if (done.includes(key) && done.includes(verdict) && !wantReview) return;
+		const unliked = unlikeKey(m);
+		const wantUnlike = m.liked === false && !done.includes(unliked);
+		if (done.includes(key) && done.includes(verdict) && !wantReview && !wantUnlike) return;
 
 		const entry =
 			(m.tmdbId ? this.plugin.library.byTmdbId(m.tmdbId, "film") : undefined) ??
-			this.plugin.library.films().find((e) => sameFilm(m, { tmdbId: e.tmdbId, title: e.title, year: e.year }));
+			this.plugin.library.films().find((e) => sameFilm(m, { tmdbId: e.tmdbId, title: e.title, year: e.year, imdbId: e.imdbId }));
 		const added: string[] = [];
 		try {
 			if (entry) {
 				const film = this.plugin.app.vault.getAbstractFileByPath(entry.path);
 				if (!(film instanceof TFile)) return;
 				const fm = this.plugin.app.metadataCache.getFileCache(film)?.frontmatter;
+				// Before anything else is written: the un-like is weighed against likes made in Reel.
+				if (wantUnlike) {
+					if (fm?.liked && shouldUnlike(m, this.plugin.notes.likeChangedOn(fm))) {
+						await this.plugin.notes.unlikeFromPhone(film);
+					}
+					added.push(unliked);
+				}
 				if (!done.includes(key)) {
 					if (needsViewing(fm?.watched, m.watched, done, key)) {
-						await this.plugin.notes.logFilm(film, { date: m.watched, rating: m.rating, liked: m.liked || undefined });
+						await this.plugin.notes.logFilm(film, { date: m.watched, rating: m.rating, liked: m.liked || undefined, fromPhone: true });
 					}
 					added.push(key);
 				}
@@ -154,12 +242,55 @@ export class ObsiTubeLink {
 				);
 				added.push(key, verdict);
 				if (review) added.push(reviewKey);
+				if (m.liked === false) added.push(unliked);
 			}
 		} catch {
 			// Offline, or TMDB said no. The next sweep tries again.
 			return;
 		}
-		this.plugin.settings.obsitubeLogged = [...done, ...added.filter((k) => !done.includes(k))].slice(-800);
+		await this.remember(done, added);
+	}
+
+	/**
+	 * Tick one episode the phone saw, on a series already in the library. Each episode is ticked
+	 * once: untick it here and a later sweep leaves it alone. A series not in the library is left
+	 * alone too, and the episode is ticked if you add the series later.
+	 */
+	private async logEpisode(ep: ObsiEpisode): Promise<void> {
+		const series = findSeries(ep, this.plugin.library.shows());
+		if (!series) return;
+		const key = episodeKey(ep, series.tmdbId || series.path);
+		const rated = ep.rating ? `${key}|${ep.rating}` : null;
+		const done = this.plugin.settings.obsitubeLogged;
+		if (done.includes(key) && (!rated || done.includes(rated))) return;
+
+		const file = this.plugin.app.vault.getAbstractFileByPath(series.path);
+		if (!(file instanceof TFile)) return;
+		const row = series.seasons.find((s) => s.n === ep.season);
+		const seen = inRange(row?.watched, ep.episode);
+		const added: string[] = [];
+		try {
+			if (rated && !done.includes(rated)) {
+				// Rating an episode ticks it too, the same as the stars on the series page.
+				await this.plugin.notes.rateEpisode(file, ep.season, ep.episode, ep.rating!);
+				added.push(rated);
+			}
+			if (!done.includes(key)) {
+				// The same path as "Mark watched" on the series page, with the phone's day. Already ticked
+				// here: leave the last-watched episode where you put it.
+				if (!seen) await this.plugin.notes.markEpisode(file, ep.season, ep.episode, ep.watched ?? todayISO());
+				added.push(key);
+			}
+		} catch {
+			return;
+		}
+		await this.remember(done, added);
+	}
+
+	/** One key per episode adds up quickly over a long series, so the memory is longer than films alone needed. */
+	private async remember(done: string[], added: string[]): Promise<void> {
+		if (!added.length) return;
+		this.plugin.settings.obsitubeLogged = [...done, ...added.filter((k) => !done.includes(k))].slice(-4000);
 		await this.plugin.saveSettings();
 	}
 }

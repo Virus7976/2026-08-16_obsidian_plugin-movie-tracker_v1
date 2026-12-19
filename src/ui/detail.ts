@@ -329,8 +329,10 @@ export class DetailScreen {
 			this.renderControls(side);
 		}
 
-		if (isTv) this.renderSeasons(main);
-		else {
+		if (isTv) {
+			this.renderSeasons(main);
+			void this.renderQuotes(main.createDiv());
+		} else {
 			this.renderHistory(main);
 			void this.renderQuotes(main.createDiv());
 		}
@@ -1723,7 +1725,7 @@ export class DetailScreen {
 		}
 	}
 
-	/** Lines you marked while watching, from ObsiTube notes about this film. */
+	/** Lines you marked while watching, from ObsiTube notes about this film, or this series' episodes. */
 	private async renderQuotes(slot: HTMLElement): Promise<void> {
 		const notes = await this.plugin.obsitube.quotesFor(this.entry);
 		if (!notes.length) {
@@ -1735,8 +1737,12 @@ export class DetailScreen {
 		wrap.createDiv({ cls: "reel-panel-title", text: `Quotes — ${count}` });
 		for (const note of notes) {
 			const group = wrap.createDiv({ cls: "reel-quotes-group" });
-			if (notes.length > 1 && note.movie.watched) {
-				group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.movie.watched) });
+			if (note.label) {
+				// Every episode is labelled, even when it is the only one: "S3 E4" says which.
+				const head = note.watched ? `${note.label} · ${prettyDate(note.watched)}` : note.label;
+				group.createDiv({ cls: "reel-quotes-day", text: head });
+			} else if (notes.length > 1 && note.watched) {
+				group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.watched) });
 			}
 			for (const q of note.quotes) {
 				const row = group.createDiv({ cls: "reel-quote" });

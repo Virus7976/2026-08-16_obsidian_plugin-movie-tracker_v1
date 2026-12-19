@@ -83,3 +83,7 @@ export const Platform = { isPhone: false, isMobile: false, isDesktop: true };
 export function requestUrl(): never {
 	throw new Error("requestUrl is not available in tests — no network from a unit test.");
 }
+/** The ObsiTube link waits for a burst of note changes; a test calls sweep() directly instead. */
+export function debounce<T extends unknown[]>(fn: (...args: T) => unknown): (...args: T) => void {
+	return (...args: T) => void fn(...args);
+}

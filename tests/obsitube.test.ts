@@ -6,7 +6,25 @@
  * note matched to the wrong film (two films called "Dune").
  */
 
-import { isObsiMovie, needsViewing, parseQuotes, parseReview, readObsiMovie, readWatchlist, sameFilm, verdictKey, viewingKey } from "../src/obsitube";
+import {
+	episodeLabel,
+	findSeries,
+	isObsiMovie,
+	needsViewing,
+	parseQuotes,
+	parseReview,
+	readFolderRequest,
+	readObsiEpisode,
+	readObsiMovie,
+	readWatchlist,
+	sameFilm,
+	shouldUnlike,
+	verdictKey,
+	viewingKey,
+} from "../src/obsitube";
+import { ObsiTubeLink } from "../src/obsitubeLink";
+import { NoteWriter } from "../src/notes";
+import { TFile } from "obsidian";
 
 let passed = 0;
 let failed = 0;
@@ -108,5 +126,217 @@ ok("watchlist note read", JSON.stringify(wl) === JSON.stringify({ want: [438631,
 ok("a movie note is not a watchlist", readWatchlist({ type: "obsitube-movie", want: [1] }) === null);
 ok("empty lists are fine", JSON.stringify(readWatchlist({ type: "obsitube-watchlist" })) === JSON.stringify({ want: [], dropped: [] }));
 
-console.log(`\nobsitube: ${passed} passed, ${failed} failed`);
-if (failed) process.exit(1);
+// ---- IMDb ids, episodes and un-likes ----
+
+const imdbOnly = readObsiMovie({ type: "obsitube-movie", title: "Blade Runner", imdb_id: "TT0083658" })!;
+ok("imdb id read, lower-cased", imdbOnly.imdbId === "tt0083658" && imdbOnly.tmdbId === undefined);
+ok("imdb id matches with no TMDB number", sameFilm(imdbOnly, { tmdbId: 78, title: "Another name", imdbId: "tt0083658" }));
+ok("other imdb id does not", !sameFilm(imdbOnly, { tmdbId: 78, title: "Blade Runner", imdbId: "tt1856101" }));
+ok("no imdb id on the film: title decides", sameFilm(imdbOnly, { tmdbId: 78, title: "Blade Runner" }));
+
+ok("liked: false is read as false", readObsiMovie({ ...fm, liked: false })!.liked === false);
+ok("no liked is undefined", readObsiMovie(fm)!.liked === undefined);
+ok("false with no known change unlikes", shouldUnlike({ ...m, liked: false }));
+ok("false as new as the change unlikes", shouldUnlike({ ...m, liked: false, updated: "2026-12-18" }, "2026-12-18"));
+ok("false older than the change does not", !shouldUnlike({ ...m, liked: false, updated: "2026-12-17" }, "2026-12-18"));
+ok("false with no updated loses to a change", !shouldUnlike({ ...m, liked: false }, "2026-12-18"));
+ok("missing liked never unlikes", !shouldUnlike({ ...m, updated: "2026-12-30" }));
+
+const EP_FM = {
+	type: "obsitube-episode",
+	title: "Monk",
+	season: 3,
+	episode: 4,
+	episode_title: "Mr. Monk Gets Cabin Fever",
+	tmdb_tv_id: 1695,
+	imdb_id: "tt0312172",
+	watched: "2026-12-18",
+	quotes: 2,
+	updated: "2026-12-18",
+};
+const ep = readObsiEpisode(EP_FM)!;
+ok("episode read", ep.season === 3 && ep.episode === 4 && ep.tmdbTvId === 1695 && ep.imdbId === "tt0312172" && ep.episodeTitle === "Mr. Monk Gets Cabin Fever");
+ok("episode label", episodeLabel(ep) === "S3 E4");
+ok("a movie note is not an episode", readObsiEpisode({ ...EP_FM, type: "obsitube-movie" }) === null);
+ok("an episode needs its number", readObsiEpisode({ ...EP_FM, episode: undefined }) === null);
+const shows = [
+	{ tmdbId: 1695, title: "Monk", imdbId: "tt0312172", path: "a" },
+	{ tmdbId: 2000, title: "Corner Gas", imdbId: "tt0407362", path: "b" },
+	{ tmdbId: 3000, title: "Shameless", path: "c" },
+	{ tmdbId: 3001, title: "Shameless", path: "d" },
+];
+ok("series by TMDB number", findSeries(ep, shows)?.path === "a");
+ok("series by imdb id", findSeries(readObsiEpisode({ ...EP_FM, title: "x", tmdb_tv_id: undefined, imdb_id: "tt0407362" })!, shows)?.path === "b");
+ok("series by title", findSeries(readObsiEpisode({ ...EP_FM, title: "corner gas", tmdb_tv_id: undefined, imdb_id: undefined })!, shows)?.path === "b");
+ok("two series with one name: no guess", findSeries(readObsiEpisode({ ...EP_FM, title: "Shameless", tmdb_tv_id: undefined, imdb_id: undefined })!, shows) === undefined);
+ok("unknown series is undefined", findSeries(readObsiEpisode({ ...EP_FM, title: "Psych", tmdb_tv_id: 9, imdb_id: undefined })!, shows) === undefined);
+
+// ---- Folder requests from the phone's Movie settings ----
+const CUR = { filmFolder: "Movies", seriesFolder: "Series", posterFolder: "Movies/_posters" };
+const REQ = { type: "obsitube-settings", filmFolder: "Film notes", seriesFolder: "/Series/", updated: "2026-12-18T21:40:00" };
+const r1 = readFolderRequest(REQ, CUR, "");
+ok("only the folder that differs is a request", JSON.stringify(r1?.changes) === JSON.stringify([{ key: "filmFolder", from: "Movies", to: "Film notes" }]), JSON.stringify(r1));
+ok("the stamp comes back to remember", r1?.stamp === "2026-12-18T21:40:00");
+ok("an applied request is not asked again", readFolderRequest(REQ, CUR, "2026-12-18T21:40:00") === null);
+ok("an older request is ignored", readFolderRequest(REQ, CUR, "2026-12-19T08:00:00") === null);
+ok("a newer request is real", readFolderRequest({ ...REQ, updated: "2026-12-20T09:00:00" }, CUR, "2026-12-18T21:40:00")?.changes.length === 1);
+ok("no stamp, no request", readFolderRequest({ ...REQ, updated: undefined }, CUR, "") === null);
+ok("an empty folder is no request", readFolderRequest({ type: "obsitube-settings", filmFolder: "  ", updated: "2026-12-18T21:40:00" }, CUR, "")?.changes.length === 0);
+ok("other notes are not requests", readFolderRequest({ ...REQ, type: "obsitube-watchlist" }, CUR, "") === null);
+ok("a parsed date stamp works", readFolderRequest({ ...REQ, updated: new Date("2026-12-18T21:40:00Z") }, CUR, "")?.stamp === "2026-12-18T21:40:00");
+
+/* A vault just real enough for the link and the real note writer. */
+function makeVault(notes: { path: string; fm: Record<string, unknown>; body?: string }[]) {
+	const files = new Map<string, { file: TFile; fm: Record<string, unknown>; body: string }>();
+	for (const n of notes) {
+		const file = new TFile();
+		file.path = n.path;
+		file.basename = n.path.replace(/\.md$/, "").split("/").pop() ?? n.path;
+		files.set(n.path, { file, fm: n.fm, body: n.body ?? "" });
+	}
+	const entry = (path: string, f: Record<string, unknown>) => ({
+		path,
+		type: f.type,
+		tmdbId: Number(f.tmdb_id ?? 0),
+		title: String(f.title ?? ""),
+		year: f.year,
+		imdbId: f.imdb_id,
+		liked: f.liked === true,
+		watched: Array.isArray(f.watched) ? f.watched : [],
+		seasons: Array.isArray(f.seasons) ? f.seasons : [],
+	});
+	const of = (type: string) => [...files.entries()].filter(([, r]) => r.fm.type === type).map(([p, r]) => entry(p, r.fm));
+	let saves = 0;
+	const plugin: Record<string, unknown> = {
+		app: {
+			vault: {
+				getMarkdownFiles: () => [...files.values()].map((r) => r.file),
+				getAbstractFileByPath: (p: string) => files.get(p)?.file ?? null,
+				cachedRead: async (f: TFile) => files.get(f.path)?.body ?? "",
+			},
+			metadataCache: { getFileCache: (f: TFile) => ({ frontmatter: files.get(f.path)?.fm }) },
+			fileManager: {
+				processFrontMatter: async (f: TFile, fn: (fm: Record<string, unknown>) => void) => {
+					const row = files.get(f.path);
+					if (row) fn(row.fm);
+				},
+			},
+		},
+		settings: {
+			obsitubeLog: true,
+			obsitubeLogged: [] as string[],
+			obsitubeLikedAt: {} as Record<string, string>,
+			obsitubeSettingsStamp: "",
+			linkFromDailyNote: false,
+			filmFolder: "Movies",
+			seriesFolder: "Series",
+			posterFolder: "Movies/_posters",
+		},
+		saveSettings: async () => void saves++,
+		library: {
+			films: () => of("film"),
+			shows: () => of("tv"),
+			byTmdbId: (id: number, type: string) => of(type).find((e) => e.tmdbId === id),
+			rebuild: () => {},
+		},
+		credentials: { readyWithoutAsking: false },
+		undo: { record: () => {}, recordCreation: () => {}, offer: () => {} },
+	};
+	plugin.notes = new NoteWriter(plugin as never);
+	const link = new ObsiTubeLink(plugin as never);
+	return { link, plugin, fm: (p: string) => files.get(p)!.fm, notes: plugin.notes as NoteWriter, file: (p: string) => files.get(p)!.file };
+}
+
+async function main(): Promise<void> {
+	// A folder request is applied once, without asking, and only for the folder that changed.
+	{
+		const v = makeVault([{ path: "Obsi/ObsiTube/Reel settings.md", fm: { ...REQ } }]);
+		const st = v.plugin.settings as Record<string, string>;
+		await v.link.sweep();
+		ok("requested folder applied", st.filmFolder === "Film notes" && st.seriesFolder === "Series", JSON.stringify(st));
+		ok("request stamp remembered", st.obsitubeSettingsStamp === "2026-12-18T21:40:00");
+		st.filmFolder = "Movies";
+		await v.link.sweep();
+		ok("an applied request is not applied again", st.filmFolder === "Movies");
+	}
+
+	// An episode is ticked once, with the phone's day, and a second sweep changes nothing.
+	{
+		const v = makeVault([
+			{ path: "Series/Monk.md", fm: { type: "tv", tmdb_id: 1695, title: "Monk", status: "watching", seasons: [{ n: 3, watched: "1-2", total: 16 }] } },
+			{ path: "Obsi/ObsiTube/Monk S3E4.md", fm: { ...EP_FM }, body: "> Here's what happened.\n> — 12:01\n" },
+		]);
+		await v.link.sweep();
+		const after = JSON.stringify(v.fm("Series/Monk.md"));
+		const s3 = (v.fm("Series/Monk.md").seasons as { n: number; watched: string }[]).find((s) => s.n === 3)!;
+		ok("episode ticked", s3.watched === "1-2,4", s3.watched);
+		const last = v.fm("Series/Monk.md").last_watched as { season: number; episode: number; date: string };
+		ok("last watched is the phone's episode and day", last.season === 3 && last.episode === 4 && last.date === "2026-12-18", JSON.stringify(last));
+		await v.link.sweep();
+		ok("a second sweep changes nothing", JSON.stringify(v.fm("Series/Monk.md")) === after);
+		// Unticked here on purpose: the phone's note must not tick it again.
+		(v.fm("Series/Monk.md").seasons as { n: number; watched: string }[])[0].watched = "1-2";
+		await v.link.sweep();
+		ok("an episode unticked here stays unticked", (v.fm("Series/Monk.md").seasons as { watched: string }[])[0].watched === "1-2");
+		const q = await v.link.quotesFor({ type: "tv", path: "Series/Monk.md", tmdbId: 1695, title: "Monk", seasons: [] } as never);
+		ok("episode quotes on the series, labelled", q.length === 1 && q[0].label === "S3 E4" && q[0].quotes.length === 1, JSON.stringify(q.map((x) => x.label)));
+	}
+
+	// An episode of a series not in the library is ignored: nothing created, nothing remembered.
+	{
+		const v = makeVault([
+			{ path: "Series/Monk.md", fm: { type: "tv", tmdb_id: 1695, title: "Monk", seasons: [{ n: 3, watched: "", total: 16 }] } },
+			{ path: "Obsi/ObsiTube/Psych S1E1.md", fm: { ...EP_FM, title: "Psych", tmdb_tv_id: 1447, imdb_id: "tt0491738" } },
+		]);
+		await v.link.sweep();
+		ok("unknown series: nothing ticked", (v.fm("Series/Monk.md").seasons as { watched: string }[])[0].watched === "");
+		ok("unknown series: nothing remembered", ((v.plugin.settings as { obsitubeLogged: string[] }).obsitubeLogged).length === 0);
+	}
+
+	// Matching by IMDb id: a movie note with no TMDB number logs the day on the right film.
+	{
+		const v = makeVault([
+			{ path: "Movies/Blade Runner (1982).md", fm: { type: "film", tmdb_id: 78, title: "Blade Runner", year: 1982, imdb_id: "tt0083658", status: "watchlist", watched: [] } },
+			{ path: "Movies/Other.md", fm: { type: "film", tmdb_id: 1, title: "Blade Runner", year: 1982, imdb_id: "tt9999999", watched: [] } },
+			{ path: "Obsi/ObsiTube/Blade Runner.md", fm: { type: "obsitube-movie", title: "Blade Runner", year: 1982, imdb_id: "tt0083658", watched: "2026-12-18" } },
+		]);
+		await v.link.sweep();
+		const w = v.fm("Movies/Blade Runner (1982).md").watched as { date: string }[];
+		ok("imdb match logs the day", w.length === 1 && w[0].date === "2026-12-18", JSON.stringify(w));
+		ok("the same-titled film is untouched", (v.fm("Movies/Other.md").watched as unknown[]).length === 0);
+	}
+
+	// liked: false clears; missing liked keeps; an older un-like loses to a like made in Reel.
+	{
+		const film = (liked: unknown, updated?: string) => [
+			{ path: "Movies/Dune.md", fm: { type: "film", tmdb_id: 438631, title: "Dune", year: 2021, liked: true, watched: [{ date: "2026-12-18" }] } },
+			{ path: "Obsi/ObsiTube/Dune.md", fm: { type: "obsitube-movie", title: "Dune", year: 2021, tmdb_id: 438631, watched: "2026-12-18", ...(liked === undefined ? {} : { liked }), ...(updated ? { updated } : {}) } },
+		];
+		const a = makeVault(film(false, "2026-12-18"));
+		await a.link.sweep();
+		ok("explicit liked: false clears", a.fm("Movies/Dune.md").liked === undefined);
+		// Liked again here: the same old note must not clear it a second time.
+		await a.notes.toggleLiked(a.file("Movies/Dune.md"));
+		await a.link.sweep();
+		ok("liked again here stays liked", a.fm("Movies/Dune.md").liked === true);
+
+		const b = makeVault(film(undefined));
+		await b.link.sweep();
+		ok("missing liked keeps the like", b.fm("Movies/Dune.md").liked === true);
+
+		const c = makeVault(film(false, "2026-12-01"));
+		(c.plugin.settings as { obsitubeLikedAt: Record<string, string> }).obsitubeLikedAt = { "film:438631": "2026-12-10" };
+		await c.link.sweep();
+		ok("an un-like older than a like made here loses", c.fm("Movies/Dune.md").liked === true);
+	}
+}
+
+main()
+	.catch((e) => {
+		failed++;
+		console.log(`  FAIL threw: ${e instanceof Error ? e.stack : e}`);
+	})
+	.finally(() => {
+		console.log(`\nobsitube: ${passed} passed, ${failed} failed`);
+		if (failed) process.exit(1);
+	});

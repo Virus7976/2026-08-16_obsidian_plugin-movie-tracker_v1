@@ -15,9 +15,48 @@
  */
 
 import type { WatchEvent } from "./types";
+import { normaliseFolder } from "./util/folders";
 
 export const OBSITUBE_TYPE = "obsitube-movie";
+export const EPISODE_TYPE = "obsitube-episode";
 export const WATCHLIST_TYPE = "obsitube-watchlist";
+export const SETTINGS_TYPE = "obsitube-settings";
+
+/** The Reel folders the phone's Movie settings may change. */
+export const REQUESTABLE_FOLDERS = ["filmFolder", "seriesFolder", "posterFolder"] as const;
+export type RequestableFolder = (typeof REQUESTABLE_FOLDERS)[number];
+
+export interface FolderChange {
+	key: RequestableFolder;
+	from: string;
+	to: string;
+}
+
+/**
+ * The folder changes the phone asks for, from its `type: obsitube-settings` note.
+ *
+ * Null when the note is not a settings note, has no `updated` stamp, or is no newer than the last
+ * request Reel took ([lastStamp]): each request is applied once. Otherwise the stamp to remember and
+ * the keys whose folder really differs from Reel's. A key the note leaves out, or leaves empty, is no
+ * request at all.
+ */
+export function readFolderRequest(
+	fm: unknown,
+	current: Record<RequestableFolder, string>,
+	lastStamp: string
+): { stamp: string; changes: FolderChange[] } | null {
+	if (!fm || typeof fm !== "object" || (fm as Record<string, unknown>).type !== SETTINGS_TYPE) return null;
+	const o = fm as Record<string, unknown>;
+	const stamp = o.updated instanceof Date ? o.updated.toISOString().slice(0, 19) : typeof o.updated === "string" ? o.updated.trim() : "";
+	if (!stamp || (lastStamp && stamp <= lastStamp)) return null;
+	const changes: FolderChange[] = [];
+	for (const key of REQUESTABLE_FOLDERS) {
+		const to = typeof o[key] === "string" ? normaliseFolder(o[key] as string) : "";
+		const from = current[key] ?? "";
+		if (to && to !== normaliseFolder(from)) changes.push({ key, from, to });
+	}
+	return { stamp, changes };
+}
 
 /** The phone's watchlist changes: TMDB numbers to add, and to take off. */
 export function readWatchlist(fm: unknown): { want: number[]; dropped: number[] } | null {
@@ -46,7 +85,30 @@ export interface ObsiMovie {
 	watched?: string;
 	/** Stars, 0.5 to 5. */
 	rating?: number;
+	/**
+	 * true when liked on the phone, false only when the note says `liked: false` (un-liked on the
+	 * phone), undefined when the note says nothing. Only an explicit false may clear a like.
+	 */
 	liked?: boolean;
+	/** The film's IMDb id, e.g. "tt0083658", when the phone had no TMDB key. */
+	imdbId?: string;
+	/** The day the phone last wrote the note, YYYY-MM-DD. */
+	updated?: string;
+}
+
+/** One TV episode watched on the phone: a `type: obsitube-episode` note. */
+export interface ObsiEpisode {
+	/** The series title. */
+	title: string;
+	season: number;
+	episode: number;
+	episodeTitle?: string;
+	tmdbTvId?: number;
+	/** The series' IMDb id, when the note has one. */
+	imdbId?: string;
+	watched?: string;
+	rating?: number;
+	updated?: string;
 }
 
 /** True for a note ObsiTube wrote. */
@@ -59,20 +121,72 @@ export function readObsiMovie(fm: Record<string, unknown>): ObsiMovie | null {
 	if (!isObsiMovie(fm)) return null;
 	const title = typeof fm.title === "string" ? fm.title.trim() : "";
 	if (!title) return null;
-	const num = (v: unknown): number | undefined => {
-		const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
-		return Number.isFinite(n) && n > 0 ? Math.trunc(n) : undefined;
-	};
-	const day = typeof fm.watched === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fm.watched.trim()) ? fm.watched.trim() : undefined;
-	const stars = typeof fm.rating === "number" ? fm.rating : typeof fm.rating === "string" ? Number(fm.rating) : NaN;
 	return {
 		title,
 		year: num(fm.year),
 		tmdbId: num(fm.tmdb_id),
-		watched: day,
-		rating: Number.isFinite(stars) && stars > 0 ? Math.min(5, stars) : undefined,
-		liked: fm.liked === true || fm.liked === "true" ? true : undefined,
+		watched: day(fm.watched),
+		rating: stars(fm.rating),
+		liked: fm.liked === true || fm.liked === "true" ? true : fm.liked === false || fm.liked === "false" ? false : undefined,
+		imdbId: imdb(fm.imdb_id),
+		updated: day(fm.updated),
 	};
+}
+
+/** True for an episode note ObsiTube wrote. */
+export function isObsiEpisode(fm: unknown): boolean {
+	return !!fm && typeof fm === "object" && (fm as Record<string, unknown>).type === EPISODE_TYPE;
+}
+
+/** The facts Reel needs, from an ObsiTube episode note. Null without a title, season and episode. */
+export function readObsiEpisode(fm: Record<string, unknown>): ObsiEpisode | null {
+	if (!isObsiEpisode(fm)) return null;
+	const title = typeof fm.title === "string" ? fm.title.trim() : "";
+	const season = whole(fm.season);
+	const episode = num(fm.episode);
+	if (!title || season == null || !episode) return null;
+	const epTitle = typeof fm.episode_title === "string" ? fm.episode_title.trim() : "";
+	return {
+		title,
+		season,
+		episode,
+		episodeTitle: epTitle || undefined,
+		tmdbTvId: num(fm.tmdb_tv_id),
+		imdbId: imdb(fm.imdb_id),
+		watched: day(fm.watched),
+		rating: stars(fm.rating),
+		updated: day(fm.updated),
+	};
+}
+
+/** "S3 E4", the way the series page labels an episode's quotes. */
+export function episodeLabel(e: { season: number; episode: number }): string {
+	return `S${e.season} E${e.episode}`;
+}
+
+function num(v: unknown): number | undefined {
+	const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+	return Number.isFinite(n) && n > 0 ? Math.trunc(n) : undefined;
+}
+
+/** Like num, but 0 counts: season 0 is the specials. */
+function whole(v: unknown): number | undefined {
+	const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+	return Number.isFinite(n) && n >= 0 ? Math.trunc(n) : undefined;
+}
+
+function day(v: unknown): string | undefined {
+	return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? v.trim() : undefined;
+}
+
+function stars(v: unknown): number | undefined {
+	const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+	return Number.isFinite(n) && n > 0 ? Math.min(5, n) : undefined;
+}
+
+function imdb(v: unknown): string | undefined {
+	const s = typeof v === "string" ? v.trim().toLowerCase() : "";
+	return /^tt\d+$/.test(s) ? s : undefined;
 }
 
 function plain(s: string): string {
@@ -88,14 +202,57 @@ function plain(s: string): string {
 /**
  * Is this ObsiTube note about this film?
  *
- * The TMDB number decides when both sides have one. Without it the title must
- * match, and the year too when both know it: two films called "Dune" are not
- * one film.
+ * The TMDB number decides when both sides have one. Then the IMDb id, when
+ * both have one. Without either the title must match, and the year too when
+ * both know it: two films called "Dune" are not one film.
  */
-export function sameFilm(m: ObsiMovie, film: { tmdbId: number; title: string; year?: number }): boolean {
+export function sameFilm(m: ObsiMovie, film: { tmdbId: number; title: string; year?: number; imdbId?: string }): boolean {
 	if (m.tmdbId && film.tmdbId) return m.tmdbId === film.tmdbId;
+	const theirs = imdb(film.imdbId);
+	if (m.imdbId && theirs) return m.imdbId === theirs;
 	if (plain(m.title) !== plain(film.title) || !plain(m.title)) return false;
 	return !m.year || !film.year || m.year === film.year;
+}
+
+/**
+ * The series this episode note is about, from the library's series.
+ *
+ * By TMDB number first, then the series' IMDb id, then the exact title (case,
+ * accents and a leading "The" aside). Never a guess: no match is undefined.
+ */
+export function findSeries<T extends { tmdbId: number; title: string; imdbId?: string }>(ep: ObsiEpisode, shows: T[]): T | undefined {
+	if (ep.tmdbTvId) {
+		const hit = shows.find((s) => s.tmdbId === ep.tmdbTvId);
+		if (hit) return hit;
+	}
+	if (ep.imdbId) {
+		const hit = shows.find((s) => imdb(s.imdbId) === ep.imdbId);
+		if (hit) return hit;
+	}
+	const want = plain(ep.title);
+	if (!want) return undefined;
+	const named = shows.filter((s) => plain(s.title) === want);
+	// Two series with one name ("Shameless") and nothing else to tell them apart: leave it.
+	return named.length === 1 ? named[0] : undefined;
+}
+
+/**
+ * Should Reel clear the film's like because the phone un-liked it?
+ *
+ * Only for an explicit `liked: false`, and only when the note is no older than
+ * the last like change made in Reel ([lastChange], a YYYY-MM-DD day). With no
+ * such day the note's word stands. A note with no `updated` day cannot prove
+ * it is newer, so it loses to a known change.
+ */
+export function shouldUnlike(m: ObsiMovie, lastChange?: string): boolean {
+	if (m.liked !== false) return false;
+	if (!lastChange) return true;
+	return !!m.updated && m.updated >= lastChange;
+}
+
+/** One key per series episode, so a note saved again marks it once. */
+export function episodeKey(ep: ObsiEpisode, seriesId: number | string): string {
+	return `tv:${seriesId}:${ep.season}:${ep.episode}`;
 }
 
 function secondsOf(time: string): number {
@@ -165,4 +322,9 @@ export function verdictKey(m: ObsiMovie): string {
 /** One key per film and day, so a note that is saved again is logged once. */
 export function viewingKey(m: ObsiMovie): string {
 	return `${m.tmdbId ?? plain(m.title)}@${m.watched ?? ""}`;
+}
+
+/** One key per un-like the phone wrote, so an old one is not applied again after you like it here. */
+export function unlikeKey(m: ObsiMovie): string {
+	return `${viewingKey(m)}|unliked@${m.updated ?? ""}`;
 }
