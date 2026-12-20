@@ -24,6 +24,7 @@ import { normaliseHost } from "./publish/mastodon";
 import { todayISO } from "./util/dates";
 import { redact } from "./secrets";
 import { SetupSheet } from "./ui/setupSheet";
+import { memberDesc, otherMembers } from "./obsiFamily";
 
 /** What you think of a person, used to weight what gets recommended. */
 import type { Recipe } from "./util/recipe";
@@ -536,6 +537,13 @@ export class ReelSettingTab extends PluginSettingTab {
 				keywords: "rebuild clear cache delete posters index repair",
 				summary: () => "Runs immediately — some of it deletes files",
 				render: (el) => this.renderMaintenance(el),
+			},
+			{
+				id: "family",
+				title: "Part of the Obsi family",
+				keywords: "obsi obsitube obsiread obsilearn obsitime hours clips spaced writing apps plugins android",
+				summary: () => "4 apps and 3 plugins that share your vault",
+				render: (el) => this.renderFamily(el),
 			},
 		];
 	}
@@ -2673,6 +2681,16 @@ export class ReelSettingTab extends PluginSettingTab {
 		// state, so the difference between "change a preference" and "delete
 		// forty files" is something you can see rather than something you have
 		// to read.
+	}
+
+	/** The other Obsi apps and plugins: one row each, with a way to get it. */
+	private renderFamily(el: HTMLElement): void {
+		for (const m of otherMembers("reel")) {
+			new Setting(el)
+				.setName(m.name)
+				.setDesc(memberDesc(m))
+				.addButton((b) => b.setButtonText("Get it").onClick(() => window.open(m.url, "_blank")));
+		}
 	}
 
 	private renderMaintenance(maint: HTMLElement): void {
