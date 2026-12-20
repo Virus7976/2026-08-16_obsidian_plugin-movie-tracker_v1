@@ -52,6 +52,14 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.87",
+		date: "2026-12-20",
+		headline: "Reel shows the rest of the Obsi family.",
+		changes: [
+			{ kind: "new", text: "Settings ends with Part of the Obsi family: the Obsi apps and plugins that share your vault, one line each and a Get it button." },
+		],
+	},
+	{
 		version: "0.9.86",
 		date: "2026-12-19",
 		headline: "Every day you watch a film in ObsiTube now shows in Reel's diary.",
