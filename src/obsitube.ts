@@ -284,23 +284,35 @@ function secondsOf(time: string): number {
 /** A colour dot ObsiTube puts before the first line. */
 const DOT = /^[\u{1F534}\u{1F7E0}\u{1F7E1}\u{1F7E2}\u{1F535}\u{1F7E3}\u{1F7E4}⚫⚪]️?\s*/u;
 const TIME = /^[—–-]\s*(\d{1,2}(?::\d{2}){1,2})\s*$/;
+/** The newer time line: a link into the film, then any tags. "[2:53](obsitube://movie/x?t=173) #bias" */
+const TIME_LINK = /^\[(\d{1,2}(?::\d{2}){1,2})\]\([^)]*\)/;
 
-/** The quotes in an ObsiTube note's body, in movie order. */
+/**
+ * The quotes in an ObsiTube note's body, in movie order. Two shapes are read: the older "🟡 line" with
+ * "— 1:52:10" under it, and the newer "==🟡line==" with a time link. A callout ("[!context]") is AI's
+ * note about the film, not something said in it.
+ */
 export function parseQuotes(markdown: string): ObsiQuote[] {
 	const body = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
 	const out: ObsiQuote[] = [];
 	let block: string[] = [];
 	const flush = (): void => {
 		if (!block.length) return;
+		if (/^\[!/.test(block[0])) {
+			block = [];
+			return;
+		}
 		let time: string | undefined;
-		const last = block[block.length - 1].match(TIME);
+		const end = block[block.length - 1];
+		const last = end.match(TIME) ?? end.match(TIME_LINK);
 		if (last) {
 			time = last[1];
 			block = block.slice(0, -1);
 		}
 		const text = block
-			.map((l, i) => (i === 0 ? l.replace(DOT, "") : l))
+			.map((l, i) => (i === 0 ? l.replace(/^==/, "").replace(DOT, "") : l))
 			.join(" ")
+			.replace(/==/g, "")
 			.replace(/\s+/g, " ")
 			.trim();
 		if (text) out.push({ text, time, seconds: time ? secondsOf(time) : -1 });

@@ -52,6 +52,15 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.89",
+		date: "2026-12-22",
+		headline: "Quotes from ObsiTube are clean again.",
+		changes: [
+			{ kind: "fixed", text: "Quotes on a film's page shows only the lines you marked, with their time.", note: "AI's notes about the film were listed as quotes, and the marks and links showed as raw text." },
+			{ kind: "fixed", text: "An error message is readable.", note: "It was red text on a red box." },
+		],
+	},
+	{
 		version: "0.9.88",
 		date: "2026-12-22",
 		headline: "A film's page shows what you wrote about it.",

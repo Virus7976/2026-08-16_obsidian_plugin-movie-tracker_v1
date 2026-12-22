@@ -400,8 +400,9 @@ body {
 }
 
 .reel-error {
-	color: var(--text-error);
-	background: var(--background-modifier-error, rgba(229, 72, 77, 0.2));
+	/* A light tint with normal text: --background-modifier-error is solid red, and red text vanished on it. */
+	color: var(--text-normal);
+	background: rgba(var(--background-modifier-error-rgb, 229, 72, 77), 0.15);
 	border-radius: var(--reel-radius);
 	padding: var(--reel-space-3) var(--reel-space-3);
 	font-size: var(--font-ui-smaller);
@@ -2209,7 +2210,7 @@ input.reel-input {
 .reel-heart.is-on {
 	color: var(--color-red, #dc2626);
 	border-color: var(--color-red, #dc2626);
-	background: var(--background-modifier-error, rgba(220, 38, 38, 0.12));
+	background: rgba(var(--background-modifier-error-rgb, 220, 38, 38), 0.12);
 }
 
 .reel-heart:active {

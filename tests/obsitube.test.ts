@@ -76,6 +76,35 @@ ok("lines joined, dot gone", q[1].text === "All those moments will be lost in ti
 ok("note text is not a quote", !q.some((x) => x.text.includes("favourite")));
 ok("untimed quote last", q[2].text === "A line with no time" && q[2].seconds === -1);
 
+// The shape ObsiTube writes since AI notes came: colored highlights, time links, tags and callouts.
+const NEW_NOTE = [
+	"---",
+	"type: obsitube-movie",
+	"---",
+	"",
+	"> [!abstract] How these fit together",
+	"> The lines share one idea.",
+	"",
+	"> ==🟡Second line,==",
+	"> ==that goes on.==",
+	"> [1:02:35](obsitube://movie/x?t=3755) #bias #hope",
+	"",
+	"> [!context] What happens here",
+	"> This comes near the end.",
+	"",
+	"^hl-1",
+	"",
+	"> ==🟢First line.==",
+	"> [2:53](obsitube://movie/x?t=173)",
+	"",
+	"My own note.",
+].join("\n");
+const nq = parseQuotes(NEW_NOTE);
+ok("AI callouts are not quotes", nq.length === 2, JSON.stringify(nq));
+ok("newer time link read, in movie order", nq[0].time === "2:53" && nq[1].time === "1:02:35", JSON.stringify(nq));
+ok("marks, link and tags gone", nq[0].text === "First line." && nq[1].text === "Second line, that goes on.", JSON.stringify(nq));
+ok("Windows line ends", JSON.stringify(parseQuotes(NEW_NOTE.replace(/\n/g, "\r\n"))) === JSON.stringify(nq));
+
 const fm = { type: "obsitube-movie", title: "Blade Runner", year: 1982, tmdb_id: 78, watched: "2026-12-18" };
 const m = readObsiMovie(fm)!;
 ok("reads the frontmatter", m.tmdbId === 78 && m.year === 1982 && m.watched === "2026-12-18");
