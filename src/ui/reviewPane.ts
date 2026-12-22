@@ -172,7 +172,7 @@ function draw(
 		empty.createDiv({
 			cls: "reel-dim",
 			text: entry.watched.length
-				? "You have not written about this one yet."
+				? "No review yet."
 				: "Write about it now, or when you log it.",
 		});
 		const write = empty.createEl("button", { cls: "reel-btn", attr: { type: "button" } });

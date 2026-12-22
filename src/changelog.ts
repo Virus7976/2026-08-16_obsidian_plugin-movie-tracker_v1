@@ -52,6 +52,15 @@ export interface Release {
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
 	{
+		version: "0.9.88",
+		date: "2026-12-22",
+		headline: "A film's page shows what you wrote about it.",
+		changes: [
+			{ kind: "new", text: "Put a heading in any note that links to a film or series, and write under it. Your text shows on its page under What you wrote. Open note goes to that heading." },
+			{ kind: "new", text: "The Spaced Writing plugin can now pick a film you watched and put that heading in your note for you." },
+		],
+	},
+	{
 		version: "0.9.87",
 		date: "2026-12-20",
 		headline: "Reel shows the rest of the Obsi family.",

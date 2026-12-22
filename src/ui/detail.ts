@@ -16,7 +16,7 @@
  */
 
 import { keepFocus } from "./keys";
-import { Menu, Notice, Platform, TFile, setIcon } from "obsidian";
+import { Component, Keymap, MarkdownRenderer, Menu, Notice, Platform, TFile, setIcon } from "obsidian";
 import type ReelPlugin from "../main";
 import type {
 	Entry,
@@ -42,6 +42,7 @@ import { attachSources } from "./sources";
 import { imdbUrl, tmdbUrl, keywordNames } from "../extract";
 import { paintTrailerFor } from "./titleExtras";
 import { unlink } from "../library";
+import { writtenAbout } from "../written";
 import { compactCount } from "../util/format";
 import { ContentFlag, FLAG_LABELS, certificationFromContentRatings, certificationFromReleaseDates } from "../content";
 import { haptic } from "../util/haptics";
@@ -331,9 +332,11 @@ export class DetailScreen {
 
 		if (isTv) {
 			this.renderSeasons(main);
+			void this.renderWritten(main.createDiv());
 			void this.renderQuotes(main.createDiv());
 		} else {
 			this.renderHistory(main);
+			void this.renderWritten(main.createDiv());
 			void this.renderQuotes(main.createDiv());
 		}
 
@@ -1756,6 +1759,40 @@ export class DetailScreen {
 			});
 			open.addEventListener("click", () => {
 				void this.plugin.app.workspace.getLeaf(false).openFile(note.file);
+			});
+		}
+	}
+
+	/** Your own writing about this title: the text under each heading, in any note, that links to it. */
+	private async renderWritten(slot: HTMLElement): Promise<void> {
+		const { app } = this.plugin;
+		const pieces = await writtenAbout(app, this.entry.path);
+		if (!pieces.length) {
+			slot.remove();
+			return;
+		}
+		const wrap = slot.createDiv({ cls: "reel-panel reel-written" });
+		wrap.createDiv({ cls: "reel-panel-title", text: `What you wrote — ${pieces.length}` });
+		const holder = new Component();
+		holder.load();
+		for (const p of pieces) {
+			const group = wrap.createDiv({ cls: "reel-quotes-group" });
+			group.createDiv({ cls: "reel-quotes-day", text: p.file.basename });
+			const body = group.createDiv({ cls: "reel-written-text markdown-rendered" });
+			await MarkdownRenderer.render(app, p.text, body, p.file.path, holder);
+			body.addEventListener("click", (ev) => {
+				const a = (ev.target as HTMLElement).closest<HTMLAnchorElement>("a.internal-link");
+				if (!a) return;
+				ev.preventDefault();
+				void app.workspace.openLinkText(a.dataset.href ?? a.getAttribute("href") ?? "", p.file.path, Keymap.isModEvent(ev));
+			});
+			const open = group.createEl("button", {
+				cls: "reel-btn reel-quotes-open",
+				text: "Open note",
+				attr: { type: "button", "aria-label": `Open what you wrote in ${p.file.basename}` },
+			});
+			open.addEventListener("click", (ev) => {
+				void app.workspace.getLeaf(Keymap.isModEvent(ev)).openFile(p.file, { eState: { line: p.line } });
 			});
 		}
 	}

@@ -243,6 +243,14 @@ export class ItemView {
 	registerInterval(): void {}
 }
 
+export class Component {
+	load(): void {}
+}
+export class MarkdownRenderer {
+	static async render(_app: unknown, markdown: string, el: HTMLElement): Promise<void> {
+		el.textContent = markdown;
+	}
+}
 export class MarkdownRenderChild {
 	constructor(public containerEl: HTMLElement) {}
 	registerEvent(): void {}

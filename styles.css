@@ -21856,3 +21856,13 @@ body:not(.is-phone) .vertical-tab-content .reel-pill + .reel-pill::before { cont
 	align-self: flex-start;
 	min-height: 44px;
 }
+
+/* What you wrote about a title, from your own notes. */
+.reel-written-text {
+	font-size: var(--font-ui-medium);
+	line-height: var(--line-height-normal);
+	color: var(--text-normal);
+	overflow-wrap: anywhere;
+}
+.reel-written-text > :first-child { margin-top: 0; }
+.reel-written-text > :last-child { margin-bottom: 0; }

@@ -79,6 +79,8 @@ export class Setting {}
 export class SuggestModal {}
 export class ItemView {}
 export class MarkdownRenderChild {}
+export class Component {}
+export class MarkdownRenderer {}
 export const Platform = { isPhone: false, isMobile: false, isDesktop: true };
 export function requestUrl(): never {
 	throw new Error("requestUrl is not available in tests — no network from a unit test.");
