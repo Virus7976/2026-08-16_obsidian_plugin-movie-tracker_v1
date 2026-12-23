@@ -45,6 +45,7 @@ import { TitlePage } from "./ui/titlePage";
 import { readReelLink, reelLinkFor } from "./reelLink";
 import { readObsiEpisode, readObsiMovie, sameFilm } from "./obsitube";
 import { QuotePicker } from "./ui/quotePicker";
+import { listenForFind } from "./findProvider";
 
 /**
  * `addIcon` takes the *contents* of an SVG, not an `<svg>` element — Obsidian
@@ -103,6 +104,8 @@ export default class ReelPlugin extends Plugin {
 		await this.loadSettings();
 		this.listenForKeys(document);
 		this.registerEvent(this.app.workspace.on("window-open", (w) => this.listenForKeys(w.doc)));
+		// Your quotes in the Clips plugin's Find and cite. Nothing runs until its picker opens.
+		this.registerEvent(listenForFind(this));
 
 		this.credentials = new CredentialStore(this);
 		this.tmdb = new TmdbClient(this);

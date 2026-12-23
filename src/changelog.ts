@@ -66,6 +66,7 @@ export const RELEASES: Release[] = [
 			{ kind: "new", text: "Quotes on a film's page are cards in the colour you marked them, with the time, your note, and the context behind one button. Posters show how many quotes a film has, and Search everything finds a line you remember." },
 			{ kind: "new", text: "Links from ObsiTube open the film in Reel at its quotes. A film not in your library yet opens its quotes on the Quotes screen." },
 			{ kind: "new", text: "Show this film's quotes, a command for the film or ObsiTube note you have open." },
+			{ kind: "new", text: "With the Clips plugin, its Find and cite finds your film quotes too, next to your clips. Enter cites a quote in Reel's style, and Shift, Alt and Ctrl+Enter do what they do in Insert a quote. Gather in Clips can add quotes from the films your note links to." },
 			{ kind: "better", text: "On a computer, click a quote's time to open its note at that quote." },
 			{ kind: "fixed", text: "Quotes are read whole in every layout ObsiTube can write.", note: "A time on the same line as the words, a picture under a quote, or context written as one line showed up as part of your own note." },
 		],
