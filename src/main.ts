@@ -42,6 +42,8 @@ import { showChangelog, showWhatsNewIfUpdated } from "./ui/whatsNew";
 import { todayISO } from "./util/dates";
 import type { Entry, TmdbSearchResult } from "./types";
 import { TitlePage } from "./ui/titlePage";
+import { readReelLink, reelLinkFor } from "./reelLink";
+import { sameFilm } from "./obsitube";
 
 /**
  * `addIcon` takes the *contents* of an SVG, not an `<svg>` element — Obsidian
@@ -173,6 +175,8 @@ export default class ReelPlugin extends Plugin {
 		registerCalendarBlock(this);
 
 		this.registerCommands();
+		// obsidian://reel?imdb=tt0083658 and friends: how ObsiTube, and any copied link, opens a title here.
+		this.registerObsidianProtocolHandler("reel", (params) => void this.openFromLink(params));
 
 		const ribbon = this.addRibbonIcon("reel", "Reel", () => this.openView());
 		ribbon.addClass("reel-ribbon");
@@ -289,6 +293,77 @@ export default class ReelPlugin extends Plugin {
 			await new Promise((r) => window.setTimeout(r, 100));
 		}
 		await this.app.workspace.getLeaf(false).openFile(file);
+	}
+
+	/** The title on the Reel view's page right now, if one is open. */
+	activeTitle(): Entry | undefined {
+		const view = this.app.workspace.getLeavesOfType(REEL_VIEW)[0]?.view;
+		return view instanceof ReelView ? view.currentTitle() : undefined;
+	}
+
+	/** Copy the obsidian://reel link that opens this title again, from any app. */
+	copyLink(entry: Entry, tab?: string): void {
+		const url = reelLinkFor(entry, this.app.vault.getName(), tab);
+		void navigator.clipboard.writeText(url).then(
+			() => new Notice("Link copied. It opens this title in Reel."),
+			() => new Notice("Could not copy the link.")
+		);
+	}
+
+	/**
+	 * Open what an obsidian://reel link asks for (see reelLink.ts). A title in the library opens its page;
+	 * one that is not opens TMDB's page for it, ready to add; a name with no match searches the library.
+	 */
+	async openFromLink(params: Record<string, unknown>): Promise<void> {
+		const target = readReelLink(params);
+		if (target.kind === "none") {
+			await this.openView();
+			return;
+		}
+		if (target.kind === "view") {
+			if (target.view === "quotes") {
+				await this.openTab("quotes");
+				if (target.query) this.app.workspace.getLeavesOfType(REEL_VIEW).forEach((l) => l.view instanceof ReelView && l.view.searchQuotes(target.query ?? ""));
+			} else if (target.query) await this.openViewWithSearch(target.query);
+			else await this.openTab(target.view);
+			return;
+		}
+		// The library is read after the layout is ready; a link that starts Obsidian arrives before that.
+		if (!this.app.workspace.layoutReady) await new Promise<void>((r) => this.app.workspace.onLayoutReady(() => r()));
+		const kinds: ("film" | "tv")[] = target.type ? [target.type] : ["film", "tv"];
+		let entry: Entry | undefined;
+		if (target.tmdb) for (const k of kinds) entry ??= this.library.byTmdbId(target.tmdb, k);
+		if (!entry && target.imdb) entry = this.library.all().find((e) => e.imdbId?.toLowerCase() === target.imdb);
+		if (!entry && target.title) {
+			const hits = this.library
+				.all()
+				.filter((e) => (!target.type || e.type === target.type) && sameFilm({ title: target.title ?? "", year: target.year }, { tmdbId: 0, title: e.title, year: e.year ?? e.firstAirYear }));
+			if (hits.length === 1) entry = hits[0];
+		}
+		if (entry) {
+			await this.openDetail(entry, target.tab);
+			return;
+		}
+		// Not in the library. TMDB's own page for it, when the key can be read without asking.
+		try {
+			let found: { id: number; media_type: "movie" | "tv" } | null = null;
+			if (target.tmdb) found = { id: target.tmdb, media_type: target.type === "tv" ? "tv" : "movie" };
+			else if (target.imdb) found = await this.tmdb.findByImdb(target.imdb);
+			if (found) {
+				await this.openView();
+				this.openTitle({ id: found.id, media_type: found.media_type } as TmdbSearchResult, { tab: target.tab });
+				return;
+			}
+		} catch (e) {
+			if (!(e instanceof MissingKeyError)) reportFailure(e, { context: "Could not look that title up" });
+		}
+		if (target.title) {
+			await this.openViewWithSearch(target.title);
+			new Notice(`${target.title} is not in your library yet.`);
+		} else {
+			await this.openView();
+			new Notice("That title is not in your library yet.");
+		}
 	}
 
 	/** Open the Reel view on a named tab. */
@@ -477,6 +552,29 @@ export default class ReelPlugin extends Plugin {
 		});
 
 		this.addCommand({ id: "search-all", name: "Search everything", icon: "search", callback: () => this.openOmni() });
+		// Only offered once there are quotes: a command for an empty screen is noise in the palette.
+		this.addCommand({
+			id: "open-quotes",
+			name: "Open quotes from ObsiTube",
+			icon: "quote",
+			checkCallback: (checking) => {
+				if (!this.obsitube.hasQuotes()) return false;
+				if (!checking) void this.openTab("quotes");
+				return true;
+			},
+		});
+		this.addCommand({
+			id: "copy-link",
+			name: "Copy link to this title",
+			icon: "link",
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				const entry = this.activeTitle() ?? (file ? this.library.byPath(file.path) : undefined);
+				if (!entry) return false;
+				if (!checking) this.copyLink(entry);
+				return true;
+			},
+		});
 		this.addCommand({ id: "log", name: "Log a film or series", icon: "reel", callback: () => this.openSearch() });
 
 

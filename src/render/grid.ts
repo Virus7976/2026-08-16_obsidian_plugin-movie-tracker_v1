@@ -118,15 +118,21 @@ function wireCell(plugin: ReelPlugin, cell: HTMLElement, entry: Entry, onSelect?
  * marks; announced one after another those are three unrelated fragments. One
  * sentence is what a person would actually say about the row.
  */
-function describe(el: HTMLElement, entry: Entry): void {
+function describe(el: HTMLElement, entry: Entry, quotes = 0): void {
 	const bits = [entry.title];
 	const year = entry.year ?? entry.firstAirYear;
 	if (year) bits.push(String(year));
 	if (entry.rating != null) bits.push(`rated ${entry.rating} out of 5`);
 	if (entry.status === "watchlist") bits.push("on your watchlist");
+	if (quotes) bits.push(`${quotes} quote${quotes === 1 ? "" : "s"} from ObsiTube`);
 	el.setAttr("role", "button");
 	el.setAttr("tabindex", "0");
 	el.setAttr("aria-label", bits.join(", "));
+}
+
+/** ObsiTube quotes on this title. 0 when the link is not there (an older build, a test). */
+function quotesOf(plugin: ReelPlugin, entry: Entry): number {
+	return plugin.obsitube?.quoteCount?.(entry) ?? 0;
 }
 
 export function renderPosterGrid(plugin: ReelPlugin, el: HTMLElement, rows: Entry[], onSelect?: (e: Entry) => void): void {
@@ -134,7 +140,8 @@ export function renderPosterGrid(plugin: ReelPlugin, el: HTMLElement, rows: Entr
 	for (const entry of rows) {
 		const cell = grid.createDiv({ cls: "reel-cell" });
 		cell.dataset.reelPath = entry.path;
-		describe(cell, entry);
+		const quotes = quotesOf(plugin, entry);
+		describe(cell, entry, quotes);
 
 		const posterEl = cell.createDiv({ cls: "reel-cell-poster" });
 		plugin.posters.attach(posterEl, entry);
@@ -178,7 +185,18 @@ export function renderPosterGrid(plugin: ReelPlugin, el: HTMLElement, rows: Entr
 		else if (entry.type === "tv" && entry.seasons.length) {
 			facts.push(`${entry.seasons.length} season${entry.seasons.length === 1 ? "" : "s"}`);
 		}
-		if (facts.length) caption.createDiv({ cls: "reel-cell-year", text: facts.join(" • ") });
+		if (facts.length || quotes) {
+			const line = caption.createDiv({ cls: "reel-cell-year" });
+			// Quotes marked on the phone ride on the facts line, right after the year so a narrow card cuts
+			// the runtime before them: a mark and a number, no new badge.
+			const [first, ...rest] = facts;
+			if (first) line.append(first);
+			if (quotes) {
+				if (first) line.append(" • ");
+				line.createSpan({ cls: "reel-cell-quotes", text: `\u201C${quotes}`, attr: { "aria-hidden": "true" } });
+			}
+			if (rest.length) line.append(` • ${rest.join(" • ")}`);
+		}
 
 		wireCell(plugin, cell, entry, onSelect);
 	}
@@ -189,11 +207,12 @@ export function renderRowList(plugin: ReelPlugin, el: HTMLElement, rows: Entry[]
 	for (const entry of rows) {
 		const row = list.createDiv({ cls: "reel-row" });
 		row.dataset.reelPath = entry.path;
+		const quotes = quotesOf(plugin, entry);
 		// This one had no label at all — `role="button"` with nothing to
 		// announce, so the entire row list read as a column of unnamed
 		// buttons. The grid beside it was labelled. That is exactly the drift
 		// that comes of writing the same three lines in fourteen places.
-		describe(row, entry);
+		describe(row, entry, quotes);
 
 		if (!compact) {
 			const thumb = row.createDiv({ cls: "reel-row-thumb" });
@@ -213,6 +232,7 @@ export function renderRowList(plugin: ReelPlugin, el: HTMLElement, rows: Entry[]
 		if (entry.type === "tv" && entry.lastWatched) {
 			meta.createSpan({ text: `S${entry.lastWatched.season}E${entry.lastWatched.episode}` });
 		}
+		if (quotes) meta.createSpan({ cls: "reel-cell-quotes", text: `${quotes} quote${quotes === 1 ? "" : "s"}` });
 
 		// The full list layout carries what you would otherwise open the title
 		// to find out. Compact deliberately does not — being scannable at a

@@ -21867,3 +21867,234 @@ body:not(.is-phone) .vertical-tab-content .reel-pill + .reel-pill::before { cont
 }
 .reel-written-text > :first-child { margin-top: 0; }
 .reel-written-text > :last-child { margin-bottom: 0; }
+/* ---- ObsiTube quotes: the card, the film page panel, the Quotes screen ---- */
+.reel-tab[hidden] { display: none !important; }
+.reel-qcard {
+	--reel-q: var(--interactive-accent);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 10px 12px 8px 14px;
+	border-left: 3px solid var(--reel-q);
+	border-radius: 0 var(--radius-m, 8px) var(--radius-m, 8px) 0;
+	background: var(--background-primary);
+	min-width: 0;
+}
+.reel-qcard[data-colour="red"] { --reel-q: var(--color-red, #e5484d); }
+.reel-qcard[data-colour="orange"] { --reel-q: var(--color-orange, #ec7a08); }
+.reel-qcard[data-colour="yellow"] { --reel-q: var(--color-yellow, #e0ac00); }
+.reel-qcard[data-colour="green"] { --reel-q: var(--color-green, #08b94e); }
+.reel-qcard[data-colour="blue"] { --reel-q: var(--color-blue, #086ddd); }
+.reel-qcard[data-colour="purple"] { --reel-q: var(--color-purple, #7852ee); }
+.reel-qcard[data-colour="brown"] { --reel-q: #9a6b4b; }
+.reel-qcard[data-colour="black"] { --reel-q: var(--text-normal); }
+.reel-qcard[data-colour="white"] { --reel-q: var(--background-modifier-border); }
+.reel-qcard-picture {
+	display: block;
+	width: 100%;
+	max-height: 220px;
+	object-fit: cover;
+	border-radius: var(--radius-s, 4px);
+}
+.reel-qcard-headline {
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	color: var(--text-muted);
+	line-height: 1.3;
+}
+.reel-qcard .reel-qcard-text {
+	margin: 0;
+	padding: 0;
+	border: none;
+	font-family: var(--font-text);
+	font-size: 1.15em;
+	font-weight: 500;
+	line-height: 1.42;
+	color: var(--text-normal);
+	overflow-wrap: anywhere;
+	text-wrap: pretty;
+}
+.reel-qcard .reel-qcard-text.is-note { font-style: italic; font-weight: 400; }
+.reel-qcard-note {
+	font-size: var(--font-ui-small);
+	line-height: 1.45;
+	color: var(--text-normal);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.reel-qcard-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 10px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+.reel-qcard-time { font-weight: 600; color: var(--text-normal); }
+a.reel-qcard-time {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 44px;
+	color: var(--text-accent);
+	text-decoration: none;
+}
+.reel-qcard-time-icon { display: inline-flex; }
+.reel-qcard-time-icon svg { width: 12px; height: 12px; }
+.reel-qcard-film { color: var(--text-normal); }
+.reel-qcard-tag { color: var(--text-muted); }
+.reel-qcard .reel-qcard-more {
+	margin-left: auto;
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	width: auto;
+	height: auto;
+	min-height: 32px;
+	padding: 0 6px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.reel-qcard-more-icon { display: inline-flex; }
+.reel-qcard-more-icon svg { width: 14px; height: 14px; transition: transform 120ms ease; }
+.reel-qcard.is-open .reel-qcard-more .reel-qcard-more-icon svg { transform: rotate(180deg); }
+.reel-qcard-extra {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-top: 8px;
+	border-top: 1px solid var(--background-modifier-border);
+	font-size: var(--font-ui-small);
+	line-height: 1.5;
+	color: var(--text-normal);
+}
+.reel-qcard-points { margin: 0; padding-left: 1.2em; }
+.reel-qcard-points li + li { margin-top: 2px; }
+.reel-qcard-source { color: var(--text-muted); }
+.reel-qcard-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.reel-qcard .reel-qcard-action {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--font-ui-smaller);
+}
+.reel-qcard-action-icon { display: inline-flex; }
+.reel-qcard-action-icon svg { width: 14px; height: 14px; }
+
+/* The film page's panel. */
+.reel-quotes-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.reel-quotes .reel-quotes-all {
+	width: auto;
+	height: auto;
+	min-height: 32px;
+	padding: 0 6px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-accent);
+}
+.reel-quotes .reel-quotes-overview-btn {
+	align-self: flex-start;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	width: auto;
+	height: auto;
+	min-height: 32px;
+	padding: 0 6px;
+	margin-left: -6px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.reel-quotes-overview {
+	padding: 4px 0 4px 12px;
+	border-left: 2px solid var(--background-modifier-border);
+	font-size: var(--font-ui-small);
+	line-height: 1.5;
+	color: var(--text-normal);
+}
+
+/* The Quotes screen. */
+.reel-quotes-screen .reel-qcard { background: var(--background-secondary); }
+.reel-quotes-loading { padding: var(--size-4-4, 16px) 0; color: var(--text-muted); font-size: var(--font-ui-small); }
+.reel-quotes-search { margin: 0 0 var(--size-4-3, 12px); }
+.reel-quotes-search input { width: 100%; }
+.reel-quotes-bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 var(--size-4-3, 12px);
+}
+.reel-quotes-order { display: inline-flex; align-items: center; gap: 6px; }
+.reel-quotes-chip-icon { display: inline-flex; }
+.reel-quotes-chip-icon svg { width: 14px; height: 14px; }
+.reel-quotes-list { display: flex; flex-direction: column; gap: 10px; padding-bottom: var(--size-4-6, 24px); }
+/* A line of a quote reads best at book width, not across a wide window. */
+.reel-quotes-screen > * { max-width: 46rem; }
+.reel-quotes-film { display: flex; flex-direction: column; gap: 8px; }
+.reel-quotes-film + .reel-quotes-film { margin-top: 14px; }
+.reel-quotes-screen .reel-quotes-film-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	height: auto;
+	min-height: 44px;
+	padding: 2px 0;
+	background: transparent;
+	border: none;
+	box-shadow: none;
+	text-align: left;
+	color: var(--text-normal);
+	cursor: pointer;
+}
+.reel-quotes-screen .reel-quotes-film-head:hover { background: transparent; }
+.reel-quotes-screen .reel-quotes-film-head:hover .reel-quotes-film-title { color: var(--text-accent); }
+.reel-quotes-film-thumb {
+	flex: none;
+	width: 36px;
+	height: 54px;
+	border-radius: var(--radius-s, 4px);
+	overflow: hidden;
+	background: var(--background-secondary);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--text-faint);
+}
+.reel-quotes-film-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.reel-quotes-film-words { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.reel-quotes-film-title {
+	font-weight: 600;
+	font-size: var(--font-ui-medium);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.reel-quotes-film-facts { font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.reel-quotes-more { align-self: center; min-height: 44px; margin-top: 6px; }
+
+/* Phones: every control at least a thumb high. */
+.reel-view.is-phone .reel-qcard .reel-qcard-more,
+.reel-view.is-phone .reel-qcard .reel-qcard-action,
+.reel-view.is-phone .reel-quotes .reel-quotes-all,
+.reel-view.is-phone .reel-quotes .reel-quotes-overview-btn,
+.reel-view.is-phone .reel-quotes-bar .reel-chip { min-height: 44px; }
+
+/* A quote among the search results: its words, two lines at most. */
+.reel-omni-quote .reel-omni-quote-text {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	white-space: normal;
+	font-style: italic;
+}
+.reel-omni-quote .reel-suggestion-meta { gap: 8px; }
+.reel-omni-quote .reel-suggestion-thumb .svg-icon { margin: auto; color: var(--text-faint); }
+
+/* The quote count on a poster's facts line: the mark in the accent, so it reads as yours. */
+.reel-cell-year .reel-cell-quotes { color: var(--text-accent); font-weight: 600; }
+
+/* The card's actions size to their words, never a row-wide slab. */
+.reel-view .reel-qcard .reel-qcard-actions > .reel-qcard-action,
+.reel-qcard .reel-qcard-actions > .reel-qcard-action { flex: 0 0 auto; width: auto; min-width: 0; padding-inline: 12px; gap: 6px; }

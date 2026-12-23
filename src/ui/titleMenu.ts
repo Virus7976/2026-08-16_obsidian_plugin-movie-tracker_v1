@@ -267,6 +267,11 @@ function noteItems(m: Menu, plugin: ReelPlugin, entry: Entry, file: TFile): void
 			.setIcon("link")
 			.onClick(() => void navigator.clipboard.writeText(`[[${file.basename}]]`).then(() => new Notice("Link copied")))
 	);
+	// The obsidian://reel link: opens this title's page from a browser, a chat, or ObsiTube.
+	m.addItem((i) => i.setTitle("Copy Reel link").setIcon("external-link").onClick(() => plugin.copyLink(entry)));
+	if (plugin.obsitube?.quoteCount?.(entry)) {
+		m.addItem((i) => i.setTitle("Copy link to its quotes").setIcon("quote").onClick(() => plugin.copyLink(entry, "quotes")));
+	}
 	m.addItem((i) =>
 		i
 			.setTitle("Copy title and year")

@@ -26,6 +26,7 @@ import { renderEmpty } from "../src/ui/empty";
 import { skeletonCards, skeletonGrid } from "../src/ui/skeleton";
 import { renderStars } from "../src/ui/stars";
 import { DetailScreen } from "../src/ui/detail";
+import { QuotesScreen } from "../src/ui/quotes";
 import { DiscoverScreen, PreviewSheet } from "../src/ui/discoverView";
 import { ReviewEditor } from "../src/ui/reviewPane";
 import { RecipeSheet } from "../src/ui/recipeSheet";
@@ -605,17 +606,20 @@ const plugin = {
 	// Quotes marked with ObsiTube, the phone app. Real notes come from the vault; these stand in.
 	obsitube: {
 		sweep: async () => {},
+		// The first few titles carry quotes, so the posters show the count on their facts line.
+		quoteCount: (e: Entry) => ({ 0: 12, 2: 3, 5: 1 } as Record<number, number>)[all.indexOf(e)] ?? 0,
+		hasQuotes: () => true,
+		onChange: () => () => {},
+		allQuotes: async () => QUOTE_SOURCES(),
 		quotesFor: async (e: Entry) =>
 			e.type !== "film"
 				? []
 				: [
 						{
-							file: { path: "Obsi/ObsiTube/Movies/quotes.md", basename: "quotes" },
-							movie: { title: e.title, watched: "2026-12-18" },
-							quotes: [
-								{ text: "I've seen things you people wouldn't believe.", time: "1:51:44", seconds: 6704 },
-								{ text: "All those moments will be lost in time, like tears in rain.", time: "1:52:10", seconds: 6730 },
-							],
+							file: QUOTE_FILE,
+							watched: "2026-12-18",
+							overview: "Both lines are Roy facing his end: what he saw, and that it goes with him.",
+							quotes: QUOTES,
 						},
 					],
 	},
@@ -735,6 +739,68 @@ const plugin = {
  * *chrome* is what buried the library, so the harness has to include all of
  * it or it verifies nothing.
  */
+/*
+ * Quotes as ObsiTube writes them, parsed. Shaped for the cases that break a card: one with everything
+ * (headline, note, tags, context, points, a source), a long one with no time, and a moment that is only
+ * your note.
+ */
+const QUOTE_FILE = { path: "Obsi/ObsiTube/Movies/Blade Runner.md", basename: "Blade Runner", stat: { mtime: 1 } };
+const QUOTES = [
+	{
+		text: "I've seen things you people wouldn't believe.",
+		time: "1:51:44",
+		seconds: 6704,
+		kind: "quote",
+		colour: "yellow",
+		tags: ["mortality", "memory"],
+		headline: "Roy's last speech",
+		note: "The whole film in one line.",
+		context: "Roy Batty, dying on the roof, tells Deckard what he has seen in his four years.",
+		points: ["Rutger Hauer rewrote the speech the night before.", "It turns the hunter into the witness."],
+		source: "Roy Batty",
+		link: "obsitube://movie/br?t=6704",
+		block: "hl-1",
+	},
+	{ text: "All those moments will be lost in time, like tears in rain.", time: "1:52:10", seconds: 6730, kind: "quote", colour: "blue", tags: ["mortality"], block: "hl-2" },
+	{ text: "", time: "1:58:02", seconds: 7082, kind: "moment", note: "The unicorn. Deckard might be one of them.", block: "hl-3" },
+	{ text: "It's too bad she won't live. But then again, who does? A line long enough to wrap on a phone, which is the point.", seconds: -1, kind: "quote", colour: "green" },
+];
+function QUOTE_SOURCES(): unknown[] {
+	return [
+		{ file: QUOTE_FILE, title: "Blade Runner", year: 1982, watched: "2026-12-18", entry: all[0], parts: { quotes: QUOTES } },
+		{
+			file: { path: "Obsi/ObsiTube/Movies/Heat.md", basename: "Heat", stat: { mtime: 1 } },
+			title: "Heat",
+			year: 1995,
+			watched: "2026-11-02",
+			entry: all[2],
+			parts: {
+				quotes: [
+					{ text: "Don't let yourself get attached to anything you are not willing to walk out on in 30 seconds flat.", time: "1:12:05", seconds: 4325, kind: "quote", colour: "red", tags: ["memory"] },
+				],
+			},
+		},
+		{
+			file: { path: "Obsi/ObsiTube/Movies/A Film Not In Reel.md", basename: "A Film Not In Reel", stat: { mtime: 1 } },
+			title: "A Film Not In Reel",
+			watched: "2026-10-01",
+			parts: { quotes: [{ text: "Nobody has added me to the library yet.", time: "0:42", seconds: 42, kind: "quote" }] },
+		},
+	];
+}
+
+/** Every quote, as the Quotes screen draws it on a phone (with its own search field). */
+function quotes(root: HTMLElement): void {
+	root.addClass("reel-view-body");
+	new QuotesScreen(plugin as never, () => {}).render(root, "", true);
+}
+
+/** The Quotes screen searched: a flat ranked list with each film named on its card. */
+function quotesSearch(root: HTMLElement): void {
+	root.addClass("reel-view-body");
+	new QuotesScreen(plugin as never, () => {}).render(root, "mortality", false);
+}
+
 function library(root: HTMLElement, rows: Entry[] = all): void {
 	// The same two-column shell the view builds: sidebar and main.
 	const shell = root.createDiv({ cls: "reel-shell" });
@@ -774,7 +840,7 @@ function library(root: HTMLElement, rows: Entry[] = all): void {
 	// No add button: it moved to a native view action via addAction().
 
 	const tabs = side.createDiv({ cls: "reel-tabs" });
-	for (const t of ["Library", "Discover", "Rate", "Up next", "Diary", "Stats"]) {
+	for (const t of ["Library", "Discover", "Rate", "Up next", "Diary", "Quotes", "Stats"]) {
 		const b = tabs.createEl("button", { cls: "reel-tab" });
 		b.createSpan({ cls: "reel-tab-icon", text: "▣" });
 		b.createSpan({ cls: "reel-tab-label", text: t });
@@ -2424,6 +2490,8 @@ const SCREENS: Record<string, (root: HTMLElement) => void> = {
 	detail,
 	detailFilm,
 	detailremove,
+	quotes,
+	quotesSearch,
 	discover,
 	discoverPerson,
 	recipe,

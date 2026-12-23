@@ -11,8 +11,11 @@ import {
 	findSeries,
 	isObsiMovie,
 	needsViewing,
+	parseQuoteNote,
 	parseQuotes,
 	parseReview,
+	quoteMatch,
+	shareQuote,
 	readFolderRequest,
 	readObsiEpisode,
 	readObsiMovie,
@@ -23,6 +26,7 @@ import {
 	viewingDays,
 	viewingKey,
 } from "../src/obsitube";
+import { readReelLink, reelLinkFor } from "../src/reelLink";
 import { ObsiTubeLink } from "../src/obsitubeLink";
 import { NoteWriter } from "../src/notes";
 import { TFile } from "obsidian";
@@ -296,6 +300,28 @@ function makeVault(notes: { path: string; fm: Record<string, unknown>; body?: st
 }
 
 async function main(): Promise<void> {
+	// Quote counts for the posters, and every quote for the Quotes screen.
+	{
+		const v = makeVault([
+			{ path: "Movies/Blade Runner (1982).md", fm: { type: "film", tmdb_id: 78, title: "Blade Runner", year: 1982, watched: [] } },
+			{ path: "Movies/Heat.md", fm: { type: "film", tmdb_id: 949, title: "Heat", year: 1995, watched: [] } },
+			{ path: "Obsi/ObsiTube/Blade Runner.md", fm: { type: "obsitube-movie", title: "Blade Runner", tmdb_id: 78, quotes: 5, watched: "2026-12-18" }, body: FULL },
+			{ path: "Obsi/ObsiTube/Unknown.md", fm: { type: "obsitube-movie", title: "Not Here", quotes: 1, watched: "2026-12-01" }, body: "> Hello.\n> \u2014 0:10\n" },
+			{ path: "Obsi/ObsiTube/Empty.md", fm: { type: "obsitube-movie", title: "Heat", tmdb_id: 949, quotes: 0 } },
+		]);
+		const br = { path: "Movies/Blade Runner (1982).md" } as never;
+		const heat = { path: "Movies/Heat.md" } as never;
+		ok("count from the note's property before any body is read", v.link.quoteCount(br) === 5);
+		ok("a note with no quotes counts nothing", v.link.quoteCount(heat) === 0);
+		ok("quotes exist", v.link.hasQuotes());
+		const all = await v.link.allQuotes();
+		ok("every note with quotes, matched where it can be", all.length === 2 && all[0].entry?.path === "Movies/Blade Runner (1982).md" && !all[1].entry, JSON.stringify(all.map((x) => x.title)));
+		ok("after reading, the count is what the body holds", v.link.quoteCount(br) === 4, String(v.link.quoteCount(br)));
+		ok("the overview travels with the note", all[0].parts.overview?.startsWith("Both lines") === true);
+		const none = makeVault([{ path: "Movies/Heat.md", fm: { type: "film", tmdb_id: 949, title: "Heat", watched: [] } }]);
+		ok("no ObsiTube notes: the Quotes screen stays hidden", !none.link.hasQuotes());
+	}
+
 	// A folder request is applied once, without asking, and only for the folder that changed.
 	{
 		const v = makeVault([{ path: "Obsi/ObsiTube/Reel settings.md", fm: { ...REQ } }]);
@@ -436,6 +462,107 @@ async function main(): Promise<void> {
 		ok("an un-like older than a like made here loses", c.fm("Movies/Dune.md").liked === true);
 	}
 }
+
+// ---- The whole note, as ObsiTube's MovieNote.body writes it today (NoteKit.entry + HighlightContext) ----
+const FULL = [
+	"---",
+	"type: obsitube-movie",
+	'title: "Blade Runner"',
+	"quotes: 4",
+	"---",
+	"",
+	"## Review",
+	"",
+	"Still the best.",
+	"",
+	"> [!abstract] How these fit together",
+	"> Both lines are about [[#^hl-a1|seeing things]] and losing them.",
+	"",
+	"> ==🟡I've seen things you people wouldn't believe.==",
+	"> [1:51:44](obsitube://movie/m1?t=6704)",
+	"",
+	"The whole film in one line. #mortality",
+	"",
+	"> [!context] Roy's last speech",
+	"> Roy, dying, tells Deckard what he saw.",
+	">",
+	"> - Hauer rewrote it the night before.",
+	"> - The hunter becomes the witness.",
+	">",
+	"> Source: Roy Batty",
+	">",
+	"> **Linked:** [[#^hl-b2|All those moments]]: the same idea",
+	"",
+	"^hl-a1",
+	"",
+	"> ==🔵All those moments will be lost in time,==",
+	"> ==like tears in rain.==",
+	"> [1:52:10](obsitube://movie/m1?t=6730) #mortality #rain",
+	"",
+	"^hl-b2",
+	"",
+	"Text after a block id is nobody's note.",
+	"",
+	"- [1:58:02](obsitube://movie/m1?t=7082) The unicorn. #dream ^hl-c3",
+	"",
+	"- [1:59:00](obsitube://movie/m1?t=7140) ^hl-d4",
+	"",
+	"> ![[Obsi/ObsiTube/Scenes/br-roof.jpg]]",
+	"> [1:50:00](obsitube://movie/m1?t=6600)",
+	"",
+	"^hl-e5",
+].join("\n");
+const full = parseQuoteNote(FULL);
+const fq = full.quotes;
+ok("overview read, links made plain", full.overview === "Both lines are about seeing things and losing them.", String(full.overview));
+ok("quotes, scene and the noted moment; the bare moment left out", fq.length === 4, JSON.stringify(fq.map((x) => x.kind)));
+const roy = fq.find((x) => x.block === "hl-a1")!;
+ok("colour from the dot", roy?.colour === "yellow" && fq.find((x) => x.block === "hl-b2")?.colour === "blue");
+ok("own note under the quote, tags taken off it", roy.note === "The whole film in one line." && roy.tags?.join() === "mortality", JSON.stringify(roy));
+ok("context headline", roy.headline === "Roy's last speech", String(roy.headline));
+ok("context words and points", roy.context === "Roy, dying, tells Deckard what he saw." && roy.points?.length === 2, JSON.stringify(roy));
+ok("source read, linked line skipped", roy.source === "Roy Batty" && !roy.context?.includes("Linked"));
+ok("link back into the app", roy.link === "obsitube://movie/m1?t=6704");
+const rain = fq.find((x) => x.block === "hl-b2")!;
+ok("tags on the time line", rain.tags?.join() === "mortality,rain" && !rain.note, JSON.stringify(rain));
+ok("nothing after a block id becomes a note", !fq.some((x) => x.note?.includes("nobody")));
+const moment = fq.find((x) => x.kind === "moment")!;
+ok("a moment keeps its note, tags and id", moment?.note === "The unicorn." && moment.tags?.join() === "dream" && moment.block === "hl-c3", JSON.stringify(moment));
+const scene = fq.find((x) => x.kind === "scene")!;
+ok("a scene is its picture", scene?.pictures?.[0] === "Obsi/ObsiTube/Scenes/br-roof.jpg" && scene.text === "" && scene.block === "hl-e5", JSON.stringify(scene));
+ok("movie order", fq.map((x) => x.time).join() === "1:50:00,1:51:44,1:52:10,1:58:02", fq.map((x) => x.time).join());
+ok("review words are no quote's note", !fq.some((x) => x.note?.includes("best")));
+ok("Windows line ends read the same", JSON.stringify(parseQuoteNote(FULL.replace(/\n/g, "\r\n"))) === JSON.stringify(full));
+ok("a Source-only callout sets the source, no headline", (() => {
+	const q = parseQuotes("> ==Hi.==\n> [0:05](x)\n\n> [!context] Source\n> Someone\n\n^hl-z")[0];
+	return q.source === "Someone" && !q.headline && !q.context;
+})());
+
+// ---- Search, ranked the way the phone ranks ----
+ok("words in the quote rank above the film's name", (quoteMatch("tears", rain, "Blade Runner") ?? 0) > (quoteMatch("blade", rain, "Blade Runner") ?? 0));
+ok("a missing word is no match", quoteMatch("tears unicorn", rain, "Blade Runner") === null);
+ok("a #tag finds its quotes", quoteMatch("#rain", rain, "Blade Runner") != null && quoteMatch("#rain", roy, "Blade Runner") === null);
+ok("context is searched too", quoteMatch("hunter", roy, "Blade Runner") != null);
+ok("the whole phrase beats the words apart", (quoteMatch("tears in rain", rain, "") ?? 0) > (quoteMatch("rain tears", rain, "") ?? 0));
+ok("copy text", shareQuote(roy, "Blade Runner (1982)") === "\u201CI've seen things you people wouldn't believe.\u201D\nBlade Runner (1982), 1:51:44\n\nThe whole film in one line.");
+
+// ---- obsidian://reel ----
+const l1 = readReelLink({ action: "reel", imdb: "TT0083658", tab: "quotes" });
+ok("imdb link", l1.kind === "title" && l1.imdb === "tt0083658" && l1.tab === "quotes", JSON.stringify(l1));
+const l2 = readReelLink({ tmdb: "1399", type: "tv" });
+ok("tmdb series link", l2.kind === "title" && l2.tmdb === 1399 && l2.type === "tv", JSON.stringify(l2));
+ok("title and year", (() => {
+	const t = readReelLink({ title: "Blade Runner", year: "1982" });
+	return t.kind === "title" && t.title === "Blade Runner" && t.year === 1982 && !t.tmdb;
+})());
+ok("junk ids are ignored", readReelLink({ imdb: "12345", tmdb: "abc" }).kind === "none");
+ok("a view link", JSON.stringify(readReelLink({ view: "quotes", q: "rain" })) === JSON.stringify({ kind: "view", view: "quotes", query: "rain" }));
+const built = reelLinkFor({ type: "film", tmdbId: 78, imdbId: "tt0083658", title: "Blade Runner", year: 1982 }, "My Vault", "quotes");
+ok("built link", built === "obsidian://reel?vault=My%20Vault&tmdb=78&type=movie&imdb=tt0083658&tab=quotes", built);
+ok("a built link reads back", (() => {
+	const back = readReelLink(Object.fromEntries(new URL(built.replace("obsidian://", "http://x/")).searchParams));
+	return back.kind === "title" && back.tmdb === 78 && back.imdb === "tt0083658" && back.type === "film" && back.tab === "quotes";
+})());
 
 main()
 	.catch((e) => {

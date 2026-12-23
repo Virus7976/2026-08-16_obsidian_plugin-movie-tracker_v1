@@ -22,13 +22,14 @@ import {
 	type ObsiEpisode,
 	type ObsiMovie,
 	type ObsiQuote,
+	type QuoteNoteParts,
 	episodeKey,
 	episodeLabel,
 	findSeries,
 	isObsiEpisode,
 	isObsiMovie,
 	needsViewing,
-	parseQuotes,
+	parseQuoteNote,
 	parseReview,
 	readFolderRequest,
 	readObsiEpisode,
@@ -51,24 +52,160 @@ export interface QuoteNote {
 	/** "S3 E4" for an episode's quotes; none for a film's. */
 	label?: string;
 	quotes: ObsiQuote[];
+	/** AI's "How these fit together" for the film, when the note has one. */
+	overview?: string;
+}
+
+/** One ObsiTube note with its quotes, and the library title it is about when there is one. */
+export interface QuoteSource {
+	file: TFile;
+	/** The film's or series' name as the phone wrote it. */
+	title: string;
+	year?: number;
+	/** "S3 E4" for an episode. */
+	label?: string;
+	watched?: string;
+	/** The title in Reel, when the note matches one. */
+	entry?: Entry;
+	parts: QuoteNoteParts;
 }
 
 export class ObsiTubeLink {
 	private running = false;
 	private again = false;
+	/** Parsed note bodies, kept while the file's mtime stays the same. */
+	private bodies = new Map<string, { mtime: number; parts: QuoteNoteParts }>();
+	/** Quotes per library path, and how many ObsiTube notes hold any. Null until asked, and after any change. */
+	private counts: { byPath: Map<string, number>; notes: number } | null = null;
+	private listeners = new Set<() => void>();
+	private announce = debounce(() => this.listeners.forEach((fn) => fn()), 600, true);
 
 	constructor(private plugin: ReelPlugin) {}
 
 	/** Start listening. Call once the layout is ready. */
 	watch(): void {
 		const soon = debounce(() => void this.sweep(), 2000, true);
+		const { metadataCache, vault } = this.plugin.app;
 		this.plugin.registerEvent(
-			this.plugin.app.metadataCache.on("changed", (file) => {
-				const fm = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
-				if (isObsiMovie(fm) || isObsiEpisode(fm) || readWatchlist(fm) || fm?.type === "obsitube-settings") soon();
+			metadataCache.on("changed", (file) => {
+				const fm = metadataCache.getFileCache(file)?.frontmatter;
+				const quoteNote = isObsiMovie(fm) || isObsiEpisode(fm);
+				if (quoteNote || this.bodies.has(file.path)) this.changed();
+				if (quoteNote || readWatchlist(fm) || fm?.type === "obsitube-settings") soon();
 			})
 		);
+		const gone = (path: string): void => {
+			if (!this.bodies.delete(path)) return;
+			this.changed();
+		};
+		this.plugin.registerEvent(vault.on("delete", (f) => gone(f.path)));
+		this.plugin.registerEvent(vault.on("rename", (_f, old) => gone(old)));
+		// A title added or renamed may be the one a note was waiting for.
+		this.plugin.registerEvent(this.plugin.library.on("changed", () => (this.counts = null)));
 		soon();
+	}
+
+	/** Something about the quotes changed: forget the counts, and tell the screens once things settle. */
+	private changed(): void {
+		this.counts = null;
+		this.announce();
+	}
+
+	/** Call [fn] (debounced) whenever ObsiTube's quotes change. Returns the way to stop. */
+	onChange(fn: () => void): () => void {
+		this.listeners.add(fn);
+		return () => this.listeners.delete(fn);
+	}
+
+	/** The body of one note, read and parsed once per change to the file. */
+	async parts(file: TFile): Promise<QuoteNoteParts> {
+		const hit = this.bodies.get(file.path);
+		if (hit && hit.mtime === file.stat.mtime) return hit.parts;
+		const parts = parseQuoteNote(await this.plugin.app.vault.cachedRead(file));
+		this.bodies.set(file.path, { mtime: file.stat.mtime, parts });
+		return parts;
+	}
+
+	/** How many quotes a note holds: what its body said when last read, else what its properties say. */
+	private countOf(file: TFile, said?: number): number {
+		const hit = this.bodies.get(file.path);
+		if (hit && hit.mtime === file.stat.mtime) return hit.parts.quotes.length;
+		return said ?? 0;
+	}
+
+	/** The library title a film note is about, or undefined. */
+	private filmFor(m: ObsiMovie, films: Entry[]): Entry | undefined {
+		return (
+			(m.tmdbId ? this.plugin.library.byTmdbId(m.tmdbId, "film") : undefined) ??
+			films.find((e) => sameFilm(m, { tmdbId: e.tmdbId, title: e.title, year: e.year, imdbId: e.imdbId }))
+		);
+	}
+
+	private tally(): { byPath: Map<string, number>; notes: number } {
+		if (this.counts) return this.counts;
+		const byPath = new Map<string, number>();
+		let notes = 0;
+		const films = this.plugin.library.films();
+		const shows = this.plugin.library.shows();
+		for (const n of this.notes()) {
+			const c = this.countOf(n.file, n.movie.quoteCount);
+			if (!c) continue;
+			notes++;
+			const e = this.filmFor(n.movie, films);
+			if (e) byPath.set(e.path, (byPath.get(e.path) ?? 0) + c);
+		}
+		for (const n of this.episodes()) {
+			const c = this.countOf(n.file, n.episode.quoteCount);
+			if (!c) continue;
+			notes++;
+			const e = findSeries(n.episode, shows);
+			if (e) byPath.set(e.path, (byPath.get(e.path) ?? 0) + c);
+		}
+		this.counts = { byPath, notes };
+		return this.counts;
+	}
+
+	/** How many ObsiTube quotes this title has. Cheap: frontmatter only, counted once per change. */
+	quoteCount(entry: Entry): number {
+		return this.tally().byPath.get(entry.path) ?? 0;
+	}
+
+	/** True when any ObsiTube note in the vault holds a quote. The Quotes screen shows only then. */
+	hasQuotes(): boolean {
+		return this.tally().notes > 0;
+	}
+
+	/**
+	 * Every ObsiTube note that holds quotes, read and matched to the library. Films first by the day last
+	 * watched, newest first. Bodies are read in small batches so a big vault never blocks a frame for long.
+	 */
+	async allQuotes(): Promise<QuoteSource[]> {
+		const films = this.plugin.library.films();
+		const shows = this.plugin.library.shows();
+		const out: QuoteSource[] = [];
+		const jobs: (() => Promise<void>)[] = [];
+		for (const n of this.notes()) {
+			if (n.movie.quoteCount === 0 && !this.bodies.has(n.file.path)) continue;
+			jobs.push(async () => {
+				const parts = await this.parts(n.file);
+				if (!parts.quotes.length) return;
+				const m = n.movie;
+				out.push({ file: n.file, title: m.title, year: m.year, watched: m.watched, entry: this.filmFor(m, films), parts });
+			});
+		}
+		for (const n of this.episodes()) {
+			if (n.episode.quoteCount === 0 && !this.bodies.has(n.file.path)) continue;
+			jobs.push(async () => {
+				const parts = await this.parts(n.file);
+				if (!parts.quotes.length) return;
+				const ep = n.episode;
+				out.push({ file: n.file, title: ep.title, label: episodeLabel(ep), watched: ep.watched, entry: findSeries(ep, shows), parts });
+			});
+		}
+		for (let i = 0; i < jobs.length; i += 24) await Promise.all(jobs.slice(i, i + 24).map((j) => j()));
+		// Bodies read now may count differently from the properties.
+		this.counts = null;
+		return out.sort((a, b) => (b.watched ?? "").localeCompare(a.watched ?? "") || a.title.localeCompare(b.title));
 	}
 
 	/** Every ObsiTube note in the vault, with what its frontmatter says. */
@@ -104,8 +241,8 @@ export class ObsiTubeLink {
 		if (entry.type === "film") {
 			const film = { tmdbId: entry.tmdbId, title: entry.title, year: entry.year, imdbId: entry.imdbId };
 			for (const n of this.notes().filter((x) => sameFilm(x.movie, film))) {
-				const quotes = parseQuotes(await this.plugin.app.vault.cachedRead(n.file));
-				if (quotes.length) out.push({ file: n.file, watched: n.movie.watched, quotes });
+				const parts = await this.parts(n.file);
+				if (parts.quotes.length) out.push({ file: n.file, watched: n.movie.watched, quotes: parts.quotes, overview: parts.overview });
 			}
 			return out.sort((a, b) => (b.watched ?? "").localeCompare(a.watched ?? ""));
 		}
@@ -113,8 +250,8 @@ export class ObsiTubeLink {
 		const mine = this.episodes().filter((n) => findSeries(n.episode, shows)?.path === entry.path);
 		mine.sort((a, b) => b.episode.season - a.episode.season || b.episode.episode - a.episode.episode);
 		for (const n of mine) {
-			const quotes = parseQuotes(await this.plugin.app.vault.cachedRead(n.file));
-			if (quotes.length) out.push({ file: n.file, watched: n.episode.watched, label: episodeLabel(n.episode), quotes });
+			const parts = await this.parts(n.file);
+			if (parts.quotes.length) out.push({ file: n.file, watched: n.episode.watched, label: episodeLabel(n.episode), quotes: parts.quotes });
 		}
 		return out;
 	}

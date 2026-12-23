@@ -32,6 +32,7 @@ import { redact } from "../secrets";
 import { formatMinutes, prettyDate } from "../util/dates";
 import { formatRange, parseRange, rangeCount } from "../util/ranges";
 import { renderStars } from "./stars";
+import { openQuote, quoteCard } from "./quotes";
 import { LogSheet } from "./logSheet";
 import { ListPicker } from "./listPicker";
 import { PersonSheet } from "./personSheet";
@@ -100,6 +101,8 @@ export class DetailScreen {
 	private pills = new Map<number, { el: HTMLElement; count: HTMLElement; total: number }>();
 	/** Set once the tabs exist: switch to one by id and bring it into view. */
 	private jumpToTab: ((id: string) => void) | null = null;
+	/** Opened to show its quotes: scroll to them once they are drawn. */
+	private wantQuotes = false;
 
 	constructor(
 		private plugin: ReelPlugin,
@@ -110,6 +113,11 @@ export class DetailScreen {
 		/** A tab to open on arrival, by id (for example "content" for the Parents guide). */
 		private startTab?: string
 	) {}
+
+	/** The title this page is about. */
+	get current(): Entry {
+		return this.entry;
+	}
 
 	private get file(): TFile | null {
 		const f = this.plugin.app.vault.getAbstractFileByPath(this.entry.path);
@@ -330,6 +338,11 @@ export class DetailScreen {
 			this.renderControls(side);
 		}
 
+		// "quotes" is not one of the reference tabs: it is the quotes panel above them.
+		if (this.startTab === "quotes") {
+			this.startTab = undefined;
+			this.wantQuotes = true;
+		}
 		if (isTv) {
 			this.renderSeasons(main);
 			void this.renderWritten(main.createDiv());
@@ -1731,36 +1744,57 @@ export class DetailScreen {
 	/** Lines you marked while watching, from ObsiTube notes about this film, or this series' episodes. */
 	private async renderQuotes(slot: HTMLElement): Promise<void> {
 		const notes = await this.plugin.obsitube.quotesFor(this.entry);
+		const jump = this.wantQuotes;
+		this.wantQuotes = false;
 		if (!notes.length) {
 			slot.remove();
 			return;
 		}
 		const count = notes.reduce((n, q) => n + q.quotes.length, 0);
 		const wrap = slot.createDiv({ cls: "reel-panel reel-quotes" });
-		wrap.createDiv({ cls: "reel-panel-title", text: `Quotes — ${count}` });
+		const head = wrap.createDiv({ cls: "reel-quotes-head" });
+		head.createDiv({ cls: "reel-panel-title", text: `Quotes \u00b7 ${count}` });
+		// Every quote of every film, one tap away, but only once there are quotes to see.
+		const all = head.createEl("button", { cls: "reel-quotes-all clickable-icon", text: "All quotes", attr: { type: "button" } });
+		all.addEventListener("click", () => void this.plugin.openTab("quotes"));
+		const filmLine = this.entry.year ? `${this.entry.title} (${this.entry.year})` : this.entry.title;
+		const overview = notes.find((n) => n.overview)?.overview;
+		if (overview) {
+			// AI's word on how the quotes fit together, folded until asked for.
+			const more = wrap.createEl("button", { cls: "reel-quotes-overview-btn clickable-icon", attr: { type: "button", "aria-expanded": "false" } });
+			setIcon(more.createSpan({ cls: "reel-qcard-more-icon" }), "sparkles");
+			more.createSpan({ text: "How these fit together" });
+			let body: HTMLElement | null = null;
+			more.addEventListener("click", () => {
+				if (body) {
+					body.remove();
+					body = null;
+				} else {
+					body = createDiv({ cls: "reel-quotes-overview", text: overview });
+					more.after(body);
+				}
+				more.setAttr("aria-expanded", String(!!body));
+			});
+		}
 		for (const note of notes) {
 			const group = wrap.createDiv({ cls: "reel-quotes-group" });
 			if (note.label) {
 				// Every episode is labelled, even when it is the only one: "S3 E4" says which.
-				const head = note.watched ? `${note.label} · ${prettyDate(note.watched)}` : note.label;
-				group.createDiv({ cls: "reel-quotes-day", text: head });
+				const day = note.watched ? `${note.label} \u00b7 ${prettyDate(note.watched)}` : note.label;
+				group.createDiv({ cls: "reel-quotes-day", text: day });
 			} else if (notes.length > 1 && note.watched) {
 				group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.watched) });
 			}
-			for (const q of note.quotes) {
-				const row = group.createDiv({ cls: "reel-quote" });
-				row.createDiv({ cls: "reel-quote-text", text: q.text });
-				if (q.time) row.createDiv({ cls: "reel-quote-time", text: q.time });
-			}
+			const line = note.label ? `${this.entry.title} ${note.label}` : filmLine;
+			for (const q of note.quotes) quoteCard(group, q, { plugin: this.plugin, file: note.file, filmLine: line });
 			const open = group.createEl("button", {
 				cls: "reel-btn reel-quotes-open",
 				text: "Open note",
 				attr: { type: "button", "aria-label": `Open the quotes note for ${this.entry.title}` },
 			});
-			open.addEventListener("click", () => {
-				void this.plugin.app.workspace.getLeaf(false).openFile(note.file);
-			});
+			open.addEventListener("click", (ev) => openQuote(this.plugin, note.file, null, !!Keymap.isModEvent(ev)));
 		}
+		if (jump) window.requestAnimationFrame(() => wrap.scrollIntoView({ block: "start", behavior: "smooth" }));
 	}
 
 	/** Your own writing about this title: the text under each heading, in any note, that links to it. */

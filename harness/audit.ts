@@ -507,6 +507,8 @@ export function auditScreen(view: HTMLElement, opts: { phone: boolean; keyboard?
 		".reel-model-field",
 		".reel-setup-row",
 		".reel-dcard-btn",
+		// A film's row on the Quotes screen: as tall as its poster thumbnail.
+		".reel-quotes-film-head",
 	];
 	if (!opts.phone && view.classList.contains("is-w700")) {
 		const oversize = [...view.querySelectorAll<HTMLElement>("button, select, input, [role=\"button\"]")].filter(

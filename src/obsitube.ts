@@ -76,6 +76,37 @@ export interface ObsiQuote {
 	time?: string;
 	/** Seconds into the movie, for sorting. -1 when no time is known. */
 	seconds: number;
+	/** "quote" (words), "scene" (a picture with no words) or "moment" (a time and your note). */
+	kind?: QuoteKind;
+	/** The colour of the dot before the words: "yellow", "green"... */
+	colour?: string;
+	/** Its #tags, without the #. */
+	tags?: string[];
+	/** Your own note under it. */
+	note?: string;
+	/** AI's few words on what it is about, the title of its [!context] callout. */
+	headline?: string;
+	/** AI's context, without its bullet points. */
+	context?: string;
+	/** The context's bullet points. */
+	points?: string[];
+	/** Who first said it, when the app found out. */
+	source?: string;
+	/** Its block id without the ^, e.g. "hl-abc123": the note opens right at it. */
+	block?: string;
+	/** The link back into the phone app at this moment (obsitube://movie/...?t=...). */
+	link?: string;
+	/** Pictures saved with it (a scene), as the link text in the note. */
+	pictures?: string[];
+}
+
+export type QuoteKind = "quote" | "scene" | "moment";
+
+/** Everything Reel reads from the body of one ObsiTube note. */
+export interface QuoteNoteParts {
+	quotes: ObsiQuote[];
+	/** AI's "How these fit together" for the whole film, when there is one. */
+	overview?: string;
 }
 
 export interface ObsiMovie {
@@ -97,6 +128,8 @@ export interface ObsiMovie {
 	imdbId?: string;
 	/** The day the phone last wrote the note, YYYY-MM-DD. */
 	updated?: string;
+	/** How many quotes the note says it holds (its `quotes` property). */
+	quoteCount?: number;
 }
 
 /** One TV episode watched on the phone: a `type: obsitube-episode` note. */
@@ -114,6 +147,8 @@ export interface ObsiEpisode {
 	watches?: string[];
 	rating?: number;
 	updated?: string;
+	/** How many quotes the note says it holds. */
+	quoteCount?: number;
 }
 
 /** True for a note ObsiTube wrote. */
@@ -137,6 +172,7 @@ export function readObsiMovie(fm: Record<string, unknown>): ObsiMovie | null {
 		liked: fm.liked === true || fm.liked === "true" ? true : fm.liked === false || fm.liked === "false" ? false : undefined,
 		imdbId: imdb(fm.imdb_id),
 		updated: day(fm.updated),
+		quoteCount: count(fm.quotes),
 	};
 }
 
@@ -165,6 +201,7 @@ export function readObsiEpisode(fm: Record<string, unknown>): ObsiEpisode | null
 		watches,
 		rating: stars(fm.rating),
 		updated: day(fm.updated),
+		quoteCount: count(fm.quotes),
 	};
 }
 
@@ -176,6 +213,12 @@ export function episodeLabel(e: { season: number; episode: number }): string {
 function num(v: unknown): number | undefined {
 	const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
 	return Number.isFinite(n) && n > 0 ? Math.trunc(n) : undefined;
+}
+
+/** A count from a property: 0 is a real answer, nonsense is none. */
+function count(v: unknown): number | undefined {
+	const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+	return Number.isFinite(n) && n >= 0 ? Math.trunc(n) : undefined;
 }
 
 /** Like num, but 0 counts: season 0 is the specials. */
@@ -281,50 +324,221 @@ function secondsOf(time: string): number {
 	return parts.reduce((acc, p) => acc * 60 + p, 0);
 }
 
+/** The colour dots ObsiTube puts before the words, and the colour each one is. */
+const DOTS: Record<string, string> = {
+	"\u{1F534}": "red",
+	"\u{1F7E0}": "orange",
+	"\u{1F7E1}": "yellow",
+	"\u{1F7E2}": "green",
+	"\u{1F535}": "blue",
+	"\u{1F7E3}": "purple",
+	"\u{1F7E4}": "brown",
+	"\u26AB": "black",
+	"\u26AA": "white",
+};
 /** A colour dot ObsiTube puts before the first line. */
 const DOT = /^[\u{1F534}\u{1F7E0}\u{1F7E1}\u{1F7E2}\u{1F535}\u{1F7E3}\u{1F7E4}⚫⚪]️?\s*/u;
 const TIME = /^[—–-]\s*(\d{1,2}(?::\d{2}){1,2})\s*$/;
 /** The newer time line: a link into the film, then any tags. "[2:53](obsitube://movie/x?t=173) #bias" */
-const TIME_LINK = /^\[(\d{1,2}(?::\d{2}){1,2})\]\([^)]*\)/;
+const TIME_LINK = /^\[(\d{1,2}(?::\d{2}){1,2})\]\(([^)]*)\)(.*)$/;
+/** A moment marked by time alone: "- [1:23:45](obsitube://...) your note #tag ^hl-x". */
+const MOMENT = /^\s*-\s+\[(\d{1,2}(?::\d{2}){1,2})\]\(([^)]*)\)\s*(.*)$/;
+const BLOCK_LINE = /^\s*\^([A-Za-z0-9-]+)\s*$/;
+const BLOCK_END = /(?:^|\s+)\^([A-Za-z0-9-]+)\s*$/;
+const EMBED = /!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\(([^)]+)\)/g;
+const TAGS_END = /(?:^|\s)((?:#[\p{L}\p{N}_/-]+\s*)+)$/u;
+
+/** "#one #two" at the end of a line, taken off: the words before them, and the tags. */
+function splitTags(line: string): { text: string; tags: string[] } {
+	const m = line.match(TAGS_END);
+	if (!m) return { text: line.trim(), tags: [] };
+	const tags = m[1].trim().split(/\s+/).map((t) => t.replace(/^#/, "")).filter((t) => t && !/^\d+$/.test(t));
+	return { text: line.slice(0, line.length - m[1].length).trim(), tags };
+}
+
+function addTags(q: ObsiQuote, tags: string[]): void {
+	if (!tags.length) return;
+	const all = new Set([...(q.tags ?? []), ...tags]);
+	q.tags = [...all];
+}
+
+/** Context words and their "- " points, as the app writes them in a callout. */
+function readCallout(lines: string[]): { words: string; points: string[]; source?: string } {
+	const words: string[] = [];
+	const points: string[] = [];
+	let source: string | undefined;
+	for (const raw of lines) {
+		const l = raw.trim();
+		if (!l) continue;
+		if (/^\*\*Linked:\*\*/.test(l)) continue;
+		const src = l.match(/^Source:\s*(.+)$/);
+		if (src) {
+			source = src[1].trim();
+			continue;
+		}
+		const pt = l.match(/^[-•]\s+(.+)$/);
+		if (pt) points.push(plainLinks(pt[1]));
+		else words.push(plainLinks(l));
+	}
+	return { words: words.join(" ").trim(), points, source };
+}
+
+/** "[[#^hl-x|some words]]" as "some words": the app links one quote to another this way. */
+function plainLinks(s: string): string {
+	return s.replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, "$1").replace(/\[\[([^\]]+)\]\]/g, "$1");
+}
 
 /**
- * The quotes in an ObsiTube note's body, in movie order. Two shapes are read: the older "🟡 line" with
- * "— 1:52:10" under it, and the newer "==🟡line==" with a time link. A callout ("[!context]") is AI's
- * note about the film, not something said in it.
+ * Everything in an ObsiTube note's body, the way the app writes it: each quote with its colour, time, link
+ * back into the app, #tags, your own note, AI's `[!context]` callout (headline, words, points, source) and its
+ * block id; moments marked by time alone with your note; scenes (pictures); and the film's "How these fit
+ * together". Two shapes of quote are read: the older "🟡 line" with "— 1:52:10" under it, and the newer
+ * "==🟡line==" with a time link. Quotes come in movie order, untimed ones last. A moment with no note says
+ * nothing, so it is left out.
  */
-export function parseQuotes(markdown: string): ObsiQuote[] {
+export function parseQuoteNote(markdown: string): QuoteNoteParts {
 	const body = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
 	const out: ObsiQuote[] = [];
+	let overview: string | undefined;
+	/** The quote that lines below it still belong to: its note, its callout, its block id. */
+	let open = null as ObsiQuote | null;
 	let block: string[] = [];
+
 	const flush = (): void => {
 		if (!block.length) return;
-		if (/^\[!/.test(block[0])) {
-			block = [];
+		const lines = block;
+		block = [];
+		const head = lines[0].match(/^\[!([A-Za-z-]+)\][+-]?\s*(.*)$/);
+		if (head) {
+			const type = head[1].toLowerCase();
+			const title = head[2].trim();
+			const read = readCallout(lines.slice(1));
+			// "[!context] Source" holds only who said it first, on its own line.
+			const sourceOnly = /^source$/i.test(title) && !read.source && !read.points.length;
+			const words = sourceOnly ? "" : read.words;
+			const points = read.points;
+			const source = sourceOnly ? read.words || undefined : read.source;
+			if (type === "abstract" && !out.length && words) overview = words;
+			else if (open && (type === "context" || (type === "info" && /^context$/i.test(title)))) {
+				if (source) open.source = source;
+				// "Source" alone is a callout that only says who said it first.
+				if (words || points.length) {
+					if (title && !/^(context|source)$/i.test(title)) open.headline = title;
+					if (words) open.context = words;
+					if (points.length) open.points = points;
+				}
+			}
 			return;
 		}
 		let time: string | undefined;
-		const end = block[block.length - 1];
-		const last = end.match(TIME) ?? end.match(TIME_LINK);
-		if (last) {
-			time = last[1];
-			block = block.slice(0, -1);
+		let link: string | undefined;
+		let tags: string[] = [];
+		let rows = lines;
+		const end = rows[rows.length - 1];
+		const old = end.match(TIME);
+		const fresh = end.match(TIME_LINK);
+		if (old) {
+			time = old[1];
+			rows = rows.slice(0, -1);
+		} else if (fresh) {
+			time = fresh[1];
+			link = fresh[2].trim() || undefined;
+			tags = splitTags(fresh[3]).tags;
+			rows = rows.slice(0, -1);
 		}
-		const text = block
-			.map((l, i) => (i === 0 ? l.replace(/^==/, "").replace(DOT, "") : l))
+		let colour: string | undefined;
+		const pictures: string[] = [];
+		const text = rows
+			.map((l, i) => {
+				let line = l.replace(EMBED, (_m, wiki: string | undefined, md: string | undefined) => {
+					pictures.push((wiki ?? md ?? "").trim());
+					return " ";
+				});
+				if (i === 0) {
+					line = line.replace(/^==/, "");
+					const dot = line.match(DOT);
+					if (dot) {
+						colour = DOTS[dot[0].replace(/\uFE0F/g, "").trim()];
+						line = line.slice(dot[0].length);
+					}
+				}
+				return line;
+			})
 			.join(" ")
 			.replace(/==/g, "")
 			.replace(/\s+/g, " ")
 			.trim();
-		if (text) out.push({ text, time, seconds: time ? secondsOf(time) : -1 });
-		block = [];
+		const said = splitTags(text);
+		if (!said.text && !pictures.length) return;
+		const q: ObsiQuote = { text: said.text, time, seconds: time ? secondsOf(time) : -1, kind: said.text ? "quote" : "scene" };
+		if (colour) q.colour = colour;
+		if (link) q.link = link;
+		if (pictures.length) q.pictures = pictures.filter(Boolean);
+		addTags(q, [...said.tags, ...tags]);
+		out.push(q);
+		open = q;
 	};
+
 	for (const raw of body.split(/\r?\n/)) {
 		const m = raw.match(/^\s*>\s?(.*)$/);
-		if (m) block.push(m[1].trim());
-		else flush();
+		if (m) {
+			block.push(m[1].trim());
+			continue;
+		}
+		flush();
+		const line = raw.trim();
+		if (!line) continue;
+		if (/^#{1,6}\s/.test(line)) {
+			// A heading ("## Review") ends what a quote may own: the words under it are not its note.
+			open = null;
+			continue;
+		}
+		const id = line.match(BLOCK_LINE);
+		if (id) {
+			if (open) open.block = id[1];
+			// The block id closes the quote: what follows is not its note.
+			open = null;
+			continue;
+		}
+		const moment = line.match(MOMENT);
+		if (moment) {
+			let rest = moment[3];
+			const idEnd = rest.match(BLOCK_END);
+			if (idEnd) rest = rest.slice(0, rest.length - idEnd[0].length);
+			const { text, tags } = splitTags(rest);
+			const q: ObsiQuote = { text: "", time: moment[1], seconds: secondsOf(moment[1]), kind: "moment" };
+			if (moment[2].trim()) q.link = moment[2].trim();
+			if (text) q.note = text.replace(/^\\/, "");
+			addTags(q, tags);
+			if (idEnd) q.block = idEnd[1];
+			if (q.note) out.push(q);
+			open = null;
+			continue;
+		}
+		if (!open) continue;
+		// Your note, a line at a time, with any #tags at its end.
+		let text = line;
+		const idEnd = text.match(BLOCK_END);
+		if (idEnd) text = text.slice(0, text.length - idEnd[0].length);
+		const said = splitTags(text);
+		addTags(open, said.tags);
+		if (said.text) {
+			const words = said.text.replace(/^\\/, "");
+			open.note = open.note ? `${open.note}\n${words}` : words;
+		}
+		if (idEnd) {
+			open.block = idEnd[1];
+			open = null;
+		}
 	}
 	flush();
-	return out.sort((a, b) => (a.seconds < 0 ? 1e9 : a.seconds) - (b.seconds < 0 ? 1e9 : b.seconds));
+	const quotes = out.sort((a, b) => (a.seconds < 0 ? 1e9 : a.seconds) - (b.seconds < 0 ? 1e9 : b.seconds));
+	return overview ? { quotes, overview } : { quotes };
+}
+
+/** The quotes in an ObsiTube note's body, in movie order. See parseQuoteNote. */
+export function parseQuotes(markdown: string): ObsiQuote[] {
+	return parseQuoteNote(markdown).quotes;
 }
 
 /**
@@ -369,4 +583,52 @@ export function viewingDays(m: ObsiMovie): string[] {
 /** One key per un-like the phone wrote, so an old one is not applied again after you like it here. */
 export function unlikeKey(m: ObsiMovie): string {
 	return `${viewingKey(m)}|unliked@${m.updated ?? ""}`;
+}
+
+function norm(s: string): string {
+	return s
+		.toLowerCase()
+		.normalize("NFKD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/[\u2018\u2019]/g, "'")
+		.replace(/[^\p{L}\p{N}'# ]+/gu, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+/**
+ * How well a quote from the film called [film] matches [query], the way ObsiTube's own quote search
+ * ranks (QuoteContext.match): every word must be somewhere in its words, note, tags, context or the film's
+ * name. Words in the quote count most, then your note and tags, then the context, then the film. The
+ * whole phrase in the quote beats the same words apart. Null when a word is missing; 0 for no query.
+ */
+export function quoteMatch(query: string, q: ObsiQuote, film: string): number | null {
+	const words = norm(query).split(" ").filter(Boolean);
+	if (!words.length) return 0;
+	const text = norm(q.text);
+	const mine = norm(`${q.note ?? ""} ${(q.tags ?? []).map((t) => `#${t}`).join(" ")}`);
+	const about = norm(`${q.headline ?? ""} ${q.context ?? ""} ${(q.points ?? []).join(" ")} ${q.source ?? ""}`);
+	const name = norm(film);
+	let score = 0;
+	for (const w of words) {
+		const bare = w.replace(/^#/, "");
+		if (new RegExp(`(^| )${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text)) score += 10;
+		else if (text.includes(w)) score += 8;
+		else if (mine.includes(w) || (w.startsWith("#") && mine.includes(`#${bare}`))) score += 6;
+		else if (about.includes(w)) score += 3;
+		else if (name.includes(w)) score += 2;
+		else return null;
+	}
+	if (words.length > 1 && text.includes(words.join(" "))) score += 12;
+	return score;
+}
+
+/** The quote ready to paste anywhere: its words in quote marks, then the film and time, then your note. */
+export function shareQuote(q: ObsiQuote, filmLine: string): string {
+	const parts: string[] = [];
+	if (q.text) parts.push(`\u201C${q.text}\u201D`);
+	const where = [filmLine, q.time].filter(Boolean).join(", ");
+	if (where) parts.push(where);
+	if (q.note) parts.push("", q.note);
+	return parts.join("\n").trim();
 }

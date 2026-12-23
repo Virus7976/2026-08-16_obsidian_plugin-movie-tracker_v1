@@ -411,6 +411,25 @@ export class TmdbClient {
 		return { results: data.results ?? [], total_pages: data.total_pages ?? 1 };
 	}
 
+	/**
+	 * The TMDB title behind an IMDb id, for a link that carries only that. A film first, then a series.
+	 * Null when TMDB does not know it.
+	 */
+	async findByImdb(imdbId: string): Promise<{ id: number; media_type: "movie" | "tv" } | null> {
+		const data = await this.cached(
+			`find-${imdbId}`,
+			() =>
+				this.request<{ movie_results?: { id: number }[]; tv_results?: { id: number }[] }>(`/find/${encodeURIComponent(imdbId)}`, {
+					external_source: "imdb_id",
+				}),
+			true
+		);
+		const film = data.movie_results?.[0];
+		if (film) return { id: film.id, media_type: "movie" };
+		const show = data.tv_results?.[0];
+		return show ? { id: show.id, media_type: "tv" } : null;
+	}
+
 	async getFilm(id: number): Promise<TmdbFilm> {
 		return this.cached(
 			`movie2-${id}`,

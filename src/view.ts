@@ -26,6 +26,7 @@ import { sortEntries } from "./render/query";
 import { redact } from "./secrets";
 import { renderEmpty } from "./ui/empty";
 import { paintReviews } from "./ui/reviewPane";
+import { QuotesScreen } from "./ui/quotes";
 import { openAsk } from "./ui/askSheet";
 import { handleKey, isTyping, keepFocus } from "./ui/keys";
 import { paintHero } from "./ui/hero";
@@ -37,7 +38,7 @@ import { measure, stampWidth, stampChromeInsets, topInset, sizeBody } from "./ut
 
 export const REEL_VIEW = "reel-view";
 
-type Tab = "library" | "discover" | "rate" | "upnext" | "diary" | "stats";
+type Tab = "library" | "discover" | "rate" | "upnext" | "diary" | "quotes" | "stats";
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
 	{ id: "library", label: "Library", icon: "layout-grid" },
@@ -45,6 +46,8 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 	{ id: "rate", label: "Rate", icon: "star" },
 	{ id: "upnext", label: "Up next", icon: "play" },
 	{ id: "diary", label: "Diary", icon: "calendar-days" },
+	// Only shown once ObsiTube has written a quote into the vault: see ReelView.tabs().
+	{ id: "quotes", label: "Quotes", icon: "quote" },
 	{ id: "stats", label: "Stats", icon: "bar-chart-3" },
 ];
 
@@ -83,6 +86,8 @@ export class ReelView extends ItemView {
 	private rateScreen: RateScreen | null = null;
 	/** Kept across repaints so rows aren't refetched on every tab switch. */
 	private discoverScreen: DiscoverScreen | null = null;
+	/** Kept across repaints so the order, tags and place survive. Made the first time Quotes opens. */
+	private quotesScreen: QuotesScreen | null = null;
 	/**
 	 * Set by the navigation methods, consumed by the next paint.
 	 *
@@ -115,6 +120,24 @@ export class ReelView extends ItemView {
 
 	getIcon(): string {
 		return "reel";
+	}
+
+	/** The sections on offer. Quotes only once there are quotes, or while you are on it. */
+	private tabs(): typeof TABS {
+		return TABS.filter((t) => t.id !== "quotes" || this.tab === "quotes" || this.plugin.obsitube.hasQuotes());
+	}
+
+	/** The title whose page is open, if one is. */
+	currentTitle(): Entry | undefined {
+		return this.detail?.current;
+	}
+
+	/** Open Quotes searched for [query]. */
+	searchQuotes(query: string): void {
+		this.showTab("quotes");
+		this.query = query;
+		if (this.searchEl) this.searchEl.value = query;
+		this.paint();
 	}
 
 	async onOpen(): Promise<void> {
@@ -321,6 +344,13 @@ export class ReelView extends ItemView {
 				this.paint();
 			})
 		);
+		// A phone synced new quotes: the Quotes screen and the counts on posters catch up.
+		this.register(
+			this.plugin.obsitube.onChange(() => {
+				this.quotesScreen?.invalidate();
+				if (!this.detail && (this.tab === "quotes" || this.tab === "library")) this.paint();
+			})
+		);
 	}
 
 	private build(): void {
@@ -462,6 +492,7 @@ export class ReelView extends ItemView {
 				this.paint();
 			});
 			btn.dataset.tab = t.id;
+			if (t.id === "quotes") btn.addClass("reel-tab-quotes");
 		}
 		// The row runs off the right edge on a phone, where "Stats" was sliced
 		// in half and read as a rendering fault. A fade says "there is more"; it
@@ -708,6 +739,7 @@ export class ReelView extends ItemView {
 			// aria-current, not aria-pressed: this is "which screen am I on",
 			// and a tab announced as "pressed" describes the wrong thing.
 			setSelected(el, el.dataset.tab === this.tab, "tab");
+			if (el.dataset.tab === "quotes") el.toggleAttribute("hidden", !this.tabs().some((t) => t.id === "quotes"));
 			// On a title page H and L belong to that page's own tabs.
 			el.toggleAttribute("data-sidebar-jump-tab", !this.detail);
 		});
@@ -798,7 +830,7 @@ export class ReelView extends ItemView {
 	 * screen that throws never gets to clean up, and this has to hold even then.
 	 */
 	private clearScreenClasses(): void {
-		this.bodyEl.removeClasses(["reel-discover", "reel-detail", "reel-stats", "reel-rate", "reel-upnext", "reel-diary"]);
+		this.bodyEl.removeClasses(["reel-discover", "reel-detail", "reel-stats", "reel-rate", "reel-upnext", "reel-diary", "reel-quotes-screen"]);
 	}
 
 	/**
@@ -879,6 +911,11 @@ export class ReelView extends ItemView {
 		} else if (this.tab === "diary") {
 			this.paintFilters({ showSort: false });
 			this.paintDiary();
+		} else if (this.tab === "quotes") {
+			// Quotes are not titles, so the library filters mean nothing here. The search box does.
+			if (!Platform.isMobile) this.paintToolbar({ sort: false, filter: false });
+			this.quotesScreen ??= new QuotesScreen(this.plugin, (entry) => this.openDetail(entry, "quotes"));
+			this.quotesScreen.render(this.bodyEl, this.query, Platform.isMobile && !this.contentEl.hasClass("is-w700"));
 		} else {
 			// Films and shows answer different questions — hours of film and
 			// episodes watched aren't comparable — so the tab scopes. It used to
@@ -960,7 +997,7 @@ export class ReelView extends ItemView {
 	 */
 	private openNav(el: HTMLElement): void {
 		const menu = new Menu();
-		for (const t of TABS) {
+		for (const t of this.tabs()) {
 			menu.addItem((item) =>
 				item
 					.setTitle(t.label)
@@ -1418,8 +1455,9 @@ export class ReelView extends ItemView {
 	private stepTab = (ev: Event): void => {
 		if (this.detail) return;
 		const by = (ev as CustomEvent<number>).detail;
-		const at = TABS.findIndex((t) => t.id === this.tab);
-		const next = TABS[(at + by + TABS.length) % TABS.length];
+		const tabs = this.tabs();
+		const at = tabs.findIndex((t) => t.id === this.tab);
+		const next = tabs[(at + by + tabs.length) % tabs.length];
 		this.showTab(next.id);
 	};
 

@@ -141,7 +141,7 @@ await page.waitForFunction(() => document.body.classList.contains("reel-settled"
 
 if (expand) {
 	await page.evaluate(() => {
-		for (const t of document.querySelectorAll(".reel-fold-toggle")) t.click();
+		for (const t of document.querySelectorAll(".reel-fold-toggle, .reel-qcard-more, .reel-quotes-overview-btn")) t.click();
 	});
 	// The fold has a transition; measuring it mid-animation is how a 44px
 	// button was reported as 26px for three rounds.
