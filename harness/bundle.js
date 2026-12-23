@@ -138,8 +138,8 @@
     }
   };
   var Modal = class {
-    constructor(app2) {
-      this.app = app2;
+    constructor(app3) {
+      this.app = app3;
       this.contentEl = document.createElement("div");
       this.modalEl = document.createElement("div");
       this.titleEl = document.createElement("div");
@@ -174,6 +174,15 @@
       return this;
     }
     showAtPosition() {
+    }
+  };
+  var Component = class {
+    load() {
+    }
+  };
+  var MarkdownRenderer = class {
+    static async render(_app, markdown, el) {
+      el.textContent = markdown;
     }
   };
   var BaseComponent = class {
@@ -342,9 +351,9 @@
     }
   };
   var PluginSettingTab = class {
-    constructor(app2, plugin2) {
-      this.app = app2;
-      this.plugin = plugin2;
+    constructor(app3, plugin3) {
+      this.app = app3;
+      this.plugin = plugin3;
       this.containerEl = document.createElement("div");
     }
     display() {
@@ -427,6 +436,7 @@
   }
   var SuggestModal = class extends Modal {
   };
+  var Keymap = { isModEvent: () => false };
 
   // src/secrets.ts
   var guarded = /* @__PURE__ */ new Set();
@@ -536,9 +546,9 @@
 
   // src/ui/quickRate.ts
   var QuickRate = class extends Modal {
-    constructor(plugin2, entry, file) {
-      super(plugin2.app);
-      this.plugin = plugin2;
+    constructor(plugin3, entry, file) {
+      super(plugin3.app);
+      this.plugin = plugin3;
       this.entry = entry;
       this.file = file;
     }
@@ -606,9 +616,9 @@
 
   // src/ui/listPicker.ts
   var ListPicker = class extends Modal {
-    constructor(app2, plugin2, entry, file) {
-      super(app2);
-      this.plugin = plugin2;
+    constructor(app3, plugin3, entry, file) {
+      super(app3);
+      this.plugin = plugin3;
       this.entry = entry;
       this.file = file;
       this.selected = new Set(entry.lists);
@@ -994,18 +1004,18 @@ ${body}
     });
     return done;
   }
-  function isConfigured(plugin2, spec) {
-    return spec.keys.every((k) => plugin2.credentials.has(k));
+  function isConfigured(plugin3, spec) {
+    return spec.keys.every((k) => plugin3.credentials.has(k));
   }
-  function proves(plugin2, k) {
+  function proves(plugin3, k) {
     if (k === "mastodonHost")
-      return Boolean(normaliseHost(plugin2.settings.mastodonHost));
-    return plugin2.credentials.has(k);
+      return Boolean(normaliseHost(plugin3.settings.mastodonHost));
+    return plugin3.credentials.has(k);
   }
-  function isPartial(plugin2, spec) {
-    if (isConfigured(plugin2, spec))
+  function isPartial(plugin3, spec) {
+    if (isConfigured(plugin3, spec))
       return false;
-    return spec.steps.some((s) => s.key && proves(plugin2, s.key));
+    return spec.steps.some((s) => s.key && proves(plugin3, s.key));
   }
   function partialPhrase(partial) {
     if (!partial.length)
@@ -1016,7 +1026,7 @@ ${body}
       return `${partial[0].name} and ${partial[1].name} are half set up`;
     return `${partial.length} are half set up`;
   }
-  function setupState(plugin2) {
+  function setupState(plugin3) {
     const essential = FEATURES.find((f) => f.essential);
     const done = [];
     const partial = [];
@@ -1024,14 +1034,14 @@ ${body}
     for (const f of FEATURES) {
       if (f.essential)
         continue;
-      if (isConfigured(plugin2, f))
+      if (isConfigured(plugin3, f))
         done.push(f);
-      else if (isPartial(plugin2, f))
+      else if (isPartial(plugin3, f))
         partial.push(f);
       else
         todo.push(f);
     }
-    return { done, partial, todo, blocked: !isConfigured(plugin2, essential), essential };
+    return { done, partial, todo, blocked: !isConfigured(plugin3, essential), essential };
   }
 
   // src/health.ts
@@ -1121,63 +1131,63 @@ ${body}
   }
 
   // src/checks.ts
-  function checkable(plugin2, id) {
+  function checkable(plugin3, id) {
     if (!TESTABLE.includes(id))
       return false;
-    if (NEEDS_KEY_TO_CHECK.includes(id) && plugin2.credentials.needsUnlock)
+    if (NEEDS_KEY_TO_CHECK.includes(id) && plugin3.credentials.needsUnlock)
       return false;
     switch (id) {
       case "mastodon":
-        return Boolean(normaliseHost(plugin2.settings.mastodonHost));
+        return Boolean(normaliseHost(plugin3.settings.mastodonHost));
       default:
-        return plugin2.credentials.has(id);
+        return plugin3.credentials.has(id);
     }
   }
-  async function run(plugin2, id) {
+  async function run(plugin3, id) {
     switch (id) {
       case "tmdb":
-        return plugin2.tmdb.testCredentials();
+        return plugin3.tmdb.testCredentials();
       case "omdb":
-        return plugin2.omdb.test();
+        return plugin3.omdb.test();
       case "dtdd":
-        return plugin2.dtdd.test();
+        return plugin3.dtdd.test();
       case "openrouter":
-        return plugin2.ai.test();
+        return plugin3.ai.test();
       case "mastodon":
-        return plugin2.publish.mastodon.test();
+        return plugin3.publish.mastodon.test();
       case "trakt":
-        return plugin2.publish.trakt.test();
+        return plugin3.publish.trakt.test();
       default:
         return { ok: false, error: "Nothing to check." };
     }
   }
-  async function checkFeature(plugin2, id, now) {
-    if (!checkable(plugin2, id))
+  async function checkFeature(plugin3, id, now) {
+    if (!checkable(plugin3, id))
       return null;
     let out;
     try {
-      out = await run(plugin2, id);
+      out = await run(plugin3, id);
     } catch (e) {
       out = { ok: false, error: redact(e) };
     }
     const rec = out.ok ? { at: now, ok: true, ...out.proves ? { proves: out.proves } : {}, ...out.note ? { note: out.note } : {} } : { at: now, ok: false, error: redact(out.error) };
-    plugin2.settings.connectionHealth[id] = rec;
+    plugin3.settings.connectionHealth[id] = rec;
     return rec;
   }
-  async function checkAll(plugin2, now) {
-    const ids = TESTABLE.filter((id) => checkable(plugin2, id));
-    await Promise.all(ids.map((id) => checkFeature(plugin2, id, now)));
-    await plugin2.saveSettings();
-    return ids.filter((id) => plugin2.settings.connectionHealth[id]?.ok === false);
+  async function checkAll(plugin3, now) {
+    const ids = TESTABLE.filter((id) => checkable(plugin3, id));
+    await Promise.all(ids.map((id) => checkFeature(plugin3, id, now)));
+    await plugin3.saveSettings();
+    return ids.filter((id) => plugin3.settings.connectionHealth[id]?.ok === false);
   }
 
   // src/ui/confirm.ts
-  function confirm(app2, opts) {
-    return new Promise((resolve) => new ConfirmModal(app2, opts, resolve).open());
+  function confirm(app3, opts) {
+    return new Promise((resolve) => new ConfirmModal(app3, opts, resolve).open());
   }
   var ConfirmModal = class extends Modal {
-    constructor(app2, opts, done) {
-      super(app2);
+    constructor(app3, opts, done) {
+      super(app3);
       this.opts = opts;
       this.done = done;
       this.answered = false;
@@ -1217,9 +1227,9 @@ ${body}
 
   // src/ui/traktSignIn.ts
   var TraktSignIn = class extends Modal {
-    constructor(app2, plugin2, app_, onDone) {
-      super(app2);
-      this.plugin = plugin2;
+    constructor(app3, plugin3, app_, onDone) {
+      super(app3);
+      this.plugin = plugin3;
       this.app_ = app_;
       this.onDone = onDone;
       this.stop = false;
@@ -1478,12 +1488,12 @@ ${body}
         b.setCta();
       b.setDisabled(!hasApp);
       b.onClick(async () => {
-        const app2 = await ctx.plugin.publish.app();
-        if (!app2) {
+        const app3 = await ctx.plugin.publish.app();
+        if (!app3) {
           new Notice("Reel: couldn't read the Trakt application.");
           return;
         }
-        new TraktSignIn(ctx.app, ctx.plugin, app2, (ok) => {
+        new TraktSignIn(ctx.app, ctx.plugin, app3, (ok) => {
           if (ok)
             ctx.onChanged();
         }).open();
@@ -1551,9 +1561,9 @@ ${body}
 
   // src/ui/setupSheet.ts
   var SetupSheet = class extends Modal {
-    constructor(app2, plugin2, spec, onDone) {
-      super(app2);
-      this.plugin = plugin2;
+    constructor(app3, plugin3, spec, onDone) {
+      super(app3);
+      this.plugin = plugin3;
       this.spec = spec;
       this.onDone = onDone;
       this.ticked = /* @__PURE__ */ new Set();
@@ -1883,13 +1893,13 @@ ${body}
 
   // src/ui/publishSheet.ts
   var PublishSheet = class extends Modal {
-    constructor(app2, plugin2, opts) {
-      super(app2);
-      this.plugin = plugin2;
+    constructor(app3, plugin3, opts) {
+      super(app3);
+      this.plugin = plugin3;
       this.opts = opts;
       this.chosen = /* @__PURE__ */ new Set();
       this.busy = false;
-      this.spoiler = plugin2.settings.publishSpoilerDefault;
+      this.spoiler = plugin3.settings.publishSpoilerDefault;
     }
     get payload() {
       return {
@@ -2259,10 +2269,10 @@ ${body}
   }
 
   // src/ui/personBadge.ts
-  function opinionOf(plugin2, personId) {
+  function opinionOf(plugin3, personId) {
     if (!personId)
       return null;
-    const held = plugin2.settings.people?.[String(personId)];
+    const held = plugin3.settings.people?.[String(personId)];
     if (!held)
       return null;
     if (held.rating == null && !held.liked)
@@ -2281,8 +2291,8 @@ ${body}
     const badge = el.createDiv({ cls: "reel-person-badge is-liked", text: "\u2665" });
     badge.setAttr("aria-label", `You like ${opinion.name}`);
   }
-  function badgePerson(plugin2, el, personId) {
-    attachOpinion(el, opinionOf(plugin2, personId));
+  function badgePerson(plugin3, el, personId) {
+    attachOpinion(el, opinionOf(plugin3, personId));
   }
 
   // src/ui/titleExtras.ts
@@ -2336,7 +2346,7 @@ ${body}
     }
     link2("TMDB", tmdbUrl(meta.id, isTv ? "tv" : "film"));
   }
-  function paintCast(plugin2, slot, meta, isTv) {
+  function paintCast(plugin3, slot, meta, isTv) {
     const credits = isTv ? meta.aggregate_credits : meta.credits;
     const cast = (credits?.cast ?? []).slice(0, 12);
     if (!cast.length)
@@ -2345,12 +2355,12 @@ ${body}
     for (const person of cast) {
       const card = strip.createDiv({ cls: "reel-castcard" });
       const face = card.createDiv({ cls: "reel-castface" });
-      const src = person.profile_path ? plugin2.tmdb.posterUrl(person.profile_path, "w185") : null;
+      const src = person.profile_path ? plugin3.tmdb.posterUrl(person.profile_path, "w185") : null;
       if (src)
         face.createEl("img", { attr: { src, alt: "", loading: "lazy" } });
       else
-        plugin2.people.attach(face, person.name);
-      const held = opinionOf(plugin2, person.id);
+        plugin3.people.attach(face, person.name);
+      const held = opinionOf(plugin3, person.id);
       if (held) {
         const mark = face.createDiv({ cls: "reel-castmark" });
         if (held.rating != null)
@@ -2364,24 +2374,24 @@ ${body}
         card.createDiv({ cls: "reel-castrole", text: role });
     }
   }
-  async function paintExtras(plugin2, slot, id, isTv) {
+  async function paintExtras(plugin3, slot, id, isTv) {
     try {
-      const meta = isTv ? await plugin2.tmdb.getShow(id) : await plugin2.tmdb.getFilm(id);
+      const meta = isTv ? await plugin3.tmdb.getShow(id) : await plugin3.tmdb.getFilm(id);
       const url = trailerUrl(meta.videos?.results);
       if (url)
         paintTrailer(slot, url);
-      paintCast(plugin2, slot, meta, isTv);
+      paintCast(plugin3, slot, meta, isTv);
       paintLinks(slot, meta, isTv);
     } catch {
     }
   }
-  async function paintTrailerFor(plugin2, slot, id, isTv, known) {
+  async function paintTrailerFor(plugin3, slot, id, isTv, known) {
     if (known) {
       paintTrailer(slot, known);
       return;
     }
     try {
-      const meta = isTv ? await plugin2.tmdb.getShow(id) : await plugin2.tmdb.getFilm(id);
+      const meta = isTv ? await plugin3.tmdb.getShow(id) : await plugin3.tmdb.getFilm(id);
       const url = trailerUrl(meta.videos?.results);
       if (url)
         paintTrailer(slot, url);
@@ -2391,20 +2401,20 @@ ${body}
 
   // src/ui/reviewPane.ts
   var EXCERPT = 220;
-  function fileFor(plugin2, entry) {
-    const f = plugin2.app.vault.getAbstractFileByPath(entry.path);
+  function fileFor(plugin3, entry) {
+    const f = plugin3.app.vault.getAbstractFileByPath(entry.path);
     return f instanceof TFile ? f : null;
   }
   var cache = /* @__PURE__ */ new Map();
-  async function readReviews(plugin2, entry) {
-    const file = fileFor(plugin2, entry);
+  async function readReviews(plugin3, entry) {
+    const file = fileFor(plugin3, entry);
     if (!file)
       return [];
     const hit = cache.get(file.path);
     if (hit && hit.mtime === file.stat.mtime)
       return hit.reviews;
     try {
-      const reviews2 = reviewsNewestFirst(await plugin2.app.vault.cachedRead(file));
+      const reviews2 = reviewsNewestFirst(await plugin3.app.vault.cachedRead(file));
       cache.set(file.path, { mtime: file.stat.mtime, reviews: reviews2 });
       return reviews2;
     } catch {
@@ -2414,14 +2424,14 @@ ${body}
   function forgetReviews(path) {
     cache.delete(path);
   }
-  function paintReviews(plugin2, container, entry, opts = {}) {
+  function paintReviews(plugin3, container, entry, opts = {}) {
     const pane = container.createDiv({ cls: "reel-yours is-loading" });
     const fill = () => {
-      void readReviews(plugin2, entry).then((all2) => {
+      void readReviews(plugin3, entry).then((all2) => {
         if (!pane.isConnected)
           return;
         pane.removeClass("is-loading");
-        draw(plugin2, pane, entry, all2, opts);
+        draw(plugin3, pane, entry, all2, opts);
       });
     };
     if (!opts.lazy || typeof IntersectionObserver === "undefined") {
@@ -2439,15 +2449,15 @@ ${body}
     );
     io.observe(pane);
   }
-  function draw(plugin2, pane, entry, all2, opts) {
+  function draw(plugin3, pane, entry, all2, opts) {
     pane.empty();
     const reviews2 = opts.onlyDate ? all2.filter((r) => r.date === opts.onlyDate) : all2;
     const shown2 = opts.limit ? reviews2.slice(0, opts.limit) : reviews2;
     const repaint = () => {
       forgetReviews(entry.path);
-      void readReviews(plugin2, entry).then((fresh) => {
+      void readReviews(plugin3, entry).then((fresh) => {
         if (pane.isConnected)
-          draw(plugin2, pane, entry, fresh, opts);
+          draw(plugin3, pane, entry, fresh, opts);
       });
       opts.onChange?.();
     };
@@ -2460,13 +2470,13 @@ ${body}
       empty.createDiv({ cls: "reel-yours-label", text: opts.heading ?? "Your review" });
       empty.createDiv({
         cls: "reel-dim",
-        text: entry.watched.length ? "You have not written about this one yet." : "Write about it now, or when you log it."
+        text: entry.watched.length ? "No review yet." : "Write about it now, or when you log it."
       });
       const write = empty.createEl("button", { cls: "reel-btn", attr: { type: "button" } });
       setIcon(write.createSpan(), "pencil-line");
       write.createSpan({ text: "Write a review" });
       write.addEventListener("click", () => {
-        new ReviewEditor(plugin2, entry, null, repaint).open();
+        new ReviewEditor(plugin3, entry, null, repaint).open();
       });
       return;
     }
@@ -2483,8 +2493,8 @@ ${body}
       if (review.rating != null)
         renderStarsStatic(head.createSpan({ cls: "reel-yours-stars" }), review.rating);
       if (opts.editable) {
-        if (plugin2.publish.anyEnabled) {
-          const already = plugin2.publish.publishedTo(entry);
+        if (plugin3.publish.anyEnabled) {
+          const already = plugin3.publish.publishedTo(entry);
           const gone = Object.keys(already).length > 0;
           const send = head.createEl("button", {
             cls: `reel-yours-publish clickable-icon${gone ? " is-published" : ""}`,
@@ -2496,7 +2506,7 @@ ${body}
           setIcon(send, gone ? "check-circle-2" : "send");
           send.addEventListener("click", (ev) => {
             ev.stopPropagation();
-            new PublishSheet(plugin2.app, plugin2, {
+            new PublishSheet(plugin3.app, plugin3, {
               entry,
               date: review.date,
               rating: review.rating ?? entry.rating,
@@ -2510,7 +2520,7 @@ ${body}
           attr: { type: "button", "aria-label": "Edit this review" }
         });
         setIcon(edit, "pencil-line");
-        edit.addEventListener("click", () => new ReviewEditor(plugin2, entry, review, repaint).open());
+        edit.addEventListener("click", () => new ReviewEditor(plugin3, entry, review, repaint).open());
       }
       const long = review.text.length > EXCERPT;
       const body = box.createDiv({ cls: "reel-yours-body" });
@@ -2519,9 +2529,9 @@ ${body}
         const more = box.createEl("button", { cls: "reel-yours-more", text: "Read the rest", attr: { type: "button" } });
         more.addEventListener("click", (ev) => {
           ev.stopPropagation();
-          const file = fileFor(plugin2, entry);
+          const file = fileFor(plugin3, entry);
           if (file)
-            void plugin2.app.workspace.getLeaf(false).openFile(file);
+            void plugin3.app.workspace.getLeaf(false).openFile(file);
         });
       }
     }
@@ -2529,15 +2539,15 @@ ${body}
       const add = pane.createEl("button", { cls: "reel-yours-add", attr: { type: "button" } });
       setIcon(add.createSpan(), "plus");
       add.createSpan({ text: "Add another" });
-      add.addEventListener("click", () => new ReviewEditor(plugin2, entry, null, repaint).open());
+      add.addEventListener("click", () => new ReviewEditor(plugin3, entry, null, repaint).open());
     } else if (opts.limit && reviews2.length > opts.limit) {
       pane.createDiv({ cls: "reel-dim reel-yours-count", text: `${reviews2.length - opts.limit} more` });
     }
   }
   var ReviewEditor = class extends Modal {
-    constructor(plugin2, entry, review, onSaved, episode) {
-      super(plugin2.app);
-      this.plugin = plugin2;
+    constructor(plugin3, entry, review, onSaved, episode) {
+      super(plugin3.app);
+      this.plugin = plugin3;
       this.entry = entry;
       this.review = review;
       this.onSaved = onSaved;
@@ -2665,9 +2675,9 @@ ${body}
 
   // src/ui/logSheet.ts
   var LogSheet = class extends Modal {
-    constructor(app2, plugin2, opts) {
-      super(app2);
-      this.plugin = plugin2;
+    constructor(app3, plugin3, opts) {
+      super(app3);
+      this.plugin = plugin3;
       this.opts = opts;
       this.date = todayISO();
       this.liked = false;
@@ -2886,9 +2896,9 @@ ${body}
   }
 
   // src/ui/titleMenu.ts
-  function showTitleMenu(plugin2, entry, x, y, opts = {}) {
+  function showTitleMenu(plugin3, entry, x, y, opts = {}) {
     const { onSelect } = opts;
-    const file = plugin2.app.vault.getAbstractFileByPath(entry.path);
+    const file = plugin3.app.vault.getAbstractFileByPath(entry.path);
     if (!(file instanceof TFile)) {
       new Notice("Reel: note not found.");
       return;
@@ -2901,31 +2911,31 @@ ${body}
           if (onSelect)
             onSelect(entry);
           else
-            void plugin2.openDetail(entry);
+            void plugin3.openDetail(entry);
         })
       );
     }
     menu.addItem(
-      (i) => i.setTitle(entry.rating != null ? "Change rating" : "Rate").setIcon("star").onClick(() => new QuickRate(plugin2, entry, file).open())
+      (i) => i.setTitle(entry.rating != null ? "Change rating" : "Rate").setIcon("star").onClick(() => new QuickRate(plugin3, entry, file).open())
     );
     menu.addItem(
-      (i) => i.setTitle(entry.liked ? "Unlike" : "Like").setIcon("heart").onClick(() => run2(plugin2.notes.toggleLiked(file).then((on) => plugin2.undo.offer(on ? "Liked" : "Unliked"))))
+      (i) => i.setTitle(entry.liked ? "Unlike" : "Like").setIcon("heart").onClick(() => run2(plugin3.notes.toggleLiked(file).then((on) => plugin3.undo.offer(on ? "Liked" : "Unliked"))))
     );
     menu.addItem(
-      (i) => i.setTitle("Write a review").setIcon("pencil-line").onClick(() => new ReviewEditor(plugin2, entry, null, () => {
+      (i) => i.setTitle("Write a review").setIcon("pencil-line").onClick(() => new ReviewEditor(plugin3, entry, null, () => {
       }).open())
     );
     menu.addItem(
-      (i) => i.setTitle("Log a viewing").setIcon("calendar-plus").onClick(() => new LogSheet(plugin2.app, plugin2, { entry, file }).open())
+      (i) => i.setTitle("Log a viewing").setIcon("calendar-plus").onClick(() => new LogSheet(plugin3.app, plugin3, { entry, file }).open())
     );
     menu.addItem(
-      (i) => i.setTitle("Parents guide").setIcon("shield-alert").onClick(() => void plugin2.openDetail(entry, "content"))
+      (i) => i.setTitle("Parents guide").setIcon("shield-alert").onClick(() => void plugin3.openDetail(entry, "content"))
     );
     if (entry.status === "watchlist") {
       menu.addItem(
         (i) => i.setTitle("Mark watched").setIcon("check").onClick(
           () => run2(
-            plugin2.notes.setStatus(file, entry.type === "tv" ? "watching" : "watched").then(() => plugin2.undo.offer(`${entry.title} marked watched`))
+            plugin3.notes.setStatus(file, entry.type === "tv" ? "watching" : "watched").then(() => plugin3.undo.offer(`${entry.title} marked watched`))
           )
         )
       );
@@ -2933,20 +2943,20 @@ ${body}
       menu.addItem(
         (i) => i.setTitle("Move to watchlist").setIcon("bookmark").onClick(
           () => run2(
-            plugin2.notes.setStatus(file, "watchlist").then(() => plugin2.undo.offer(`${entry.title} moved to the watchlist`))
+            plugin3.notes.setStatus(file, "watchlist").then(() => plugin3.undo.offer(`${entry.title} moved to the watchlist`))
           )
         )
       );
     }
     menu.addSeparator();
     menu.addItem(
-      (i) => i.setTitle("Tags and lists\u2026").setIcon("list").onClick(() => new ListPicker(plugin2.app, plugin2, entry, file).open())
+      (i) => i.setTitle("Tags and lists\u2026").setIcon("list").onClick(() => new ListPicker(plugin3.app, plugin3, entry, file).open())
     );
-    door(menu, "Change status", "circle-dot", x, y, entry.title, (m) => statusItems(m, plugin2, entry, file, run2));
-    door(menu, "Find more like this", "sparkles", x, y, entry.title, (m) => findMoreItems(m, plugin2, entry));
+    door(menu, "Change status", "circle-dot", x, y, entry.title, (m) => statusItems(m, plugin3, entry, file, run2));
+    door(menu, "Find more like this", "sparkles", x, y, entry.title, (m) => findMoreItems(m, plugin3, entry));
     door(menu, "Look it up", "external-link", x, y, entry.title, (m) => lookUpItems(m, entry));
-    door(menu, "Where to watch", "tv", x, y, entry.title, (m) => whereItems(m, plugin2, entry));
-    door(menu, "Note", "file-text", x, y, entry.title, (m) => noteItems(m, plugin2, entry, file));
+    door(menu, "Where to watch", "tv", x, y, entry.title, (m) => whereItems(m, plugin3, entry));
+    door(menu, "Note", "file-text", x, y, entry.title, (m) => noteItems(m, plugin3, entry, file));
     menu.showAtPosition({ x, y });
   }
   function door(menu, title, icon, x, y, heading, fill) {
@@ -2967,20 +2977,20 @@ ${body}
     });
   }
   var open = (url) => void window.open(url, "_blank", "noopener");
-  function statusItems(m, plugin2, entry, file, run2) {
+  function statusItems(m, plugin3, entry, file, run2) {
     const options = entry.type === "tv" ? [["watchlist", "Watchlist"], ["watching", "Watching"], ["completed", "Completed"], ["paused", "Paused"], ["dropped", "Dropped"]] : [["watchlist", "Watchlist"], ["watched", "Watched"], ["dropped", "Dropped"]];
     for (const [value, label] of options) {
       m.addItem(
         (i) => i.setTitle(label).setChecked(entry.status === value).onClick(() => {
           if (entry.status === value)
             return;
-          run2(plugin2.notes.setStatus(file, value).then(() => plugin2.undo.offer(`${entry.title}: ${label.toLowerCase()}`)));
+          run2(plugin3.notes.setStatus(file, value).then(() => plugin3.undo.offer(`${entry.title}: ${label.toLowerCase()}`)));
         })
       );
     }
   }
-  function findMoreItems(m, plugin2, entry) {
-    const search = (query) => plugin2.openOmni(query, "all");
+  function findMoreItems(m, plugin3, entry) {
+    const search = (query) => plugin3.openOmni(query, "all");
     const row = (label, icon, query) => {
       if (!query)
         return;
@@ -2996,7 +3006,7 @@ ${body}
     row(`${entry.collection ?? ""}`, "layers", entry.collection);
     m.addSeparator();
     m.addItem(
-      (i) => i.setTitle("Similar titles").setIcon("compass").onClick(() => plugin2.openOmni("", "new", { id: entry.tmdbId, type: entry.type === "tv" ? "tv" : "movie", title: entry.title }))
+      (i) => i.setTitle("Similar titles").setIcon("compass").onClick(() => plugin3.openOmni("", "new", { id: entry.tmdbId, type: entry.type === "tv" ? "tv" : "movie", title: entry.title }))
     );
   }
   function lookUpItems(m, entry) {
@@ -3016,8 +3026,8 @@ ${body}
     const q = encodeURIComponent(`${entry.title}${entry.year ? ` ${entry.year}` : ""}`);
     link2("Search the web", `https://www.google.com/search?q=${q}`);
   }
-  function whereItems(m, plugin2, entry) {
-    const region = (plugin2.settings.region || "us").toLowerCase();
+  function whereItems(m, plugin3, entry) {
+    const region = (plugin3.settings.region || "us").toLowerCase();
     if (entry.providers.length) {
       for (const name of entry.providers.slice(0, 6)) {
         m.addItem(
@@ -3030,17 +3040,21 @@ ${body}
       (i) => i.setTitle("Open JustWatch").setIcon("external-link").onClick(() => open(`https://www.justwatch.com/${region}/search?q=${encodeURIComponent(entry.title)}`))
     );
   }
-  function noteItems(m, plugin2, entry, file) {
+  function noteItems(m, plugin3, entry, file) {
     m.addItem(
-      (i) => i.setTitle("Open note").setIcon("file-text").onClick(() => void plugin2.app.workspace.getLeaf(false).openFile(file))
+      (i) => i.setTitle("Open note").setIcon("file-text").onClick(() => void plugin3.app.workspace.getLeaf(false).openFile(file))
     );
     m.addItem(
-      (i) => i.setTitle("Open in new tab").setIcon("file-plus").onClick(() => void plugin2.app.workspace.getLeaf("tab").openFile(file))
+      (i) => i.setTitle("Open in new tab").setIcon("file-plus").onClick(() => void plugin3.app.workspace.getLeaf("tab").openFile(file))
     );
     m.addSeparator();
     m.addItem(
       (i) => i.setTitle("Copy link").setIcon("link").onClick(() => void navigator.clipboard.writeText(`[[${file.basename}]]`).then(() => new Notice("Link copied")))
     );
+    m.addItem((i) => i.setTitle("Copy Reel link").setIcon("external-link").onClick(() => plugin3.copyLink(entry)));
+    if (plugin3.obsitube?.quoteCount?.(entry)) {
+      m.addItem((i) => i.setTitle("Copy link to its quotes").setIcon("quote").onClick(() => plugin3.copyLink(entry, "quotes")));
+    }
     m.addItem(
       (i) => i.setTitle("Copy title and year").setIcon("copy").onClick(
         () => void navigator.clipboard.writeText(`${entry.title}${entry.year ? ` (${entry.year})` : ""}`).then(() => new Notice("Copied"))
@@ -3094,18 +3108,18 @@ ${body}
       true
     );
   }
-  function onHold(plugin2, el, entry) {
-    holdAt(el, (x, y) => showTitleMenu(plugin2, entry, x, y));
+  function onHold(plugin3, el, entry) {
+    holdAt(el, (x, y) => showTitleMenu(plugin3, entry, x, y));
   }
   var link = (m, title, url) => {
     m.addItem((i) => i.setTitle(title).setIcon("external-link").onClick(() => open(url)));
   };
-  function showPersonMenu(plugin2, person, x, y, onOpen) {
+  function showPersonMenu(plugin3, person, x, y, onOpen) {
     const menu = new Menu();
     if (onOpen)
       menu.addItem((i) => i.setTitle("Open").setIcon("user").onClick(onOpen));
     menu.addItem(
-      (i) => i.setTitle("Search your library").setIcon("search").onClick(() => void plugin2.openViewWithSearch(person.name))
+      (i) => i.setTitle("Search your library").setIcon("search").onClick(() => void plugin3.openViewWithSearch(person.name))
     );
     const q = encodeURIComponent(person.name);
     door(menu, "Look them up", "external-link", x, y, person.name, (m) => {
@@ -3119,7 +3133,7 @@ ${body}
     });
     menu.showAtPosition({ x, y });
   }
-  function showResultMenu(plugin2, r, x, y, onOpen, onAdd, onGuide) {
+  function showResultMenu(plugin3, r, x, y, onOpen, onAdd, onGuide) {
     const menu = new Menu();
     menu.addItem((i) => i.setTitle("Open").setIcon("panel-right").onClick(onOpen));
     if (onGuide)
@@ -3128,7 +3142,7 @@ ${body}
       menu.addItem((i) => i.setTitle("Add to watchlist").setIcon("bookmark").onClick(onAdd));
     const q = encodeURIComponent(`${r.title}${r.year ? ` ${r.year}` : ""}`);
     const kind = r.isTv ? "tv" : "movie";
-    const region = (plugin2.settings.region || "us").toLowerCase();
+    const region = (plugin3.settings.region || "us").toLowerCase();
     door(menu, "Look it up", "external-link", x, y, r.title, (m) => {
       link(m, "TMDB", `https://www.themoviedb.org/${kind}/${r.id}`);
       link(m, "IMDb", `https://www.imdb.com/find/?q=${q}&s=tt`);
@@ -3140,9 +3154,9 @@ ${body}
     });
     menu.showAtPosition({ x, y });
   }
-  function showChipMenu(plugin2, text2, x, y, extra2 = []) {
+  function showChipMenu(plugin3, text2, x, y, extra2 = []) {
     const menu = new Menu();
-    menu.addItem((i) => i.setTitle(`Search your library for "${text2}"`).setIcon("search").onClick(() => void plugin2.openViewWithSearch(text2)));
+    menu.addItem((i) => i.setTitle(`Search your library for "${text2}"`).setIcon("search").onClick(() => void plugin3.openViewWithSearch(text2)));
     menu.addItem(
       (i) => i.setTitle("Copy").setIcon("copy").onClick(() => {
         void navigator.clipboard.writeText(text2).then(() => new Notice(`Copied "${text2}"`));
@@ -3209,7 +3223,7 @@ ${body}
     return out.sort((a, b) => b.date.localeCompare(a.date));
   }
   var MONTHS2 = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  function paintDiaryRows(plugin2, list2, rows2, onOpen, opts = {}) {
+  function paintDiaryRows(plugin3, list2, rows2, onOpen, opts = {}) {
     let currentMonth = "";
     let currentDay = "";
     const months = /* @__PURE__ */ new Map();
@@ -3260,7 +3274,7 @@ ${body}
         row.addClass("is-same-day");
       }
       const thumb = row.createDiv({ cls: "reel-diary-thumb" });
-      plugin2.posters.attach(thumb, v.entry);
+      plugin3.posters.attach(thumb, v.entry);
       const body = row.createDiv({ cls: "reel-diary-body" });
       const title = body.createDiv({ cls: "reel-diary-title" });
       title.createSpan({ text: v.entry.title });
@@ -3276,7 +3290,7 @@ ${body}
       if (v.entry.liked)
         meta.createSpan({ cls: "reel-diary-liked", text: "\u2665", attr: { "aria-label": "Liked" } });
       opts.extras?.(body, v);
-      onHold(plugin2, row, v.entry);
+      onHold(plugin3, row, v.entry);
       row.addEventListener("click", () => onOpen(v));
       row.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") {
@@ -3606,7 +3620,7 @@ ${body}
   }
 
   // src/render/grid.ts
-  function wireCell(plugin2, cell, entry, onSelect) {
+  function wireCell(plugin3, cell, entry, onSelect) {
     let timer = null;
     let longPressed = false;
     let startX = 0;
@@ -3621,7 +3635,7 @@ ${body}
       longPressed = true;
       cell.removeClass("is-holding");
       haptic("hold");
-      showTitleMenu(plugin2, entry, x, y, { onSelect });
+      showTitleMenu(plugin3, entry, x, y, { onSelect });
     };
     cell.addEventListener("pointerdown", (e) => {
       longPressed = false;
@@ -3651,9 +3665,9 @@ ${body}
         onSelect(entry);
         return;
       }
-      const file = plugin2.app.vault.getAbstractFileByPath(entry.path);
+      const file = plugin3.app.vault.getAbstractFileByPath(entry.path);
       if (file instanceof TFile)
-        await plugin2.app.workspace.getLeaf(false).openFile(file);
+        await plugin3.app.workspace.getLeaf(false).openFile(file);
       else
         new Notice("Reel: note not found.");
     });
@@ -3665,13 +3679,13 @@ ${body}
         onSelect(entry);
         return;
       }
-      const file = plugin2.app.vault.getAbstractFileByPath(entry.path);
+      const file = plugin3.app.vault.getAbstractFileByPath(entry.path);
       if (file instanceof TFile) {
-        void plugin2.app.workspace.getLeaf(false).openFile(file).catch((e2) => new Notice(`Reel: ${redact(e2)}`));
+        void plugin3.app.workspace.getLeaf(false).openFile(file).catch((e2) => new Notice(`Reel: ${redact(e2)}`));
       }
     });
   }
-  function describe(el, entry) {
+  function describe(el, entry, quotes2 = 0) {
     const bits = [entry.title];
     const year2 = entry.year ?? entry.firstAirYear;
     if (year2)
@@ -3680,18 +3694,24 @@ ${body}
       bits.push(`rated ${entry.rating} out of 5`);
     if (entry.status === "watchlist")
       bits.push("on your watchlist");
+    if (quotes2)
+      bits.push(`${quotes2} quote${quotes2 === 1 ? "" : "s"} from ObsiTube`);
     el.setAttr("role", "button");
     el.setAttr("tabindex", "0");
     el.setAttr("aria-label", bits.join(", "));
   }
-  function renderPosterGrid(plugin2, el, rows2, onSelect) {
+  function quotesOf(plugin3, entry) {
+    return plugin3.obsitube?.quoteCount?.(entry) ?? 0;
+  }
+  function renderPosterGrid(plugin3, el, rows2, onSelect) {
     const grid = el.createDiv({ cls: "reel-grid", attr: { "data-sidebar-jump-grid": "" } });
     for (const entry of rows2) {
       const cell = grid.createDiv({ cls: "reel-cell" });
       cell.dataset.reelPath = entry.path;
-      describe(cell, entry);
+      const quotes2 = quotesOf(plugin3, entry);
+      describe(cell, entry, quotes2);
       const posterEl = cell.createDiv({ cls: "reel-cell-poster" });
-      plugin2.posters.attach(posterEl, entry);
+      plugin3.posters.attach(posterEl, entry);
       if (entry.certification)
         posterEl.createDiv({ cls: "reel-cell-cert", text: entry.certification });
       if (entry.liked)
@@ -3725,20 +3745,32 @@ ${body}
       else if (entry.type === "tv" && entry.seasons.length) {
         facts.push(`${entry.seasons.length} season${entry.seasons.length === 1 ? "" : "s"}`);
       }
-      if (facts.length)
-        caption.createDiv({ cls: "reel-cell-year", text: facts.join(" \u2022 ") });
-      wireCell(plugin2, cell, entry, onSelect);
+      if (facts.length || quotes2) {
+        const line = caption.createDiv({ cls: "reel-cell-year" });
+        const [first, ...rest] = facts;
+        if (first)
+          line.append(first);
+        if (quotes2) {
+          if (first)
+            line.append(" \u2022 ");
+          line.createSpan({ cls: "reel-cell-quotes", text: `\u201C${quotes2}`, attr: { "aria-hidden": "true" } });
+        }
+        if (rest.length)
+          line.append(` \u2022 ${rest.join(" \u2022 ")}`);
+      }
+      wireCell(plugin3, cell, entry, onSelect);
     }
   }
-  function renderRowList(plugin2, el, rows2, compact = false, onSelect) {
+  function renderRowList(plugin3, el, rows2, compact = false, onSelect) {
     const list2 = el.createDiv({ cls: "reel-list" });
     for (const entry of rows2) {
       const row = list2.createDiv({ cls: "reel-row" });
       row.dataset.reelPath = entry.path;
-      describe(row, entry);
+      const quotes2 = quotesOf(plugin3, entry);
+      describe(row, entry, quotes2);
       if (!compact) {
         const thumb = row.createDiv({ cls: "reel-row-thumb" });
-        plugin2.posters.attach(thumb, entry);
+        plugin3.posters.attach(thumb, entry);
       }
       const body = row.createDiv({ cls: "reel-row-body" });
       const title = body.createDiv({ cls: "reel-row-title" });
@@ -3755,6 +3787,8 @@ ${body}
       if (entry.type === "tv" && entry.lastWatched) {
         meta.createSpan({ text: `S${entry.lastWatched.season}E${entry.lastWatched.episode}` });
       }
+      if (quotes2)
+        meta.createSpan({ cls: "reel-cell-quotes", text: `${quotes2} quote${quotes2 === 1 ? "" : "s"}` });
       if (!compact) {
         const facts = body.createDiv({ cls: "reel-row-facts" });
         if (entry.runtime)
@@ -3779,7 +3813,7 @@ ${body}
         if (entry.overview)
           body.createDiv({ cls: "reel-row-overview", text: entry.overview });
       }
-      wireCell(plugin2, row, entry, onSelect);
+      wireCell(plugin3, row, entry, onSelect);
     }
   }
 
@@ -3815,9 +3849,9 @@ ${body}
 
   // src/ui/titlesSheet.ts
   var TitlesSheet = class extends Modal {
-    constructor(plugin2, heading, entries, note) {
-      super(plugin2.app);
-      this.plugin = plugin2;
+    constructor(plugin3, heading, entries, note) {
+      super(plugin3.app);
+      this.plugin = plugin3;
       this.heading = heading;
       this.entries = entries;
       this.note = note;
@@ -3875,12 +3909,12 @@ ${body}
   function cssUrl(path) {
     return path.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   }
-  function paintHero(plugin2, el, opts) {
+  function paintHero(plugin3, el, opts) {
     const band = el.createDiv({ cls: opts.compact ? "reel-hero-band is-compact" : "reel-hero-band" });
     const subject = opts.subject;
     if (subject) {
-      const local = plugin2.posters.displayUrl(subject);
-      const remote = subject.backdropPath ? plugin2.tmdb.posterUrl(subject.backdropPath, "w780") : null;
+      const local = plugin3.posters.displayUrl(subject);
+      const remote = subject.backdropPath ? plugin3.tmdb.posterUrl(subject.backdropPath, "w780") : null;
       if (local || remote) {
         band.addClass("has-backdrop");
         band.toggleClass("has-art", !!remote);
@@ -3896,7 +3930,7 @@ ${body}
         }
       }
       if (opts.tint !== false) {
-        plugin2.swatches.tint(el, plugin2.posters.displayUrl(subject), document.body.hasClass("theme-dark"));
+        plugin3.swatches.tint(el, plugin3.posters.displayUrl(subject), document.body.hasClass("theme-dark"));
       }
     }
     const line = band.createDiv({ cls: "reel-hero-band-body" });
@@ -3908,10 +3942,10 @@ ${body}
   }
 
   // src/render/stats.ts
-  function paintStats(plugin2, el, opts) {
+  function paintStats(plugin3, el, opts) {
     el.empty();
     el.addClass("reel-stats");
-    const all2 = opts.entries ?? plugin2.visible(plugin2.library.all());
+    const all2 = opts.entries ?? plugin3.visible(plugin3.library.all());
     const films = opts.include === "tv" ? [] : all2.filter((e) => e.type === "film");
     const shows = opts.include === "film" ? [] : all2.filter((e) => e.type === "tv");
     const watched = viewings(films, opts.year).filter((v) => typeof v.date === "string" && /^\d{4}-\d{2}-\d{2}/.test(v.date));
@@ -3920,7 +3954,7 @@ ${body}
         icon: "bar-chart-3",
         title: "Nothing logged yet",
         body: "Every chart here is computed from your own notes, so this fills in as soon as you log something.",
-        actions: plugin2 ? [{ label: "Log a film", primary: true, onClick: () => plugin2.openSearch() }] : void 0
+        actions: plugin3 ? [{ label: "Log a film", primary: true, onClick: () => plugin3.openSearch() }] : void 0
       });
       return;
     }
@@ -3932,7 +3966,7 @@ ${body}
           "calendar",
           [{ value: void 0, label: "All time" }, ...years.map((y) => ({ value: Number(y), label: y }))],
           opts.year,
-          (year2) => paintStats(plugin2, el, { ...opts, year: year2 })
+          (year2) => paintStats(plugin3, el, { ...opts, year: year2 })
         )
       ]);
     } else if (years.length > 1) {
@@ -3940,7 +3974,7 @@ ${body}
       const artFor = (year2) => {
         const pool2 = year2 == null ? allViewings : allViewings.filter((v) => v.date.startsWith(String(year2)));
         const pick = pool2.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
-        return pick ? plugin2.posters.washUrl(pick.entry) : null;
+        return pick ? plugin3.posters.washUrl(pick.entry) : null;
       };
       const chip = (label, active, year2) => {
         const b = bar.createEl("button", { cls: "reel-chip" });
@@ -3951,7 +3985,7 @@ ${body}
         }
         b.createSpan({ cls: "reel-chip-text", text: label });
         setSelected(b, active);
-        b.addEventListener("click", () => paintStats(plugin2, el, { ...opts, year: year2 }));
+        b.addEventListener("click", () => paintStats(plugin3, el, { ...opts, year: year2 }));
       };
       chip("All time", opts.year == null, void 0);
       for (const y of years)
@@ -3965,7 +3999,7 @@ ${body}
     );
     const heroFor = [...watched].sort((a, b) => b.date.localeCompare(a.date))[0]?.entry ?? [...films, ...shows].filter((e) => e.rating != null).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))[0];
     if (heroFor) {
-      paintHero(plugin2, el, {
+      paintHero(plugin3, el, {
         label: opts.year ? String(opts.year) : "All time",
         title: `${watched.length} ${watched.length === 1 ? "film" : "films"}${shows.length ? ` \xB7 ${shows.length} series` : ""}`,
         sub: `Most recently \u2014 ${heroFor.title}`,
@@ -3986,14 +4020,14 @@ ${body}
       for (const e of all2.slice(0, CAP2)) {
         const cell = strip.createDiv({ cls: "reel-found-cell" });
         const art = cell.createDiv({ cls: "reel-found-art" });
-        plugin2.posters.attach(art, e);
+        plugin3.posters.attach(art, e);
         cell.createDiv({ cls: "reel-found-title", text: e.title });
         if (e.year)
           cell.createDiv({ cls: "reel-found-year", text: String(e.year) });
         cell.setAttr("role", "button");
         cell.setAttr("tabindex", "0");
         cell.setAttr("aria-label", e.title);
-        const open2 = () => void plugin2.openDetail(e);
+        const open2 = () => void plugin3.openDetail(e);
         cell.addEventListener("click", open2);
         cell.addEventListener("keydown", (ev) => {
           if (ev.key !== "Enter" && ev.key !== " ")
@@ -4017,7 +4051,7 @@ ${body}
         t.addClass("is-lead");
         first = false;
       }
-      const wash = art ? plugin2.posters.washUrl(art) : null;
+      const wash = art ? plugin3.posters.washUrl(art) : null;
       if (wash) {
         t.addClass("has-wash");
         t.createDiv({ cls: "reel-tile-wash" }).setCssProps({ "--reel-wash": `url("${wash}")` });
@@ -4028,7 +4062,7 @@ ${body}
       if (sub)
         t.createDiv({ cls: "reel-tile-sub", text: sub });
       if (art)
-        onHold(plugin2, t, art);
+        onHold(plugin3, t, art);
       else {
         holdAt(t, (x, y) => {
           const m = new Menu();
@@ -4058,7 +4092,7 @@ ${body}
       });
     };
     const rated = watched.map((v) => v.rating ?? v.entry.rating).filter((r) => r != null);
-    const show = (heading, entries, note) => () => new TitlesSheet(plugin2, heading, entries, note).open();
+    const show = (heading, entries, note) => () => new TitlesSheet(plugin3, heading, entries, note).open();
     if (films.length) {
       const distinct = new Set(watched.map((v) => v.entry.path)).size;
       const rewatches = watched.filter((v) => v.rewatch).length;
@@ -4138,7 +4172,7 @@ ${body}
     }
     const unrated = films.filter((e) => e.rating == null && e.watched.length).length;
     if (unrated)
-      tile("Unrated", String(unrated), "tap to rate them", () => void plugin2.openTab("rate"));
+      tile("Unrated", String(unrated), "tap to rate them", () => void plugin3.openTab("rate"));
     const people = (pick) => new Set(all2.flatMap((e) => pick(e).map(unlink))).size;
     const actors = people((e) => e.cast);
     const helmers = people((e) => [...e.director, ...e.creators]);
@@ -4155,7 +4189,7 @@ ${body}
         tile("Busiest day", `${best[1]} films`, prettyDate(best[0]));
     }
     if (watched.length > 4)
-      paintHeatmap(plugin2, el, watched, opts, show);
+      paintHeatmap(plugin3, el, watched, opts, show);
     const seen = [...new Map(watched.map((v) => [v.entry.path, v.entry])).values()];
     const longest = seen.filter((e) => e.runtime).sort((a, b) => (b.runtime ?? 0) - (a.runtime ?? 0))[0];
     const topRated = seen.filter((e) => e.rating != null).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
@@ -4192,7 +4226,7 @@ ${body}
         const row = box.createDiv({ cls: "reel-fact" });
         if (f.entry) {
           const thumb = row.createDiv({ cls: "reel-fact-thumb" });
-          plugin2.posters.attach(thumb, f.entry);
+          plugin3.posters.attach(thumb, f.entry);
         }
         const text2 = row.createDiv({ cls: "reel-fact-text" });
         text2.createDiv({ cls: "reel-fact-label", text: f.label });
@@ -4204,7 +4238,7 @@ ${body}
         row.setAttr("role", "button");
         row.setAttr("tabindex", "0");
         row.setAttr("aria-label", `${f.label}: ${entry.title}. Open it.`);
-        const open2 = () => void plugin2.openDetail(entry);
+        const open2 = () => void plugin3.openDetail(entry);
         row.addEventListener("click", open2);
         row.addEventListener("keydown", (ev) => {
           if (ev.key === "Enter" || ev.key === " ") {
@@ -4233,10 +4267,10 @@ ${body}
           label,
           n: n2,
           entries: filmsByYear.get(label),
-          go: () => paintStats(plugin2, el, { ...opts, year: Number(label) })
+          go: () => paintStats(plugin3, el, { ...opts, year: Number(label) })
         })),
         "",
-        plugin2
+        plugin3
       );
     }
     const trimEmpty = (rows2) => {
@@ -4267,7 +4301,7 @@ ${body}
                 label: names[i],
                 n: n2,
                 entries: rows2,
-                go: n2 ? () => new TitlesSheet(plugin2, names[i], rows2, `Watched in ${names[i]}`).open() : void 0
+                go: n2 ? () => new TitlesSheet(plugin3, names[i], rows2, `Watched in ${names[i]}`).open() : void 0
               };
             })
           )
@@ -4290,7 +4324,7 @@ ${body}
               label: days[i],
               n: n2,
               entries: rows2,
-              go: n2 ? () => new TitlesSheet(plugin2, days[i], rows2, `Watched on a ${days[i]}`).open() : void 0
+              go: n2 ? () => new TitlesSheet(plugin3, days[i], rows2, `Watched on a ${days[i]}`).open() : void 0
             };
           })
         );
@@ -4307,22 +4341,22 @@ ${body}
     const seenShows = shows.filter((e) => e.seasons.some((x) => rangeCount(x.watched) > 0));
     const seenAll = [...seenFilms, ...seenShows];
     if (seenFilms.length) {
-      tally(charts, "Top directors", seenFilms, (e) => e.director.map(unlink), void 0, void 0, plugin2);
-      ratedBy(charts, "Directors you rate highest", seenFilms, (e) => e.director.map(unlink), 2, plugin2, true);
-      tally(charts, "Top actors", seenFilms, (e) => e.cast.map(unlink), void 0, void 0, plugin2, true);
-      tally(charts, "Recurring characters", seenFilms, (e) => e.characters, void 0, void 0, plugin2, false, true);
+      tally(charts, "Top directors", seenFilms, (e) => e.director.map(unlink), void 0, void 0, plugin3);
+      ratedBy(charts, "Directors you rate highest", seenFilms, (e) => e.director.map(unlink), 2, plugin3, true);
+      tally(charts, "Top actors", seenFilms, (e) => e.cast.map(unlink), void 0, void 0, plugin3, true);
+      tally(charts, "Recurring characters", seenFilms, (e) => e.characters, void 0, void 0, plugin3, false, true);
     }
     if (seenShows.length) {
-      tally(charts, "Top creators", seenShows, (e) => e.creators.map(unlink), void 0, void 0, plugin2);
-      tally(charts, "Top actors \u2014 TV", seenShows, (e) => e.cast.map(unlink), void 0, void 0, plugin2, true);
+      tally(charts, "Top creators", seenShows, (e) => e.creators.map(unlink), void 0, void 0, plugin3);
+      tally(charts, "Top actors \u2014 TV", seenShows, (e) => e.cast.map(unlink), void 0, void 0, plugin3, true);
     }
-    tally(charts, "Genres", seenAll, (e) => e.genres, 10, void 0, plugin2);
-    ratedBy(charts, "Genres you rate highest", seenFilms, (e) => e.genres, 3, plugin2);
-    tally(charts, "Top collections", seenAll, (e) => e.collection ? [e.collection] : [], void 0, void 0, plugin2);
-    tally(charts, "Certifications", seenAll, (e) => e.certification ? [e.certification] : [], 8, 1, plugin2);
-    providerSplit(charts, all2, plugin2);
-    tally(charts, "Studios", seenAll, (e) => e.productionCompanies, 6, void 0, plugin2);
-    tally(charts, "Languages", seenAll, (e) => e.language ? [e.language] : [], 6, 1, plugin2);
+    tally(charts, "Genres", seenAll, (e) => e.genres, 10, void 0, plugin3);
+    ratedBy(charts, "Genres you rate highest", seenFilms, (e) => e.genres, 3, plugin3);
+    tally(charts, "Top collections", seenAll, (e) => e.collection ? [e.collection] : [], void 0, void 0, plugin3);
+    tally(charts, "Certifications", seenAll, (e) => e.certification ? [e.certification] : [], 8, 1, plugin3);
+    providerSplit(charts, all2, plugin3);
+    tally(charts, "Studios", seenAll, (e) => e.productionCompanies, 6, void 0, plugin3);
+    tally(charts, "Languages", seenAll, (e) => e.language ? [e.language] : [], 6, 1, plugin3);
     tally(
       charts,
       "Top release years",
@@ -4394,12 +4428,12 @@ ${body}
           "Series progress (%)",
           inProgress.map((s) => ({ label: s.title, n: s.progress ?? 0, entries: [s], search: s.title })),
           "",
-          plugin2
+          plugin3
         );
       }
     }
   }
-  function providerSplit(el, rows2, plugin2) {
+  function providerSplit(el, rows2, plugin3) {
     const counts = /* @__PURE__ */ new Map();
     for (const e of rows2) {
       for (const p of e.providers) {
@@ -4418,13 +4452,13 @@ ${body}
       n: c.films + c.shows,
       note: `${c.films} film${c.films === 1 ? "" : "s"} \xB7 ${c.shows} series`
     })).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label)).slice(0, 12);
-    bars(el, "Streaming on \u2014 whole library", data, "", plugin2);
+    bars(el, "Streaming on \u2014 whole library", data, "", plugin3);
   }
-  function bars(el, title, data, suffix = "", plugin2) {
+  function bars(el, title, data, suffix = "", plugin3) {
     if (!data.length)
       return;
     const max = Math.max(...data.map((d) => d.n), 1);
-    const faces = data.some((d) => d.face) ? plugin2?.library.peopleIds() : void 0;
+    const faces = data.some((d) => d.face) ? plugin3?.library.peopleIds() : void 0;
     const box = el.createDiv({ cls: "reel-chart reel-fold" });
     const toggle2 = box.createDiv({ cls: "reel-fold-toggle" });
     toggle2.setAttr("role", "button");
@@ -4440,14 +4474,14 @@ ${body}
     const preview2 = data.slice(0, 3).map((d) => d.label).join(" \xB7 ");
     if (preview2)
       heading.createDiv({ cls: "reel-fold-preview", text: preview2 });
-    if (plugin2) {
+    if (plugin3) {
       const faces2 = data.slice(0, 3).filter((d) => !d.noPosters);
       const shots = faces2.map((d) => d.entries?.[0]).filter((e) => Boolean(e));
       if (shots.length) {
         const strip = heading.createDiv({ cls: "reel-fold-shots" });
         for (const e of shots) {
           const thumb = strip.createDiv({ cls: "reel-fold-shot" });
-          plugin2.posters.attach(thumb, e);
+          plugin3.posters.attach(thumb, e);
         }
       }
     }
@@ -4465,22 +4499,22 @@ ${body}
       const row = body.createDiv({ cls: "reel-chart-row" });
       const head = row.createDiv({ cls: "reel-chart-head" });
       head.createDiv({ cls: "reel-chart-rank", text: String(data.indexOf(d) + 1) });
-      if (d.face && plugin2) {
+      if (d.face && plugin3) {
         const shot = head.createDiv({ cls: "reel-chart-face" });
-        plugin2.people.attach(shot, d.face, faces?.get(d.face));
-        attachOpinion(shot, opinionOf(plugin2, faces?.get(d.face)));
+        plugin3.people.attach(shot, d.face, faces?.get(d.face));
+        attachOpinion(shot, opinionOf(plugin3, faces?.get(d.face)));
       }
       const label = head.createDiv({ cls: "reel-chart-label", text: d.label });
       label.setAttr("title", d.note ? `${d.label} \u2014 ${d.note}` : d.label);
       if (d.note)
         label.createDiv({ cls: "reel-chart-sub", text: d.note });
       head.createDiv({ cls: "reel-chart-value", text: `${d.n}${suffix}` });
-      const posters = plugin2 && !d.noPosters ? d.entries ?? [] : [];
+      const posters = plugin3 && !d.noPosters ? d.entries ?? [] : [];
       if (posters.length) {
         const strip = row.createDiv({ cls: "reel-chart-strip" });
         for (const e of posters.slice(0, 8)) {
           const thumb = strip.createDiv({ cls: "reel-chart-thumb" });
-          plugin2?.posters.attach(thumb, e);
+          plugin3?.posters.attach(thumb, e);
         }
         if (posters.length > 8) {
           strip.createDiv({ cls: "reel-chart-more", text: `+${posters.length - 8}` });
@@ -4489,22 +4523,22 @@ ${body}
         const track = row.createDiv({ cls: "reel-chart-track" });
         const fill = track.createDiv({ cls: "reel-chart-fill" });
         fill.setCssProps({ "--reel-fill": String(d.n / max) });
-        const art = plugin2 && d.entries?.length ? plugin2.posters.washUrl(d.entries[0]) : null;
+        const art = plugin3 && d.entries?.length ? plugin3.posters.washUrl(d.entries[0]) : null;
         if (art) {
           fill.addClass("has-wash");
           fill.setCssProps({ "--reel-wash": `url("${art}")` });
         }
       }
-      if (plugin2 && (d.search || d.go)) {
+      if (plugin3 && (d.search || d.go)) {
         row.addClass("is-clickable");
         row.setAttr("role", "button");
         row.setAttr("tabindex", "0");
         row.setAttr("aria-label", d.go ? `Show ${d.label} only` : `Show titles matching ${d.label}`);
         const term = (d.search ?? d.label).toLowerCase();
-        const matches = plugin2.visible(plugin2.library.all()).filter(
+        const matches = plugin3.visible(plugin3.library.all()).filter(
           (e) => [e.title, ...e.genres ?? [], ...e.director ?? [], ...e.cast ?? [], ...e.creators ?? []].filter(Boolean).some((v) => String(v).toLowerCase().includes(term))
         );
-        const open2 = d.go ?? (matches.length ? () => new TitlesSheet(plugin2, d.label, matches, `${title} \u2014 ${d.n}`).open() : () => void plugin2.openViewWithSearch(d.search ?? d.label, "stats"));
+        const open2 = d.go ?? (matches.length ? () => new TitlesSheet(plugin3, d.label, matches, `${title} \u2014 ${d.n}`).open() : () => void plugin3.openViewWithSearch(d.search ?? d.label, "stats"));
         row.addEventListener("click", open2);
         row.addEventListener("keydown", (ev) => {
           if (ev.key === "Enter" || ev.key === " ") {
@@ -4515,7 +4549,7 @@ ${body}
       }
     }
   }
-  function tally(el, title, rows2, pick, limit = 8, minCount = 2, plugin2, people = false, bare = false) {
+  function tally(el, title, rows2, pick, limit = 8, minCount = 2, plugin3, people = false, bare = false) {
     const floor = rows2.length < 5 ? 1 : minCount;
     const held = /* @__PURE__ */ new Map();
     for (const e of rows2) {
@@ -4537,9 +4571,9 @@ ${body}
       ...people ? { face: label, noPosters: true } : {},
       ...bare ? { noPosters: true } : {}
     }));
-    bars(el, title, top, "", plugin2);
+    bars(el, title, top, "", plugin3);
   }
-  function ratedBy(el, title, rows2, pick, min = 2, plugin2, people = false) {
+  function ratedBy(el, title, rows2, pick, min = 2, plugin3, people = false) {
     const sums = /* @__PURE__ */ new Map();
     const held = /* @__PURE__ */ new Map();
     for (const e of rows2) {
@@ -4568,7 +4602,7 @@ ${body}
       search: label,
       ...people ? { face: label, noPosters: true } : {}
     })).sort((a, b) => b.n - a.n).slice(0, 8);
-    bars(el, title, top, "\u2605", plugin2);
+    bars(el, title, top, "\u2605", plugin3);
   }
   function currentStreak(dates) {
     const seen = new Set(dates);
@@ -4602,7 +4636,7 @@ ${body}
       return 0;
     return Math.max(1, days / 30.4);
   }
-  function paintHeatmap(plugin2, el, watched, opts, show) {
+  function paintHeatmap(plugin3, el, watched, opts, show) {
     const perDay = /* @__PURE__ */ new Map();
     for (const v of watched) {
       const list2 = perDay.get(v.date);
@@ -4912,9 +4946,9 @@ ${body}
 
   // src/ui/seasonSheet.ts
   var SeasonSheet = class extends Modal {
-    constructor(app2, plugin2, entry, season) {
-      super(app2);
-      this.plugin = plugin2;
+    constructor(app3, plugin3, entry, season) {
+      super(app3);
+      this.plugin = plugin3;
       this.entry = entry;
       this.season = season;
       this.episodes = [];
@@ -5184,8 +5218,8 @@ ${body}
     title.createSpan({ cls: "reel-upnext-name", text: text2 });
     return title;
   }
-  function paintUpNext(plugin2, containerEl, limit, heading = false, entries) {
-    new UpNextPainter(plugin2, containerEl, limit, heading, entries).render();
+  function paintUpNext(plugin3, containerEl, limit, heading = false, entries) {
+    new UpNextPainter(plugin3, containerEl, limit, heading, entries).render();
   }
   var pickSalt = 0;
   var expanded = { upNext: false, watchlist: false };
@@ -5207,8 +5241,8 @@ ${body}
     ["title", "Title A to Z"]
   ];
   var UpNextPainter = class {
-    constructor(plugin2, containerEl, limit, heading = false, entries) {
-      this.plugin = plugin2;
+    constructor(plugin3, containerEl, limit, heading = false, entries) {
+      this.plugin = plugin3;
       this.containerEl = containerEl;
       this.limit = limit;
       this.heading = heading;
@@ -5538,12 +5572,12 @@ ${body}
   };
 
   // src/render/calendar.ts
-  function paintUpcoming(plugin2, containerEl, withinDays, showEmpty = false) {
-    new CalendarPainter(plugin2, containerEl, withinDays, showEmpty).render();
+  function paintUpcoming(plugin3, containerEl, withinDays, showEmpty = false) {
+    new CalendarPainter(plugin3, containerEl, withinDays, showEmpty).render();
   }
   var CalendarPainter = class {
-    constructor(plugin2, containerEl, withinDays, showEmpty = false) {
-      this.plugin = plugin2;
+    constructor(plugin3, containerEl, withinDays, showEmpty = false) {
+      this.plugin = plugin3;
       this.containerEl = containerEl;
       this.withinDays = withinDays;
       this.showEmpty = showEmpty;
@@ -5634,11 +5668,474 @@ ${body}
     };
   }
 
+  // src/util/folders.ts
+  var ILLEGAL = /[*"\\<>:|?]/;
+  function normaliseFolder(raw) {
+    return raw.trim().replace(/\\/g, "/").split("/").map((seg) => seg.trim()).filter(Boolean).join("/");
+  }
+  function folderState(raw, folders, files) {
+    const path = normaliseFolder(raw);
+    if (!path)
+      return { kind: "root" };
+    if (ILLEGAL.test(path)) {
+      return { kind: "invalid", path, reason: 'A folder name cannot contain * " \\ < > : | or ?' };
+    }
+    if (path.split("/").some((seg) => seg.startsWith("."))) {
+      return { kind: "invalid", path, reason: "Folders starting with a dot are hidden and reserved by Obsidian" };
+    }
+    if (folders.has(path))
+      return { kind: "exists", path };
+    if (files.has(path) || files.has(`${path}.md`))
+      return { kind: "collides", path };
+    return { kind: "new", path };
+  }
+  function describeFolder(state, fallback) {
+    switch (state.kind) {
+      case "root":
+        return fallback ? { text: `Empty \u2014 Reel will use \u201C${fallback}\u201D`, tone: "info" } : { text: "Empty \u2014 Reel will write to your vault root", tone: "warn" };
+      case "exists":
+        return { text: "Folder exists", tone: "ok" };
+      case "new":
+        return { text: "Does not exist yet \u2014 Reel will create it", tone: "info" };
+      case "collides":
+        return { text: "A note already has this exact name", tone: "warn" };
+      case "invalid":
+        return { text: state.reason, tone: "warn" };
+    }
+  }
+  function matchFolders(all2, query, limit = 6) {
+    const q = normaliseFolder(query).toLowerCase();
+    if (!q) {
+      return [...all2].sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, limit);
+    }
+    const hits = rankAgainst(all2, q, limit);
+    if (hits.length)
+      return hits;
+    const tail = q.split("/").pop() ?? "";
+    return tail && tail !== q ? rankAgainst(all2, tail, limit) : [];
+  }
+  function rankAgainst(all2, q, limit) {
+    const rank2 = (path) => {
+      const p = path.toLowerCase();
+      if (p === q)
+        return 0;
+      if (p.startsWith(q))
+        return 1;
+      const segs = p.split("/");
+      if ((segs[segs.length - 1] ?? "").startsWith(q))
+        return 2;
+      if (segs.some((s) => s.startsWith(q)))
+        return 3;
+      if (p.includes(q))
+        return 4;
+      return 99;
+    };
+    return all2.map((path) => ({ path, r: rank2(path) })).filter((x) => x.r < 99).sort((a, b) => a.r - b.r || a.path.length - b.path.length || a.path.localeCompare(b.path)).map((x) => x.path).slice(0, limit);
+  }
+
+  // src/obsitube.ts
+  function norm(s) {
+    return s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{N}'# ]+/gu, " ").replace(/\s+/g, " ").trim();
+  }
+  function quoteMatch(query, q, film2) {
+    const words = norm(query).split(" ").filter(Boolean);
+    if (!words.length)
+      return 0;
+    const text2 = norm(q.text);
+    const mine = norm(`${q.note ?? ""} ${(q.tags ?? []).map((t) => `#${t}`).join(" ")}`);
+    const about = norm(`${q.headline ?? ""} ${q.context ?? ""} ${(q.points ?? []).join(" ")} ${q.source ?? ""}`);
+    const name = norm(film2);
+    let score2 = 0;
+    for (const w of words) {
+      const bare = w.replace(/^#/, "");
+      if (new RegExp(`(^| )${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text2))
+        score2 += 10;
+      else if (text2.includes(w))
+        score2 += 8;
+      else if (mine.includes(w) || w.startsWith("#") && mine.includes(`#${bare}`))
+        score2 += 6;
+      else if (about.includes(w))
+        score2 += 3;
+      else if (name.includes(w))
+        score2 += 2;
+      else
+        return null;
+    }
+    if (words.length > 1 && text2.includes(words.join(" ")))
+      score2 += 12;
+    return score2;
+  }
+  function shareQuote(q, filmLine) {
+    const parts = [];
+    if (q.text)
+      parts.push(`\u201C${q.text}\u201D`);
+    const where = [filmLine, q.time].filter(Boolean).join(", ");
+    if (where)
+      parts.push(where);
+    if (q.note)
+      parts.push("", q.note);
+    return parts.join("\n").trim();
+  }
+
+  // src/ui/quotes.ts
+  function openQuote(plugin3, file, q, newTab = false) {
+    if (q?.block)
+      void plugin3.app.workspace.openLinkText(`${file.path}#^${q.block}`, "", newTab);
+    else
+      void plugin3.app.workspace.getLeaf(newTab).openFile(file);
+  }
+  function pictureSrc(plugin3, link2, from) {
+    if (/^(https?|app|data):/i.test(link2))
+      return link2;
+    const f = plugin3.app.metadataCache.getFirstLinkpathDest(link2.split("#")[0], from);
+    return f ? plugin3.app.vault.getResourcePath(f) : null;
+  }
+  function canPlay(q) {
+    return !!q.link && /^obsitube:\/\//i.test(q.link) && Platform.isAndroidApp;
+  }
+  function quoteCard(parent, q, ctx) {
+    const { plugin: plugin3, file } = ctx;
+    const card = parent.createDiv({ cls: `reel-qcard is-${q.kind ?? "quote"}` });
+    if (q.colour)
+      card.dataset.colour = q.colour;
+    for (const link2 of (q.pictures ?? []).slice(0, 1)) {
+      const src = pictureSrc(plugin3, link2, file.path);
+      if (src)
+        card.createEl("img", { cls: "reel-qcard-picture", attr: { src, alt: q.text ? "" : "A saved scene", loading: "lazy" } });
+    }
+    if (q.headline)
+      card.createDiv({ cls: "reel-qcard-headline", text: q.headline });
+    if (q.text)
+      card.createEl("blockquote", { cls: "reel-qcard-text", text: q.text });
+    if (q.note)
+      card.createDiv({ cls: q.kind === "moment" ? "reel-qcard-text is-note" : "reel-qcard-note", text: q.note });
+    const meta = card.createDiv({ cls: "reel-qcard-meta" });
+    if (q.time) {
+      if (canPlay(q)) {
+        const a = meta.createEl("a", { cls: "reel-qcard-time", text: q.time, href: q.link, attr: { "aria-label": `Play from ${q.time} in ObsiTube` } });
+        setIcon(a.createSpan({ cls: "reel-qcard-time-icon" }), "play");
+      } else
+        meta.createSpan({ cls: "reel-qcard-time", text: q.time });
+    } else if (q.kind === "moment")
+      meta.createSpan({ cls: "reel-qcard-time", text: "Moment" });
+    if (ctx.showFilm)
+      meta.createSpan({ cls: "reel-qcard-film", text: ctx.filmLine });
+    for (const t of (q.tags ?? []).slice(0, 4))
+      meta.createSpan({ cls: "reel-qcard-tag", text: `#${t}` });
+    const hasContext = !!(q.context || q.points?.length || q.source);
+    const more = meta.createEl("button", {
+      cls: "reel-qcard-more clickable-icon",
+      attr: { type: "button", "aria-expanded": "false", "aria-label": hasContext ? "Show context and actions" : "Show actions" }
+    });
+    more.createSpan({ text: hasContext ? "Context" : "More" });
+    setIcon(more.createSpan({ cls: "reel-qcard-more-icon" }), "chevron-down");
+    let extra2 = null;
+    more.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (extra2) {
+        extra2.remove();
+        extra2 = null;
+        more.setAttr("aria-expanded", "false");
+        card.removeClass("is-open");
+        return;
+      }
+      extra2 = card.createDiv({ cls: "reel-qcard-extra" });
+      if (q.context)
+        extra2.createDiv({ cls: "reel-qcard-context", text: q.context });
+      if (q.points?.length) {
+        const ul = extra2.createEl("ul", { cls: "reel-qcard-points" });
+        for (const p of q.points)
+          ul.createEl("li", { text: p });
+      }
+      if (q.source)
+        extra2.createDiv({ cls: "reel-qcard-source", text: `First said: ${q.source}` });
+      const row = extra2.createDiv({ cls: "reel-qcard-actions" });
+      const action = (icon, label, run2) => {
+        const b = row.createEl("button", { cls: "reel-btn reel-qcard-action", attr: { type: "button" } });
+        setIcon(b.createSpan({ cls: "reel-qcard-action-icon" }), icon);
+        b.createSpan({ text: label });
+        b.addEventListener("click", run2);
+      };
+      action("file-text", "Open in note", (e) => openQuote(plugin3, file, q, e.ctrlKey || e.metaKey));
+      action("copy", "Copy", () => {
+        void navigator.clipboard.writeText(shareQuote(q, ctx.filmLine)).then(
+          () => new Notice("Quote copied."),
+          () => new Notice("Could not copy the quote.")
+        );
+      });
+      if (ctx.onFilm)
+        action("clapperboard", "Film page", () => ctx.onFilm?.());
+      more.setAttr("aria-expanded", "true");
+      card.addClass("is-open");
+    });
+    return card;
+  }
+  function filmLineOf(s) {
+    if (s.label)
+      return `${s.title} ${s.label}`;
+    return s.year ? `${s.title} (${s.year})` : s.title;
+  }
+  var ORDERS = [
+    { id: "film", label: "By film", icon: "clapperboard" },
+    { id: "random", label: "Shuffle", icon: "shuffle" }
+  ];
+  var PAGE = 60;
+  var QuotesScreen = class {
+    constructor(plugin3, openFilm) {
+      this.plugin = plugin3;
+      this.openFilm = openFilm;
+      this.order = "film";
+      this.tags = /* @__PURE__ */ new Set();
+      this.own = "";
+      this.shown = PAGE;
+      this.rows = null;
+      this.loading = null;
+      this.stale = true;
+    }
+    /** The quotes changed on disk: read them again at the next render. */
+    invalidate() {
+      this.stale = true;
+    }
+    async load() {
+      const sources = await this.plugin.obsitube.allQuotes();
+      const rows2 = [];
+      for (const src of sources)
+        for (const q of src.parts.quotes)
+          rows2.push({ q, src, shuffle: Math.random() });
+      this.rows = rows2;
+      this.stale = false;
+    }
+    /**
+     * @param query the view's search, when it has one
+     * @param ownSearch draw a search field of its own (a phone, where the view's field opens the shared search)
+     */
+    render(el, query, ownSearch) {
+      el.addClass("reel-quotes-screen");
+      if (this.stale || !this.rows) {
+        const wait = el.createDiv({ cls: "reel-quotes-loading", text: "Reading your quotes\u2026" });
+        this.loading ??= this.load().finally(() => this.loading = null);
+        void this.loading.then(() => {
+          if (!wait.isConnected)
+            return;
+          el.empty();
+          this.render(el, query, ownSearch);
+        });
+        return;
+      }
+      const rows2 = this.rows;
+      if (!rows2.length) {
+        renderEmpty(el, {
+          icon: "quote",
+          title: "No quotes yet",
+          body: "Mark lines in ObsiTube while a film plays. Once your vault syncs, they show here and on each film's page."
+        });
+        return;
+      }
+      if (ownSearch) {
+        const wrap = el.createDiv({ cls: "reel-quotes-search search-input-container" });
+        const input = wrap.createEl("input", {
+          cls: "reel-input",
+          attr: { type: "search", placeholder: "Search quotes, notes, #tags, films", enterkeyhint: "search", "aria-label": "Search quotes" }
+        });
+        input.value = this.own;
+        input.addEventListener("input", () => {
+          this.own = input.value;
+          this.shown = PAGE;
+          this.paintList(list2, summary, chips, query);
+        });
+      }
+      const summary = el.createDiv({ cls: "reel-summary" });
+      const chips = el.createDiv({ cls: "reel-chips reel-quotes-bar" });
+      const list2 = el.createDiv({ cls: "reel-quotes-list" });
+      this.paintList(list2, summary, chips, query);
+    }
+    paintList(list2, summary, chips, viewQuery) {
+      const rows2 = this.rows ?? [];
+      const query = (this.own || viewQuery).trim();
+      let pick = this.tags.size ? rows2.filter((r) => [...this.tags].every((t) => r.q.tags?.includes(t))) : rows2;
+      let ranked = null;
+      if (query) {
+        ranked = [];
+        for (const r of pick) {
+          const score2 = quoteMatch(query, r.q, filmLineOf(r.src));
+          if (score2 != null)
+            ranked.push({ r, score: score2 });
+        }
+        ranked.sort((a, b) => b.score - a.score);
+        pick = ranked.map((x) => x.r);
+      }
+      summary.empty();
+      summary.createSpan({ cls: "reel-summary-label", text: query || this.tags.size ? "Found" : "Quotes" });
+      summary.createSpan({ text: `${pick.length} quote${pick.length === 1 ? "" : "s"}` });
+      const films = new Set(pick.map((r) => r.src.file.path)).size;
+      summary.createSpan({ text: `${films} ${films === 1 ? "film" : "films"}` });
+      const withContext = pick.filter((r) => r.q.context).length;
+      if (withContext)
+        summary.createSpan({ text: `${withContext} with context` });
+      this.paintChips(chips, rows2, () => this.paintList(list2, summary, chips, viewQuery));
+      list2.empty();
+      if (!pick.length) {
+        renderEmpty(list2, {
+          icon: "search-x",
+          title: query ? `No quote matches "${query}"` : "No quote has all those tags",
+          actions: [
+            {
+              label: "Show every quote",
+              onClick: () => {
+                this.own = "";
+                this.tags.clear();
+                const box = list2.parentElement?.querySelector(".reel-quotes-search input");
+                if (box)
+                  box.value = "";
+                this.paintList(list2, summary, chips, "");
+              }
+            }
+          ]
+        });
+        return;
+      }
+      const ordered = ranked ? pick : this.sorted(pick);
+      const page = ordered.slice(0, this.shown);
+      if (!ranked && this.order === "film")
+        this.paintByFilm(list2, page);
+      else
+        for (const r of page)
+          this.card(list2, r, true);
+      if (ordered.length > page.length) {
+        const more = list2.createEl("button", {
+          cls: "reel-btn reel-quotes-more",
+          text: `Show ${Math.min(PAGE, ordered.length - page.length)} more of ${ordered.length - page.length}`,
+          attr: { type: "button" }
+        });
+        more.addEventListener("click", () => {
+          this.shown += PAGE;
+          const top = list2.scrollTop;
+          this.paintList(list2, summary, chips, viewQuery);
+          list2.scrollTop = top;
+        });
+      }
+    }
+    sorted(rows2) {
+      const out = [...rows2];
+      if (this.order === "random")
+        return out.sort((a, b) => a.shuffle - b.shuffle);
+      return out.sort(
+        (a, b) => (b.src.watched ?? "").localeCompare(a.src.watched ?? "") || a.src.file.path.localeCompare(b.src.file.path) || (a.q.seconds < 0 ? 1e9 : a.q.seconds) - (b.q.seconds < 0 ? 1e9 : b.q.seconds)
+      );
+    }
+    paintByFilm(list2, rows2) {
+      let group = null;
+      let at = "";
+      for (const r of rows2) {
+        if (r.src.file.path !== at) {
+          at = r.src.file.path;
+          group = list2.createDiv({ cls: "reel-quotes-film" });
+          const total = (this.rows ?? []).filter((x) => x.src.file.path === at).length;
+          this.filmHead(group, r.src, total);
+        }
+        this.card(group, r, false);
+      }
+    }
+    filmHead(parent, src, total) {
+      const head = parent.createEl("button", {
+        cls: "reel-quotes-film-head",
+        attr: {
+          type: "button",
+          "aria-label": src.entry ? `Open ${src.entry.title}` : `Open the note for ${filmLineOf(src)}`
+        }
+      });
+      const thumb = head.createDiv({ cls: "reel-quotes-film-thumb" });
+      if (src.entry)
+        this.plugin.posters.attach(thumb, src.entry);
+      else
+        setIcon(thumb, "film");
+      const words = head.createDiv({ cls: "reel-quotes-film-words" });
+      words.createDiv({ cls: "reel-quotes-film-title", text: src.entry?.title ?? src.title });
+      const facts = [];
+      if (src.label)
+        facts.push(src.label);
+      else {
+        const year2 = src.entry ? src.entry.year ?? src.entry.firstAirYear : src.year;
+        if (year2)
+          facts.push(String(year2));
+      }
+      facts.push(`${total} quote${total === 1 ? "" : "s"}`);
+      if (src.watched)
+        facts.push(prettyDate(src.watched));
+      words.createDiv({ cls: "reel-quotes-film-facts", text: facts.join(" \xB7 ") });
+      head.addEventListener("click", (ev) => {
+        if (src.entry)
+          this.openFilm(src.entry);
+        else
+          openQuote(this.plugin, src.file, null, ev.ctrlKey || ev.metaKey);
+      });
+    }
+    card(parent, r, showFilm) {
+      const entry = r.src.entry;
+      quoteCard(parent, r.q, {
+        plugin: this.plugin,
+        file: r.src.file,
+        filmLine: filmLineOf(r.src),
+        showFilm,
+        onFilm: entry ? () => this.openFilm(entry) : void 0
+      });
+    }
+    /** The order, then the tags you use most. A tag on narrows to quotes that have it. */
+    paintChips(bar, rows2, repaint) {
+      bar.empty();
+      const order = ORDERS.find((o) => o.id === this.order) ?? ORDERS[0];
+      const sort = bar.createEl("button", { cls: "reel-chip reel-quotes-order", attr: { type: "button", "aria-label": `Order: ${order.label}. Change.` } });
+      setIcon(sort.createSpan({ cls: "reel-quotes-chip-icon" }), order.icon);
+      sort.createSpan({ text: order.label });
+      sort.addEventListener("click", () => {
+        const menu = new Menu();
+        for (const o of ORDERS) {
+          menu.addItem(
+            (i) => i.setTitle(o.label).setIcon(o.icon).setChecked(o.id === this.order).onClick(() => {
+              if (o.id === "random")
+                for (const r of this.rows ?? [])
+                  r.shuffle = Math.random();
+              this.order = o.id;
+              this.shown = PAGE;
+              repaint();
+            })
+          );
+        }
+        const box = sort.getBoundingClientRect();
+        menu.showAtPosition({ x: box.left, y: box.bottom + 4 });
+      });
+      const counts = /* @__PURE__ */ new Map();
+      for (const r of rows2)
+        for (const t of r.q.tags ?? [])
+          counts.set(t, (counts.get(t) ?? 0) + 1);
+      const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([t]) => t);
+      for (const t of this.tags)
+        if (!top.includes(t))
+          top.unshift(t);
+      for (const t of top) {
+        const on = this.tags.has(t);
+        const chip = bar.createEl("button", {
+          cls: `reel-chip reel-quotes-tag${on ? " is-active" : ""}`,
+          text: `#${t}`,
+          attr: { type: "button", "aria-pressed": String(on) }
+        });
+        chip.addEventListener("click", () => {
+          if (on)
+            this.tags.delete(t);
+          else
+            this.tags.add(t);
+          this.shown = PAGE;
+          repaint();
+        });
+      }
+    }
+  };
+
   // src/ui/personSheet.ts
   var PersonSheet = class extends Modal {
-    constructor(plugin2, personId, fallbackName) {
-      super(plugin2.app);
-      this.plugin = plugin2;
+    constructor(plugin3, personId, fallbackName) {
+      super(plugin3.app);
+      this.plugin = plugin3;
       this.personId = personId;
       this.fallbackName = fallbackName;
       this.busy = false;
@@ -5984,9 +6481,9 @@ ${body}
     el.addEventListener("contextmenu", (ev) => ev.preventDefault());
   }
   var RoleSheet = class extends Modal {
-    constructor(plugin2, person, credit, mine) {
-      super(plugin2.app);
-      this.plugin = plugin2;
+    constructor(plugin3, person, credit, mine) {
+      super(plugin3.app);
+      this.plugin = plugin3;
       this.person = person;
       this.credit = credit;
       this.mine = mine;
@@ -6081,7 +6578,7 @@ ${body}
 
   // src/ui/relatedFeed.ts
   var CAP = 240;
-  function paintRelatedFeed(plugin2, el, opts) {
+  function paintRelatedFeed(plugin3, el, opts) {
     const list2 = el.createDiv({ cls: opts.layout === "grid" ? "reel-related" : "reel-related reel-morelike" });
     list2.setAttr("data-sidebar-jump-grid", "");
     const seen = /* @__PURE__ */ new Set([opts.tmdbId]);
@@ -6100,25 +6597,25 @@ ${body}
       c.setAttr("tabindex", "0");
       c.setAttr("aria-label", `${title} \u2014 see details`);
       const poster2 = c.createDiv({ cls: "reel-related-poster" });
-      plugin2.posters.attach(poster2, { posterUrl: plugin2.tmdb.posterUrl(r.poster_path, "w342") ?? void 0, title });
+      plugin3.posters.attach(poster2, { posterUrl: plugin3.tmdb.posterUrl(r.poster_path, "w342") ?? void 0, title });
       c.createDiv({ cls: "reel-related-title", text: title });
       const bits = [year2, r.vote_average ? `\u2605 ${r.vote_average.toFixed(1)}` : ""].filter(Boolean);
       if (bits.length)
         c.createDiv({ cls: "reel-related-sub", text: bits.join("  ") });
-      const mine = () => plugin2.library.byTmdbId(r.id, rTv ? "tv" : "film");
-      const open2 = () => plugin2.openTitle(r, { onAdded: opts.onAdded, beforeOpenMine: opts.beforeOpenMine });
+      const mine = () => plugin3.library.byTmdbId(r.id, rTv ? "tv" : "film");
+      const open2 = () => plugin3.openTitle(r, { onAdded: opts.onAdded, beforeOpenMine: opts.beforeOpenMine });
       holdAt(
         c,
         (x, y) => showResultMenu(
-          plugin2,
+          plugin3,
           { id: r.id, title, year: year2, isTv: rTv },
           x,
           y,
           open2,
           mine() ? void 0 : () => {
-            void plugin2.notes.createFromResult(r, { date: todayISO(), watchlist: true }).then(() => plugin2.undo.offer(`Added ${title} to your watchlist`)).catch((e) => new Notice(`Reel: ${redact(e)}`));
+            void plugin3.notes.createFromResult(r, { date: todayISO(), watchlist: true }).then(() => plugin3.undo.offer(`Added ${title} to your watchlist`)).catch((e) => new Notice(`Reel: ${redact(e)}`));
           },
-          () => plugin2.openTitle(r, { tab: "content", onAdded: opts.onAdded, beforeOpenMine: opts.beforeOpenMine })
+          () => plugin3.openTitle(r, { tab: "content", onAdded: opts.onAdded, beforeOpenMine: opts.beforeOpenMine })
         )
       );
       c.addEventListener("click", open2);
@@ -6156,7 +6653,7 @@ ${body}
           if (!source)
             break;
           page += 1;
-          const res = await plugin2.tmdb.relatedPage(opts.isTv ? "tv" : "movie", opts.tmdbId, source, page);
+          const res = await plugin3.tmdb.relatedPage(opts.isTv ? "tv" : "movie", opts.tmdbId, source, page);
           if (page >= res.total_pages) {
             sources = sources.slice(1);
             page = 0;
@@ -6290,9 +6787,9 @@ ${body}
       cats = fromDom(doc);
     return { cats, status: res.status };
   }
-  async function fetchImdbGuide(plugin2, imdbId) {
+  async function fetchImdbGuide(plugin3, imdbId) {
     const cacheKey = `imdbguide-${imdbId}`;
-    const cached = await plugin2.tmdb.readExternalCache(cacheKey);
+    const cached = await plugin3.tmdb.readExternalCache(cacheKey);
     if (cached?.length)
       return { cats: cached };
     const notes = [];
@@ -6304,7 +6801,7 @@ ${body}
         const { cats, status } = await run2(imdbId);
         const usable = cats.filter((c) => c.items.length || c.severity);
         if (usable.length) {
-          await plugin2.tmdb.writeExternalCache(cacheKey, usable, false);
+          await plugin3.tmdb.writeExternalCache(cacheKey, usable, false);
           return { cats: usable };
         }
         notes.push(`${name} ${status}${status < 400 ? " (no guide in reply)" : ""}`);
@@ -6352,7 +6849,7 @@ ${body}
         return [["IMDb", imdb], wiki, lb, tmdb];
     }
   }
-  function attachSources(plugin2, body, tab, target) {
+  function attachSources(plugin3, body, tab, target) {
     holdAt(body, (x, y) => {
       const hit = document.elementFromPoint(x, y);
       if (hit?.closest("button, a, summary, [role='button']"))
@@ -6363,6 +6860,51 @@ ${body}
       }
       menu.showAtPosition({ x, y });
     });
+  }
+
+  // src/written.ts
+  function textUnder(markdown, line) {
+    const lines = markdown.split(/\r?\n/);
+    const out = [];
+    let fence = false;
+    for (const l of lines.slice(line + 1)) {
+      if (/^\s*(```|~~~)/.test(l))
+        fence = !fence;
+      if (!fence && /^#{1,6}\s/.test(l))
+        break;
+      out.push(l);
+    }
+    return out.join("\n").trim();
+  }
+  async function writtenAbout(app3, path) {
+    const out = [];
+    const { resolvedLinks } = app3.metadataCache;
+    for (const from of Object.keys(resolvedLinks)) {
+      if (from === path || !resolvedLinks[from][path])
+        continue;
+      const file = app3.vault.getFileByPath(from);
+      const cache2 = file && app3.metadataCache.getFileCache(file);
+      if (!file || !cache2?.headings)
+        continue;
+      const heads = new Set(cache2.headings.map((h) => h.position.start.line));
+      const lines = /* @__PURE__ */ new Set();
+      for (const l of cache2.links ?? []) {
+        const at = l.position.start.line;
+        if (!heads.has(at))
+          continue;
+        if (app3.metadataCache.getFirstLinkpathDest(l.link.split("#")[0], from)?.path === path)
+          lines.add(at);
+      }
+      if (!lines.size)
+        continue;
+      const text2 = await app3.vault.cachedRead(file);
+      for (const line of lines) {
+        const under = textUnder(text2, line);
+        if (under)
+          out.push({ file, line, text: under });
+      }
+    }
+    return out.sort((a, b) => b.file.stat.ctime - a.file.stat.ctime || b.line - a.line);
   }
 
   // src/ui/detail.ts
@@ -6383,8 +6925,8 @@ ${body}
     }, 600);
   }
   var DetailScreen = class {
-    constructor(plugin2, entry, onBack, backLabel = "Library", startTab) {
-      this.plugin = plugin2;
+    constructor(plugin3, entry, onBack, backLabel = "Library", startTab) {
+      this.plugin = plugin3;
       this.entry = entry;
       this.onBack = onBack;
       this.backLabel = backLabel;
@@ -6405,6 +6947,12 @@ ${body}
       this.pills = /* @__PURE__ */ new Map();
       /** Set once the tabs exist: switch to one by id and bring it into view. */
       this.jumpToTab = null;
+      /** Opened to show its quotes: scroll to them once they are drawn. */
+      this.wantQuotes = false;
+    }
+    /** The title this page is about. */
+    get current() {
+      return this.entry;
     }
     get file() {
       const f = this.plugin.app.vault.getAbstractFileByPath(this.entry.path);
@@ -6558,10 +7106,17 @@ ${body}
         this.renderActions(side);
         this.renderControls(side);
       }
-      if (isTv)
+      if (this.startTab === "quotes") {
+        this.startTab = void 0;
+        this.wantQuotes = true;
+      }
+      if (isTv) {
         this.renderSeasons(main);
-      else {
+        void this.renderWritten(main.createDiv());
+        void this.renderQuotes(main.createDiv());
+      } else {
         this.renderHistory(main);
+        void this.renderWritten(main.createDiv());
         void this.renderQuotes(main.createDiv());
       }
       const facts = Platform.isMobile ? null : cols.createDiv({ cls: "reel-detail-facts" });
@@ -7798,34 +8353,91 @@ ${body}
         window.setTimeout(() => firstUnwatched?.scrollIntoView({ block: "nearest" }), 0);
       }
     }
-    /** Lines you marked while watching, from ObsiTube notes about this film. */
+    /** Lines you marked while watching, from ObsiTube notes about this film, or this series' episodes. */
     async renderQuotes(slot) {
       const notes = await this.plugin.obsitube.quotesFor(this.entry);
+      const jump = this.wantQuotes;
+      this.wantQuotes = false;
       if (!notes.length) {
         slot.remove();
         return;
       }
       const count = notes.reduce((n2, q) => n2 + q.quotes.length, 0);
       const wrap = slot.createDiv({ cls: "reel-panel reel-quotes" });
-      wrap.createDiv({ cls: "reel-panel-title", text: `Quotes \u2014 ${count}` });
+      const head = wrap.createDiv({ cls: "reel-quotes-head" });
+      head.createDiv({ cls: "reel-panel-title", text: `Quotes \xB7 ${count}` });
+      const all2 = head.createEl("button", { cls: "reel-quotes-all clickable-icon", text: "All quotes", attr: { type: "button" } });
+      all2.addEventListener("click", () => void this.plugin.openTab("quotes"));
+      const filmLine = this.entry.year ? `${this.entry.title} (${this.entry.year})` : this.entry.title;
+      const overview = notes.find((n2) => n2.overview)?.overview;
+      if (overview) {
+        const more = wrap.createEl("button", { cls: "reel-quotes-overview-btn clickable-icon", attr: { type: "button", "aria-expanded": "false" } });
+        setIcon(more.createSpan({ cls: "reel-qcard-more-icon" }), "sparkles");
+        more.createSpan({ text: "How these fit together" });
+        let body = null;
+        more.addEventListener("click", () => {
+          if (body) {
+            body.remove();
+            body = null;
+          } else {
+            body = createDiv({ cls: "reel-quotes-overview", text: overview });
+            more.after(body);
+          }
+          more.setAttr("aria-expanded", String(!!body));
+        });
+      }
       for (const note of notes) {
         const group = wrap.createDiv({ cls: "reel-quotes-group" });
-        if (notes.length > 1 && note.movie.watched) {
-          group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.movie.watched) });
+        if (note.label) {
+          const day = note.watched ? `${note.label} \xB7 ${prettyDate(note.watched)}` : note.label;
+          group.createDiv({ cls: "reel-quotes-day", text: day });
+        } else if (notes.length > 1 && note.watched) {
+          group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.watched) });
         }
-        for (const q of note.quotes) {
-          const row = group.createDiv({ cls: "reel-quote" });
-          row.createDiv({ cls: "reel-quote-text", text: q.text });
-          if (q.time)
-            row.createDiv({ cls: "reel-quote-time", text: q.time });
-        }
+        const line = note.label ? `${this.entry.title} ${note.label}` : filmLine;
+        for (const q of note.quotes)
+          quoteCard(group, q, { plugin: this.plugin, file: note.file, filmLine: line });
         const open2 = group.createEl("button", {
           cls: "reel-btn reel-quotes-open",
           text: "Open note",
           attr: { type: "button", "aria-label": `Open the quotes note for ${this.entry.title}` }
         });
-        open2.addEventListener("click", () => {
-          void this.plugin.app.workspace.getLeaf(false).openFile(note.file);
+        open2.addEventListener("click", (ev) => openQuote(this.plugin, note.file, null, !!Keymap.isModEvent(ev)));
+      }
+      if (jump)
+        window.requestAnimationFrame(() => wrap.scrollIntoView({ block: "start", behavior: "smooth" }));
+    }
+    /** Your own writing about this title: the text under each heading, in any note, that links to it. */
+    async renderWritten(slot) {
+      const { app: app3 } = this.plugin;
+      const pieces = await writtenAbout(app3, this.entry.path);
+      if (!pieces.length) {
+        slot.remove();
+        return;
+      }
+      const wrap = slot.createDiv({ cls: "reel-panel reel-written" });
+      wrap.createDiv({ cls: "reel-panel-title", text: `What you wrote \u2014 ${pieces.length}` });
+      const holder = new Component();
+      holder.load();
+      for (const p of pieces) {
+        const group = wrap.createDiv({ cls: "reel-quotes-group" });
+        group.createDiv({ cls: "reel-quotes-day", text: p.file.basename });
+        const body = group.createDiv({ cls: "reel-written-text markdown-rendered" });
+        await MarkdownRenderer.render(app3, p.text, body, p.file.path, holder);
+        body.addEventListener("click", (ev) => {
+          const a = ev.target.closest("a.internal-link");
+          if (!a)
+            return;
+          ev.preventDefault();
+          void app3.workspace.openLinkText(a.dataset.href ?? a.getAttribute("href") ?? "", p.file.path, Keymap.isModEvent(ev));
+        });
+        const open2 = group.createEl("button", {
+          cls: "reel-btn reel-quotes-open",
+          text: "Open note",
+          attr: { type: "button", "aria-label": `Open what you wrote in ${p.file.basename}` }
+        });
+        open2.addEventListener("click", (ev) => {
+          void app3.workspace.getLeaf(Keymap.isModEvent(ev)).openFile(p.file, { eState: { line: p.line } });
         });
       }
     }
@@ -7855,9 +8467,9 @@ ${body}
 
   // src/ui/searchModal.ts
   var SearchModal = class extends SuggestModal {
-    constructor(app2, plugin2, opts = {}) {
-      super(app2);
-      this.plugin = plugin2;
+    constructor(app3, plugin3, opts = {}) {
+      super(app3);
+      this.plugin = plugin3;
       this.opts = opts;
       this.results = [];
       this.lastQuery = "";
@@ -7976,8 +8588,8 @@ ${body}
 
   // src/ui/discoverFilterSheet.ts
   var DiscoverFilterSheet = class extends Modal {
-    constructor(app2, filters, hooks) {
-      super(app2);
+    constructor(app3, filters, hooks) {
+      super(app3);
       this.filters = filters;
       this.hooks = hooks;
     }
@@ -8217,8 +8829,8 @@ ${body}
   // src/ui/discoverView.ts
   var emptyFilters = () => ({ genreIds: [], genreNames: [], decade: null, minRating: null, type: "movie" });
   var DiscoverScreen = class {
-    constructor(plugin2) {
-      this.plugin = plugin2;
+    constructor(plugin3) {
+      this.plugin = plugin3;
       /**
        * The feed as recipes, before any of it has been fetched.
        *
@@ -9664,9 +10276,9 @@ ${body}
   };
   var RATING_WORDS = ["Not for me", "Weak", "Fine", "Great", "Favourite"];
   var SeenSheet = class extends Modal {
-    constructor(plugin2, item, onDone) {
-      super(plugin2.app);
-      this.plugin = plugin2;
+    constructor(plugin3, item, onDone) {
+      super(plugin3.app);
+      this.plugin = plugin3;
       this.item = item;
       this.onDone = onDone;
       this.busy = false;
@@ -9732,9 +10344,9 @@ ${body}
     }
   };
   var PreviewSheet = class extends Modal {
-    constructor(plugin2, item, onAdded, role) {
-      super(plugin2.app);
-      this.plugin = plugin2;
+    constructor(plugin3, item, onAdded, role) {
+      super(plugin3.app);
+      this.plugin = plugin3;
       this.item = item;
       this.onAdded = onAdded;
       this.role = role;
@@ -10034,9 +10646,9 @@ ${body}
     { minutes: 150, label: "2\xBD hours" }
   ];
   var RecipeSheet = class extends Modal {
-    constructor(plugin2, saved) {
-      super(plugin2.app);
-      this.plugin = plugin2;
+    constructor(plugin3, saved) {
+      super(plugin3.app);
+      this.plugin = plugin3;
       this.recipe = emptyRecipe();
       this.step = "seeds";
       this.genres = [];
@@ -10520,8 +11132,8 @@ ${body}
     { id: "all", label: "Everything", empty: "Nothing in the library yet." }
   ];
   var RateScreen = class {
-    constructor(plugin2) {
-      this.plugin = plugin2;
+    constructor(plugin3) {
+      this.plugin = plugin3;
       this.queue = "unrated";
       this.index = 0;
       this.skipped = /* @__PURE__ */ new Set();
@@ -10914,8 +11526,8 @@ ${body}
     ["random", "Shuffle"]
   ];
   var FilterSheet = class extends Modal {
-    constructor(app2, filters, opts) {
-      super(app2);
+    constructor(app3, filters, opts) {
+      super(app3);
       this.filters = filters;
       this.opts = opts;
       this.countEl = null;
@@ -11105,9 +11717,9 @@ ${body}
   };
 
   // src/ui/titlePage.ts
-  function entryFromResult(plugin2, r) {
+  function entryFromResult(plugin3, r) {
     const isTv = r.media_type === "tv" || !!r.name && !r.title;
-    const poster2 = plugin2.tmdb.posterUrl(r.poster_path, "w342") ?? void 0;
+    const poster2 = plugin3.tmdb.posterUrl(r.poster_path, "w342") ?? void 0;
     return {
       path: "",
       basename: "",
@@ -11139,10 +11751,10 @@ ${body}
     };
   }
   var TitlePage = class extends Modal {
-    constructor(plugin2, item, onAdded = () => {
+    constructor(plugin3, item, onAdded = () => {
     }, role, startTab) {
-      super(plugin2.app);
-      this.plugin = plugin2;
+      super(plugin3.app);
+      this.plugin = plugin3;
       this.item = item;
       this.onAdded = onAdded;
       this.role = role;
@@ -11246,71 +11858,6 @@ ${body}
     }
   };
 
-  // src/util/folders.ts
-  var ILLEGAL = /[*"\\<>:|?]/;
-  function normaliseFolder(raw) {
-    return raw.trim().replace(/\\/g, "/").split("/").map((seg) => seg.trim()).filter(Boolean).join("/");
-  }
-  function folderState(raw, folders, files) {
-    const path = normaliseFolder(raw);
-    if (!path)
-      return { kind: "root" };
-    if (ILLEGAL.test(path)) {
-      return { kind: "invalid", path, reason: 'A folder name cannot contain * " \\ < > : | or ?' };
-    }
-    if (path.split("/").some((seg) => seg.startsWith("."))) {
-      return { kind: "invalid", path, reason: "Folders starting with a dot are hidden and reserved by Obsidian" };
-    }
-    if (folders.has(path))
-      return { kind: "exists", path };
-    if (files.has(path) || files.has(`${path}.md`))
-      return { kind: "collides", path };
-    return { kind: "new", path };
-  }
-  function describeFolder(state, fallback) {
-    switch (state.kind) {
-      case "root":
-        return fallback ? { text: `Empty \u2014 Reel will use \u201C${fallback}\u201D`, tone: "info" } : { text: "Empty \u2014 Reel will write to your vault root", tone: "warn" };
-      case "exists":
-        return { text: "Folder exists", tone: "ok" };
-      case "new":
-        return { text: "Does not exist yet \u2014 Reel will create it", tone: "info" };
-      case "collides":
-        return { text: "A note already has this exact name", tone: "warn" };
-      case "invalid":
-        return { text: state.reason, tone: "warn" };
-    }
-  }
-  function matchFolders(all2, query, limit = 6) {
-    const q = normaliseFolder(query).toLowerCase();
-    if (!q) {
-      return [...all2].sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, limit);
-    }
-    const hits = rankAgainst(all2, q, limit);
-    if (hits.length)
-      return hits;
-    const tail = q.split("/").pop() ?? "";
-    return tail && tail !== q ? rankAgainst(all2, tail, limit) : [];
-  }
-  function rankAgainst(all2, q, limit) {
-    const rank2 = (path) => {
-      const p = path.toLowerCase();
-      if (p === q)
-        return 0;
-      if (p.startsWith(q))
-        return 1;
-      const segs = p.split("/");
-      if ((segs[segs.length - 1] ?? "").startsWith(q))
-        return 2;
-      if (segs.some((s) => s.startsWith(q)))
-        return 3;
-      if (p.includes(q))
-        return 4;
-      return 99;
-    };
-    return all2.map((path) => ({ path, r: rank2(path) })).filter((x) => x.r < 99).sort((a, b) => a.r - b.r || a.path.length - b.path.length || a.path.localeCompare(b.path)).map((x) => x.path).slice(0, limit);
-  }
-
   // src/ai/models.ts
   var SLUG = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(:[a-z0-9][a-z0-9._-]*)?$/;
   function slugProblem(raw) {
@@ -11413,6 +11960,38 @@ ${body}
     return `${prefix.trim() || "- Watched"} [[${example}]]`;
   }
 
+  // src/obsiFamily.ts
+  var app = (id, name, repo, what) => ({
+    id,
+    name,
+    kind: "Android app",
+    what,
+    url: `https://github.com/${repo}/releases/latest`
+  });
+  var plugin = (id, name, what) => ({
+    id,
+    name,
+    kind: "Obsidian plugin",
+    what,
+    url: `obsidian://show-plugin?id=${id}`
+  });
+  var OBSI_FAMILY = [
+    app("obsitube", "ObsiTube", "Virus7976/obsidian-web-clipper-YouTube-android-Private", "Watch YouTube and films with the words on screen. Highlight what is said and keep it as a note."),
+    app("obsiread", "ObsiRead", "Virus7976/obsiread", "Read web pages, books and PDFs in a clean reader. Highlight them and clip them to your vault."),
+    app("obsilearn", "ObsiLearn", "Virus7976/Obsi-Learn", "Your video courses from a folder, a NAS, Drive or a feed. Highlight what the teacher says."),
+    app("obsitime", "ObsiTime", "Virus7976/Obsitime", "Track your time with one tap, rate how it went, and find it in your daily notes."),
+    plugin("hours", "Hours", "The ObsiTime timer inside Obsidian. Start, stop, and read your days back like a diary."),
+    plugin("clips", "Clips", "Puts the highlights that fit the note you are writing beside it, and brings back ones you forgot."),
+    plugin("reel", "Reel", "Tracks films and series. A film you watch in ObsiTube shows in its diary, with your quotes."),
+    plugin("spaced-writing", "Spaced Writing", "Spaced repetition by writing. The words and quotes you save in the apps come in too.")
+  ];
+  function otherMembers(selfId) {
+    return OBSI_FAMILY.filter((m) => m.id !== selfId);
+  }
+  function memberDesc(m) {
+    return `${m.kind}. ${m.what}`;
+  }
+
   // src/settings.ts
   var DEFAULT_SETTINGS = {
     keyMode: "encrypted",
@@ -11432,6 +12011,8 @@ ${body}
     linkFromDailyNote: false,
     obsitubeLog: true,
     obsitubeLogged: [],
+    obsitubeLikedAt: {},
+    obsitubeSettingsStamp: "",
     dailyNotePrefix: "- Watched",
     dailyNoteFolder: "",
     lastEpisodeCheck: "",
@@ -11502,9 +12083,9 @@ ${body}
     "copy-layout-diagnostics": "For a bug report. Copies the pane's size and layout."
   };
   var ReelSettingTab = class extends PluginSettingTab {
-    constructor(app2, plugin2) {
-      super(app2, plugin2);
-      this.plugin = plugin2;
+    constructor(app3, plugin3) {
+      super(app3, plugin3);
+      this.plugin = plugin3;
       /**
        * OpenRouter's model list, once somebody has asked for it.
        *
@@ -11641,6 +12222,13 @@ ${body}
           keywords: "rebuild clear cache delete posters index repair",
           summary: () => "Runs immediately \u2014 some of it deletes files",
           render: (el) => this.renderMaintenance(el)
+        },
+        {
+          id: "family",
+          title: "Part of the Obsi family",
+          keywords: "obsi obsitube obsiread obsilearn obsitime hours clips spaced writing apps plugins android",
+          summary: () => "4 apps and 3 plugins that share your vault",
+          render: (el) => this.renderFamily(el)
         }
       ];
     }
@@ -12342,12 +12930,12 @@ ${body}
       const refused = signedIn && check?.ok === false;
       const dead = session.kind === "expired" || refused;
       const signIn = async () => {
-        const app2 = await this.plugin.publish.app();
-        if (!app2) {
+        const app3 = await this.plugin.publish.app();
+        if (!app3) {
           new Notice("Reel: couldn't read the Trakt application.");
           return;
         }
-        new TraktSignIn(this.app, this.plugin, app2, (ok) => {
+        new TraktSignIn(this.app, this.plugin, app3, (ok) => {
           if (ok)
             this.display();
         }).open();
@@ -12802,7 +13390,7 @@ ${body}
       );
       this.dailyFolderField(el);
       this.dailyPrefixField(el);
-      new Setting(el).setName("Log films from ObsiTube").setDesc("When you mark quotes in a film with the ObsiTube phone app, Reel adds that day to the film's watch history. The quotes show on the film's page either way.").addToggle(
+      new Setting(el).setName("Take changes from ObsiTube").setDesc("Films you watch, rate, like or add to your watchlist in the ObsiTube phone app are added here. Episodes you watch there are ticked on series already in your library. A film you take off the watchlist there goes to the trash here, only if it has no viewing or rating. Quotes show on the film or series page either way.").addToggle(
         (t) => t.setValue(this.plugin.settings.obsitubeLog).onChange(async (v) => {
           this.plugin.settings.obsitubeLog = v;
           await this.plugin.saveSettings();
@@ -12931,6 +13519,12 @@ ${body}
           await this.plugin.saveSettings();
         })
       );
+    }
+    /** The other Obsi apps and plugins: one row each, with a way to get it. */
+    renderFamily(el) {
+      for (const m of otherMembers("reel")) {
+        new Setting(el).setName(m.name).setDesc(memberDesc(m)).addButton((b) => b.setButtonText("Get it").onClick(() => window.open(m.url, "_blank")));
+      }
     }
     renderMaintenance(maint) {
       maint.createDiv({
@@ -13346,9 +13940,9 @@ ${body}
   // src/ui/askSheet.ts
   var RECENT_LIMIT = 6;
   var AskSheet = class _AskSheet extends Modal {
-    constructor(app2, plugin2, onOpenEntry, seed = "") {
-      super(app2);
-      this.plugin = plugin2;
+    constructor(app3, plugin3, onOpenEntry, seed = "") {
+      super(app3);
+      this.plugin = plugin3;
       this.onOpenEntry = onOpenEntry;
       this.seed = seed;
       this.busy = false;
@@ -13771,7 +14365,9 @@ ${body}
       ".reel-credit-name",
       ".reel-model-field",
       ".reel-setup-row",
-      ".reel-dcard-btn"
+      ".reel-dcard-btn",
+      // A film's row on the Quotes screen: as tall as its poster thumbnail.
+      ".reel-quotes-film-head"
     ];
     if (!opts.phone && view.classList.contains("is-w700")) {
       const oversize = [...view.querySelectorAll('button, select, input, [role="button"]')].filter(
@@ -14309,7 +14905,7 @@ ${body}
       ]
     }
   };
-  var plugin = {
+  var plugin2 = {
     tools: [{ id: "rebuild-index", name: "Rebuild the library index", callback: () => {
     } }],
     settings: { ...DEFAULT_SETTINGS, recentSearches: ["Inside Man"] },
@@ -14427,7 +15023,7 @@ ${body}
     saveSettings: async () => void 0,
     ai: {
       get configured() {
-        return !aiOff && plugin.settings.aiEnabled && !noKeys;
+        return !aiOff && plugin2.settings.aiEnabled && !noKeys;
       },
       /*
        * A live model list, for the scene that presses Load list.
@@ -14550,7 +15146,7 @@ ${body}
        * gate at all — it can only ever render the open branch.
        */
       get hasStoredKey() {
-        const s = plugin.settings;
+        const s = plugin2.settings;
         return !!(s.keyBlob || s.keysPlain && Object.keys(s.keysPlain).length);
       },
       store: async () => true,
@@ -14600,14 +15196,18 @@ ${body}
     obsitube: {
       sweep: async () => {
       },
+      // The first few titles carry quotes, so the posters show the count on their facts line.
+      quoteCount: (e) => ({ 0: 12, 2: 3, 5: 1 })[all.indexOf(e)] ?? 0,
+      hasQuotes: () => true,
+      onChange: () => () => {
+      },
+      allQuotes: async () => QUOTE_SOURCES(),
       quotesFor: async (e) => e.type !== "film" ? [] : [
         {
-          file: { path: "Obsi/ObsiTube/Movies/quotes.md", basename: "quotes" },
-          movie: { title: e.title, watched: "2026-12-18" },
-          quotes: [
-            { text: "I've seen things you people wouldn't believe.", time: "1:51:44", seconds: 6704 },
-            { text: "All those moments will be lost in time, like tears in rain.", time: "1:52:10", seconds: 6730 }
-          ]
+          file: QUOTE_FILE,
+          watched: "2026-12-18",
+          overview: "Both lines are Roy facing his end: what he saw, and that it goes with him.",
+          quotes: QUOTES
         }
       ]
     },
@@ -14721,6 +15321,60 @@ ${body}
     openRecipe: () => {
     }
   };
+  var QUOTE_FILE = { path: "Obsi/ObsiTube/Movies/Blade Runner.md", basename: "Blade Runner", stat: { mtime: 1 } };
+  var QUOTES = [
+    {
+      text: "I've seen things you people wouldn't believe.",
+      time: "1:51:44",
+      seconds: 6704,
+      kind: "quote",
+      colour: "yellow",
+      tags: ["mortality", "memory"],
+      headline: "Roy's last speech",
+      note: "The whole film in one line.",
+      context: "Roy Batty, dying on the roof, tells Deckard what he has seen in his four years.",
+      points: ["Rutger Hauer rewrote the speech the night before.", "It turns the hunter into the witness."],
+      source: "Roy Batty",
+      link: "obsitube://movie/br?t=6704",
+      block: "hl-1"
+    },
+    { text: "All those moments will be lost in time, like tears in rain.", time: "1:52:10", seconds: 6730, kind: "quote", colour: "blue", tags: ["mortality"], block: "hl-2" },
+    { text: "", time: "1:58:02", seconds: 7082, kind: "moment", note: "The unicorn. Deckard might be one of them.", block: "hl-3" },
+    { text: "It's too bad she won't live. But then again, who does? A line long enough to wrap on a phone, which is the point.", seconds: -1, kind: "quote", colour: "green" }
+  ];
+  function QUOTE_SOURCES() {
+    return [
+      { file: QUOTE_FILE, title: "Blade Runner", year: 1982, watched: "2026-12-18", entry: all[0], parts: { quotes: QUOTES } },
+      {
+        file: { path: "Obsi/ObsiTube/Movies/Heat.md", basename: "Heat", stat: { mtime: 1 } },
+        title: "Heat",
+        year: 1995,
+        watched: "2026-11-02",
+        entry: all[2],
+        parts: {
+          quotes: [
+            { text: "Don't let yourself get attached to anything you are not willing to walk out on in 30 seconds flat.", time: "1:12:05", seconds: 4325, kind: "quote", colour: "red", tags: ["memory"] }
+          ]
+        }
+      },
+      {
+        file: { path: "Obsi/ObsiTube/Movies/A Film Not In Reel.md", basename: "A Film Not In Reel", stat: { mtime: 1 } },
+        title: "A Film Not In Reel",
+        watched: "2026-10-01",
+        parts: { quotes: [{ text: "Nobody has added me to the library yet.", time: "0:42", seconds: 42, kind: "quote" }] }
+      }
+    ];
+  }
+  function quotes(root) {
+    root.addClass("reel-view-body");
+    new QuotesScreen(plugin2, () => {
+    }).render(root, "", true);
+  }
+  function quotesSearch(root) {
+    root.addClass("reel-view-body");
+    new QuotesScreen(plugin2, () => {
+    }).render(root, "mortality", false);
+  }
   function library(root, rows2 = all) {
     const shell = root.createDiv({ cls: "reel-shell" });
     const side = shell.createDiv({ cls: "reel-side" });
@@ -14741,7 +15395,7 @@ ${body}
     });
     wrap.createEl("button", { cls: "reel-search-clear clickable-icon", text: "\xD7" });
     const tabs = side.createDiv({ cls: "reel-tabs" });
-    for (const t of ["Library", "Discover", "Rate", "Up next", "Diary", "Stats"]) {
+    for (const t of ["Library", "Discover", "Rate", "Up next", "Diary", "Quotes", "Stats"]) {
       const b = tabs.createEl("button", { cls: "reel-tab" });
       b.createSpan({ cls: "reel-tab-icon", text: "\u25A3" });
       b.createSpan({ cls: "reel-tab-label", text: t });
@@ -14775,7 +15429,7 @@ ${body}
     strip.createSpan({ text: `${rows2.length} titles` });
     strip.createSpan({ text: "14 to watch" });
     strip.createSpan({ text: "avg 4.4 \u2605" });
-    renderPosterGrid(plugin, body.createDiv({ cls: "reel-gridwrap" }), rows2);
+    renderPosterGrid(plugin2, body.createDiv({ cls: "reel-gridwrap" }), rows2);
   }
   function libraryYear(root) {
     withPool(YEAR, () => library(root, YEAR));
@@ -14856,7 +15510,7 @@ ${body}
       const strip = section.createDiv({ cls: "reel-drow-strip", attr: { "data-sidebar-jump-grid": "" } });
       for (const e of all.slice(0, 10)) {
         const card = strip.createDiv({ cls: "reel-dcard", attr: { tabindex: "0" } });
-        plugin.posters.attach(card.createDiv({ cls: "reel-dcard-poster" }), e);
+        plugin2.posters.attach(card.createDiv({ cls: "reel-dcard-poster" }), e);
         card.createDiv({ cls: "reel-dcard-title", text: e.title });
       }
       strip.createDiv({ cls: "reel-drow-tail" });
@@ -14871,7 +15525,7 @@ ${body}
     state.statuses = ["watchlist"];
     mountSheet(
       root,
-      new FilterSheet(plugin.app, state, {
+      new FilterSheet(plugin2.app, state, {
         pool: all,
         lists: ["Christmas with the family", "Rewatch pile", "Letterboxd top 250"],
         showSort: true,
@@ -14895,7 +15549,7 @@ ${body}
     for (const e of all.slice(0, 3)) {
       const row = diary.createDiv({ cls: "reel-diary-row", attr: { tabindex: "0" } });
       row.createDiv({ cls: "reel-diary-day", text: "4" });
-      plugin.posters.attach(row.createDiv({ cls: "reel-diary-thumb" }), e);
+      plugin2.posters.attach(row.createDiv({ cls: "reel-diary-thumb" }), e);
       const body = row.createDiv({ cls: "reel-diary-body" });
       body.createDiv({ cls: "reel-diary-title", text: e.title });
       const meta = body.createDiv({ cls: "reel-diary-meta" });
@@ -14929,7 +15583,7 @@ ${body}
   function dense(root) {
     root.addClass("reel-view-body");
     const wrap = root.createDiv({ cls: "reel-gridwrap is-dense" });
-    renderPosterGrid(plugin, wrap, [...all, ...all, ...all]);
+    renderPosterGrid(plugin2, wrap, [...all, ...all, ...all]);
   }
   function searching(root) {
     root.addClass("is-searching");
@@ -14949,7 +15603,7 @@ ${body}
     const filters = root.createDiv({ cls: "reel-view-filters" });
     filterBar(filters, ["\u201Cthe dog\u201D"]);
     const body = root.createDiv({ cls: "reel-view-body" });
-    renderPosterGrid(plugin, body, all.slice(0, 6));
+    renderPosterGrid(plugin2, body, all.slice(0, 6));
   }
   function seensheet(root) {
     const modal = root.createDiv({ cls: "reel-modal reel-seensheet reel-sheet has-accent" });
@@ -15066,7 +15720,7 @@ ${body}
   }
   function rows(root) {
     root.addClass("reel-view-body");
-    renderRowList(plugin, root, all.slice(0, 8));
+    renderRowList(plugin2, root, all.slice(0, 8));
   }
   function tintWorstCase(el) {
     const dark = document.body.classList.contains("theme-dark");
@@ -15081,22 +15735,22 @@ ${body}
   function stats(root) {
     root.addClass("reel-view-body");
     tintWorstCase(root);
-    paintStats(plugin, root, { include: "all" });
+    paintStats(plugin2, root, { include: "all" });
   }
   function statsYear(root) {
     root.addClass("reel-view-body");
     tintWorstCase(root);
-    withPool(YEAR, () => paintStats(plugin, root, { include: "all" }));
+    withPool(YEAR, () => paintStats(plugin2, root, { include: "all" }));
   }
   function rate(root) {
     root.addClass("reel-view-body");
-    withPool(YEAR, () => new RateScreen(plugin).render(root));
+    withPool(YEAR, () => new RateScreen(plugin2).render(root));
   }
   function upnext(root) {
     root.addClass("reel-view-body");
     heroBand(root, { label: "Tonight", title: "6 on the go", sub: "Severance \u2014 up to S2E4", art: true, compact: true });
-    paintUpNext(plugin, root, void 0, true);
-    paintUpcoming(plugin, root.createDiv({ cls: "reel-upcoming-section" }));
+    paintUpNext(plugin2, root, void 0, true);
+    paintUpcoming(plugin2, root.createDiv({ cls: "reel-upcoming-section" }));
   }
   function empties(root) {
     root.addClass("reel-view-body");
@@ -15140,13 +15794,13 @@ ${body}
   }
   function detail(root) {
     root.addClass("reel-view-body");
-    const screen = new DetailScreen(plugin, SHOW, () => {
+    const screen = new DetailScreen(plugin2, SHOW, () => {
     }, "Library");
     screen.render(root);
   }
   function detailremove(root) {
     root.addClass("reel-view-body");
-    const screen = new DetailScreen(plugin, SHOW, () => {
+    const screen = new DetailScreen(plugin2, SHOW, () => {
     }, "Library");
     screen.render(root);
     const remove = Array.from(root.querySelectorAll("button")).find((b) => b.textContent === "Remove");
@@ -15159,43 +15813,43 @@ ${body}
   }
   function longshow(root) {
     root.addClass("reel-view-body");
-    new DetailScreen(plugin, LONG_SHOW, () => {
+    new DetailScreen(plugin2, LONG_SHOW, () => {
     }, "Library").render(root);
   }
   function detailFilm(root) {
     root.addClass("reel-view-body");
-    const screen = new DetailScreen(plugin, LIBRARY[0], () => {
+    const screen = new DetailScreen(plugin2, LIBRARY[0], () => {
     }, "Library");
     screen.render(root);
   }
   function quick(root) {
     root.addClass("reel-view-body");
-    const screen = new DiscoverScreen(plugin);
-    plugin.discover.takeStaged = () => all.slice(0, 6);
+    const screen = new DiscoverScreen(plugin2);
+    plugin2.discover.takeStaged = () => all.slice(0, 6);
     screen.render(root);
   }
   function discover(root) {
     root.addClass("reel-view-body");
-    const screen = new DiscoverScreen(plugin);
+    const screen = new DiscoverScreen(plugin2);
     screen.render(root);
   }
   function discoverPerson(root) {
     root.addClass("reel-view-body");
-    const screen = new DiscoverScreen(plugin);
+    const screen = new DiscoverScreen(plugin2);
     screen.query = "Jake Gyllenhaal";
     screen.render(root);
   }
   function recipe(root) {
     root.addClass("reel-view-body");
-    mountSheet(root, new RecipeSheet(plugin));
+    mountSheet(root, new RecipeSheet(plugin2));
   }
   function quickrate(root) {
     root.addClass("reel-view-body");
-    mountSheet(root, new QuickRate(plugin, LIBRARY[0], {}));
+    mountSheet(root, new QuickRate(plugin2, LIBRARY[0], {}));
   }
   function reviewsheet(root) {
     root.addClass("reel-view-body");
-    mountSheet(root, new ReviewEditor(plugin, LIBRARY[0], null, () => {
+    mountSheet(root, new ReviewEditor(plugin2, LIBRARY[0], null, () => {
     }));
   }
   function parentsguide(root) {
@@ -15237,30 +15891,30 @@ ${body}
     const rows2 = base.flatMap((e, i) => [
       { entry: e, date: i < 3 ? "2026-10-17" : "2026-09-28", rating: 3 + i % 3 * 0.5, rewatch: i === 1 }
     ]);
-    paintDiaryRows(plugin, list2, rows2, () => {
+    paintDiaryRows(plugin2, list2, rows2, () => {
     });
   }
   function titlepage(root) {
     root.addClass("reel-view-body");
     mountSheet(
       root,
-      new TitlePage(plugin, { id: 120, media_type: "movie", title: "A Title You Do Not Own", release_date: "2011-03-04", poster_path: "/p.jpg", vote_average: 7.4, overview: "A film from TMDB that is not in the library yet, opened on its own page." })
+      new TitlePage(plugin2, { id: 120, media_type: "movie", title: "A Title You Do Not Own", release_date: "2011-03-04", poster_path: "/p.jpg", vote_average: 7.4, overview: "A film from TMDB that is not in the library yet, opened on its own page." })
     );
   }
   function logsheet(root) {
     root.addClass("reel-view-body");
-    mountSheet(root, new LogSheet(plugin.app, plugin, { entry: LIBRARY[0], file: {} }));
+    mountSheet(root, new LogSheet(plugin2.app, plugin2, { entry: LIBRARY[0], file: {} }));
   }
   function seasonsheet(root) {
     root.addClass("reel-view-body");
-    mountSheet(root, new SeasonSheet(plugin.app, plugin, LONG_SHOW, 21));
+    mountSheet(root, new SeasonSheet(plugin2.app, plugin2, LONG_SHOW, 21));
   }
   function preview(root) {
     root.addClass("reel-view-body");
     mountSheet(
       root,
       new PreviewSheet(
-        plugin,
+        plugin2,
         {
           id: 120,
           media_type: "movie",
@@ -15278,13 +15932,13 @@ ${body}
   }
   function personsheet(root) {
     root.addClass("reel-view-body");
-    mountSheet(root, new PersonSheet(plugin, 525, "Marguerite Vance-Ashworth"));
+    mountSheet(root, new PersonSheet(plugin2, 525, "Marguerite Vance-Ashworth"));
   }
   function publishsheet(root) {
     root.addClass("reel-view-body");
     mountSheet(
       root,
-      new PublishSheet(plugin.app, plugin, {
+      new PublishSheet(plugin2.app, plugin2, {
         entry: LIBRARY[0],
         date: "2026-08-20",
         rating: 4.5,
@@ -15298,7 +15952,7 @@ ${body}
     aiOff = true;
     noKeys = true;
     try {
-      mountSheet(root, new AskSheet(plugin.app, plugin, () => {
+      mountSheet(root, new AskSheet(plugin2.app, plugin2, () => {
       }, ""));
     } finally {
       aiOff = false;
@@ -15307,13 +15961,13 @@ ${body}
   }
   function askdisabled(root) {
     root.addClass("reel-view-body");
-    const before = plugin.settings.aiEnabled;
-    plugin.settings.aiEnabled = false;
+    const before = plugin2.settings.aiEnabled;
+    plugin2.settings.aiEnabled = false;
     try {
-      mountSheet(root, new AskSheet(plugin.app, plugin, () => {
+      mountSheet(root, new AskSheet(plugin2.app, plugin2, () => {
       }, ""));
     } finally {
-      plugin.settings.aiEnabled = before;
+      plugin2.settings.aiEnabled = before;
     }
   }
   function publishnowhere(root) {
@@ -15322,7 +15976,7 @@ ${body}
     try {
       mountSheet(
         root,
-        new PublishSheet(plugin.app, plugin, {
+        new PublishSheet(plugin2.app, plugin2, {
           entry: LIBRARY[0],
           date: "2026-08-20",
           rating: 4.5,
@@ -15339,7 +15993,7 @@ ${body}
     try {
       mountSheet(
         root,
-        new PublishSheet(plugin.app, plugin, {
+        new PublishSheet(plugin2.app, plugin2, {
           entry: LIBRARY[0],
           date: "2026-08-20",
           rating: 4.5,
@@ -15357,8 +16011,8 @@ ${body}
     mountSheet(
       root,
       new AskSheet(
-        plugin.app,
-        plugin,
+        plugin2.app,
+        plugin2,
         () => {
         },
         ""
@@ -15370,8 +16024,8 @@ ${body}
     mountSheet(
       root,
       new AskSheet(
-        plugin.app,
-        plugin,
+        plugin2.app,
+        plugin2,
         () => {
         },
         "something short and funny I haven't seen, nothing too bleak"
@@ -15381,15 +16035,15 @@ ${body}
   function firstrun(root) {
     root.addClass("reel-view-body");
     noKeys = true;
-    const before = { ...plugin.settings };
-    Object.assign(plugin.settings, { keyBlob: null, keysPlain: null, keyNames: [] });
+    const before = { ...plugin2.settings };
+    Object.assign(plugin2.settings, { keyBlob: null, keysPlain: null, keyNames: [] });
     try {
-      const tab = new ReelSettingTab(plugin.app, plugin);
+      const tab = new ReelSettingTab(plugin2.app, plugin2);
       tab.containerEl = root;
       tab.display();
     } finally {
       noKeys = false;
-      Object.assign(plugin.settings, before);
+      Object.assign(plugin2.settings, before);
     }
   }
   function setupsheet(root) {
@@ -15399,7 +16053,7 @@ ${body}
       throw new Error("harness: no trakt feature spec");
     missing.add("trakt");
     try {
-      mountSheet(root, new SetupSheet(plugin.app, plugin, spec));
+      mountSheet(root, new SetupSheet(plugin2.app, plugin2, spec));
     } finally {
       missing.delete("trakt");
     }
@@ -15410,13 +16064,13 @@ ${body}
     if (!spec)
       throw new Error("harness: no mastodon feature spec");
     present.add("mastodon");
-    const before = plugin.settings.mastodonHost;
-    plugin.settings.mastodonHost = "mastodon.social";
+    const before = plugin2.settings.mastodonHost;
+    plugin2.settings.mastodonHost = "mastodon.social";
     try {
-      mountSheet(root, new SetupSheet(plugin.app, plugin, spec));
+      mountSheet(root, new SetupSheet(plugin2.app, plugin2, spec));
     } finally {
       present.delete("mastodon");
-      plugin.settings.mastodonHost = before;
+      plugin2.settings.mastodonHost = before;
     }
   }
   function guide(spec) {
@@ -15424,7 +16078,7 @@ ${body}
       root.addClass("reel-view-body");
       noKeys = true;
       try {
-        mountSheet(root, new SetupSheet(plugin.app, plugin, spec));
+        mountSheet(root, new SetupSheet(plugin2.app, plugin2, spec));
       } finally {
         noKeys = false;
       }
@@ -15432,8 +16086,8 @@ ${body}
   }
   function settings(root) {
     root.addClass("reel-view-body");
-    const before = { ...plugin.settings };
-    Object.assign(plugin.settings, {
+    const before = { ...plugin2.settings };
+    Object.assign(plugin2.settings, {
       publishTrakt: true,
       publishMastodon: true,
       mastodonHost: "mastodon.social",
@@ -15491,19 +16145,19 @@ ${body}
       traktExpires: FIXED_NOW + 60 * 24 * 60 * 60 * 1e3
     });
     try {
-      const tab = new ReelSettingTab(plugin.app, plugin);
+      const tab = new ReelSettingTab(plugin2.app, plugin2);
       tab.containerEl = root;
       tab.display();
     } finally {
-      Object.assign(plugin.settings, before);
+      Object.assign(plugin2.settings, before);
     }
   }
   function settingsSession(root) {
     root.addClass("reel-view-body");
-    const before = { ...plugin.settings };
+    const before = { ...plugin2.settings };
     noKeys = true;
     locked = true;
-    Object.assign(plugin.settings, {
+    Object.assign(plugin2.settings, {
       keyMode: "session",
       keyBlob: null,
       keysPlain: null,
@@ -15512,19 +16166,19 @@ ${body}
       connectionHealth: {}
     });
     try {
-      const tab = new ReelSettingTab(plugin.app, plugin);
+      const tab = new ReelSettingTab(plugin2.app, plugin2);
       tab.containerEl = root;
       tab.display();
     } finally {
       noKeys = false;
       locked = false;
-      Object.assign(plugin.settings, before);
+      Object.assign(plugin2.settings, before);
     }
   }
   function settingsPlain(root) {
     root.addClass("reel-view-body");
-    const before = { ...plugin.settings };
-    Object.assign(plugin.settings, {
+    const before = { ...plugin2.settings };
+    Object.assign(plugin2.settings, {
       keyMode: "plain",
       keyBlob: null,
       /*
@@ -15540,11 +16194,11 @@ ${body}
       }
     });
     try {
-      const tab = new ReelSettingTab(plugin.app, plugin);
+      const tab = new ReelSettingTab(plugin2.app, plugin2);
       tab.containerEl = root;
       tab.display();
     } finally {
-      Object.assign(plugin.settings, before);
+      Object.assign(plugin2.settings, before);
     }
   }
   function guideHalf(root) {
@@ -15552,12 +16206,12 @@ ${body}
     const spec = FEATURES.find((f) => f.id === "mastodon");
     if (!spec)
       throw new Error("harness: no mastodon feature spec");
-    const before = plugin.settings.mastodonHost;
-    plugin.settings.mastodonHost = "mastodon.social";
+    const before = plugin2.settings.mastodonHost;
+    plugin2.settings.mastodonHost = "mastodon.social";
     try {
-      mountSheet(root, new SetupSheet(plugin.app, plugin, spec));
+      mountSheet(root, new SetupSheet(plugin2.app, plugin2, spec));
     } finally {
-      plugin.settings.mastodonHost = before;
+      plugin2.settings.mastodonHost = before;
     }
   }
   function guideLocked(root) {
@@ -15565,14 +16219,14 @@ ${body}
     const spec = FEATURES.find((f) => f.id === "omdb");
     if (!spec)
       throw new Error("harness: no omdb feature spec");
-    const before = { ...plugin.settings };
+    const before = { ...plugin2.settings };
     locked = true;
-    Object.assign(plugin.settings, { keyMode: "encrypted", keyBlob: "v1:sealed", keysPlain: null, keyNames: ["omdb"] });
+    Object.assign(plugin2.settings, { keyMode: "encrypted", keyBlob: "v1:sealed", keysPlain: null, keyNames: ["omdb"] });
     try {
-      mountSheet(root, new SetupSheet(plugin.app, plugin, spec));
+      mountSheet(root, new SetupSheet(plugin2.app, plugin2, spec));
     } finally {
       locked = false;
-      Object.assign(plugin.settings, before);
+      Object.assign(plugin2.settings, before);
     }
   }
   function guideFailed(root) {
@@ -15580,9 +16234,9 @@ ${body}
     const spec = FEATURES.find((f) => f.id === "omdb");
     if (!spec)
       throw new Error("harness: no omdb feature spec");
-    const before = { ...plugin.settings };
+    const before = { ...plugin2.settings };
     present.add("omdb");
-    Object.assign(plugin.settings, {
+    Object.assign(plugin2.settings, {
       connectionHealth: {
         omdb: {
           at: FIXED_NOW - 4 * 60 * 1e3,
@@ -15592,18 +16246,18 @@ ${body}
       }
     });
     try {
-      mountSheet(root, new SetupSheet(plugin.app, plugin, spec));
+      mountSheet(root, new SetupSheet(plugin2.app, plugin2, spec));
     } finally {
       present.delete("omdb");
-      Object.assign(plugin.settings, before);
+      Object.assign(plugin2.settings, before);
     }
   }
   function settingsModels(root) {
     root.addClass("reel-view-body");
-    const before = { ...plugin.settings };
-    Object.assign(plugin.settings, { aiEnabled: true, settingsOpen: ["ask"] });
+    const before = { ...plugin2.settings };
+    Object.assign(plugin2.settings, { aiEnabled: true, settingsOpen: ["ask"] });
     try {
-      const tab = new ReelSettingTab(plugin.app, plugin);
+      const tab = new ReelSettingTab(plugin2.app, plugin2);
       tab.containerEl = root;
       tab.display();
       for (const b of Array.from(root.querySelectorAll("button"))) {
@@ -15613,13 +16267,13 @@ ${body}
         }
       }
     } finally {
-      Object.assign(plugin.settings, before);
+      Object.assign(plugin2.settings, before);
     }
   }
   function settingsFolded(root) {
     root.addClass("reel-view-body");
-    const before = { ...plugin.settings };
-    Object.assign(plugin.settings, {
+    const before = { ...plugin2.settings };
+    Object.assign(plugin2.settings, {
       settingsOpen: [],
       // Server typed, token not yet made: half done, and the summary has to
       // say so from the one line it has.
@@ -15628,19 +16282,19 @@ ${body}
       aiEnabled: true
     });
     try {
-      const tab = new ReelSettingTab(plugin.app, plugin);
+      const tab = new ReelSettingTab(plugin2.app, plugin2);
       tab.containerEl = root;
       tab.display();
     } finally {
-      Object.assign(plugin.settings, before);
+      Object.assign(plugin2.settings, before);
     }
   }
   function searchIn(root, query) {
     root.addClass("reel-view-body");
-    const before = { ...plugin.settings };
-    Object.assign(plugin.settings, { settingsOpen: [] });
+    const before = { ...plugin2.settings };
+    Object.assign(plugin2.settings, { settingsOpen: [] });
     try {
-      const tab = new ReelSettingTab(plugin.app, plugin);
+      const tab = new ReelSettingTab(plugin2.app, plugin2);
       tab.containerEl = root;
       tab.display();
       const box = root.querySelector(".reel-settings-search input");
@@ -15649,7 +16303,7 @@ ${body}
       box.value = query;
       box.dispatchEvent(new Event("input"));
     } finally {
-      Object.assign(plugin.settings, before);
+      Object.assign(plugin2.settings, before);
     }
   }
   function settingsSearch(root) {
@@ -15679,7 +16333,7 @@ ${body}
     mountSheet(
       root,
       new ConfirmModal(
-        plugin.app,
+        plugin2.app,
         {
           title: "Write your keys in plain text?",
           body: "Every saved key is written readably into .obsidian/plugins/reel/data.json. Anything that can read the vault can read them: sync, backups, another plugin, anyone you share the folder with. Reel can encrypt them again later, but a key that has been on disk in the clear is best treated as exposed and replaced at the service that issued it.",
@@ -15693,9 +16347,9 @@ ${body}
   }
   function settingsLocked(root) {
     root.addClass("reel-view-body");
-    const before = { ...plugin.settings };
+    const before = { ...plugin2.settings };
     locked = true;
-    Object.assign(plugin.settings, {
+    Object.assign(plugin2.settings, {
       keyMode: "encrypted",
       // Enough of a blob for the screen to know one exists. Nothing reads it.
       keyBlob: "v1:sealed",
@@ -15718,12 +16372,12 @@ ${body}
       }
     });
     try {
-      const tab = new ReelSettingTab(plugin.app, plugin);
+      const tab = new ReelSettingTab(plugin2.app, plugin2);
       tab.containerEl = root;
       tab.display();
     } finally {
       locked = false;
-      Object.assign(plugin.settings, before);
+      Object.assign(plugin2.settings, before);
     }
   }
   var SCREENS = {
@@ -15751,6 +16405,8 @@ ${body}
     detail,
     detailFilm,
     detailremove,
+    quotes,
+    quotesSearch,
     discover,
     discoverPerson,
     recipe,
@@ -15824,26 +16480,26 @@ ${body}
     }
     document.body.style.fontSize = `${Math.round(16 * textScale)}px`;
   }
-  function mountObsidianChrome(app2) {
+  function mountObsidianChrome(app3) {
     if (!phone2)
       return;
-    app2.createDiv({ cls: "view-header obsidian-chrome-decoy" });
-    const header = app2.createDiv({ cls: "view-header obsidian-chrome" });
+    app3.createDiv({ cls: "view-header obsidian-chrome-decoy" });
+    const header = app3.createDiv({ cls: "view-header obsidian-chrome" });
     header.createDiv({ cls: "view-header-title", text: "Reel" });
     header.createEl("button", { cls: "clickable-icon", text: "\u2630", attr: { "aria-label": "Menu" } });
-    app2.createDiv({ cls: "harness-unnamed-nav obsidian-chrome" }).createEl("button", {
+    app3.createDiv({ cls: "harness-unnamed-nav obsidian-chrome" }).createEl("button", {
       cls: "clickable-icon",
       text: "\uFF0B",
       attr: { "aria-label": "New" }
     });
-    app2.createDiv({ cls: "harness-unnamed-fab obsidian-chrome" }).createEl("button", {
+    app3.createDiv({ cls: "harness-unnamed-fab obsidian-chrome" }).createEl("button", {
       cls: "clickable-icon",
       text: "\uFF0B",
       attr: { "aria-label": "New note" }
     });
   }
-  function mount(app2, name) {
-    const view = app2.createDiv({ cls: "view-content reel-view" });
+  function mount(app3, name) {
+    const view = app3.createDiv({ cls: "view-content reel-view" });
     view.toggleClass("is-phone", phone2);
     view.toggleClass("is-mobile", phone2);
     document.body.toggleClass("is-phone", !!phone2);
@@ -15874,10 +16530,10 @@ ${e?.stack ?? ""}` });
     const running = scope.getAnimations?.({ subtree: true }) ?? [];
     await Promise.all(running.map((a) => a.finished.catch(() => void 0)));
   }
-  var app = document.getElementById("app");
-  if (app)
-    mountObsidianChrome(app);
-  async function runAudit(app2) {
+  var app2 = document.getElementById("app");
+  if (app2)
+    mountObsidianChrome(app2);
+  async function runAudit(app3) {
     const MODAL_SCREENS = /* @__PURE__ */ new Set([
       "recipe",
       "logsheet",
@@ -15899,7 +16555,7 @@ ${e?.stack ?? ""}` });
         skipped.push(name);
         continue;
       }
-      const view = mount(app2, name);
+      const view = mount(app3, name);
       await settled(view);
       results.push({ screen: name, checks: auditScreen(view, { phone: phone2, keyboard, scale: textScale !== 1 }) });
       view.remove();
@@ -15907,7 +16563,7 @@ ${e?.stack ?? ""}` });
     const failures = results.flatMap((r) => r.checks.filter((c) => !c.ok).map((c) => ({ ...c, screen: r.screen })));
     const total = results.reduce((n2, r) => n2 + r.checks.length, 0);
     document.title = failures.length ? `FAIL ${failures.length}/${total}` : `PASS ${total}`;
-    const report = app2.createDiv({ cls: "reel-audit" });
+    const report = app3.createDiv({ cls: "reel-audit" });
     report.createEl("h2", { text: document.title });
     if (!failures.length) {
       report.createEl("p", { text: `${Object.keys(SCREENS).length} screens, nothing to report.` });
@@ -15920,10 +16576,10 @@ ${e?.stack ?? ""}` });
     }
     window.REEL_AUDIT = { total, failures, skipped };
   }
-  if (app && params2.get("audit") != null) {
-    void runAudit(app);
-  } else if (app) {
-    mount(app, wanted);
+  if (app2 && params2.get("audit") != null) {
+    void runAudit(app2);
+  } else if (app2) {
+    mount(app2, wanted);
     void settled().then(() => document.body.addClass("reel-settled"));
   }
   document.body.dataset.reelReady = "1";
