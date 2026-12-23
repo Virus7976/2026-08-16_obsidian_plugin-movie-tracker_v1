@@ -996,10 +996,10 @@ ${body}
       ]
     }
   ];
-  function completedSteps(spec, has) {
+  function completedSteps(spec, has2) {
     let done = 0;
     spec.steps.forEach((step, i) => {
-      if (step.key && has(step.key))
+      if (step.key && has2(step.key))
         done = i + 1;
     });
     return done;
@@ -5777,6 +5777,308 @@ ${body}
     return parts.join("\n").trim();
   }
 
+  // src/cite.ts
+  var CITE_STYLES = [
+    { id: "quote", label: "Quote block" },
+    { id: "callout", label: "Callout" },
+    { id: "inline", label: "Inline" }
+  ];
+  function linkText(s) {
+    return s.replace(/([[\]])/g, "\\$1");
+  }
+  function filmCredit(film2) {
+    const name = film2.reelLink ? `[${linkText(film2.title)}](${film2.reelLink})` : film2.title;
+    if (film2.label)
+      return `${name} ${film2.label}`;
+    return film2.year ? `${name} (${film2.year})` : name;
+  }
+  function quotedWords(q) {
+    return (q.text || q.note || "A scene").replace(/\s+/g, " ").trim();
+  }
+  function citation(q, film2, noteLink, opts) {
+    const words = quotedWords(q);
+    const at = noteLink(q.time ?? "note");
+    const credit = filmCredit(film2);
+    if (opts.style === "inline")
+      return `\u201C${words}\u201D (${credit}, ${at})`;
+    const body = [words];
+    if (opts.withNotes) {
+      if (q.note && q.text)
+        body.push("", ...q.note.split("\n"));
+      const about = [q.headline ? `**${q.headline}.**` : "", q.context ?? ""].filter(Boolean).join(" ");
+      if (about)
+        body.push("", about);
+      for (const p of q.points ?? [])
+        body.push(`- ${p}`);
+      if (q.source)
+        body.push("", `Source: ${q.source}`);
+    }
+    const quoted = body.map((l) => l ? `> ${l}` : ">");
+    if (opts.style === "callout")
+      return [`> [!quote] ${credit}, ${at}`, ...quoted].join("\n");
+    return [...quoted, `> \u2014 ${credit}, ${at}`].join("\n");
+  }
+  function placeAtCursor(text2, style, before, after) {
+    if (style === "inline") {
+      const pad = before && !/\s$/.test(before) ? " " : "";
+      return pad + text2;
+    }
+    const lead = before.trim() ? "\n\n" : "";
+    const tail = after.trim() ? "\n\n" : "\n";
+    return lead + text2 + tail;
+  }
+  function fold(s) {
+    return s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019]/g, "'");
+  }
+  function readQuery(query) {
+    const f = { words: "", film: [], tags: [], not: [], years: [], is: [], has: [], no: [] };
+    const rest = [];
+    const re = /(-?)(film|year|is|has|no|tag):(?:"([^"]*)"|(\S*))|(-?)#([\p{L}\p{N}_/-]+)|(-)(\S+)|"([^"]+)"|(\S+)/giu;
+    for (const m of query.matchAll(re)) {
+      if (m[2]) {
+        const key = m[2].toLowerCase();
+        const val = fold((m[3] ?? m[4] ?? "").trim());
+        if (!val)
+          continue;
+        const neg = m[1] === "-";
+        if (key === "film")
+          f.film.push(val);
+        else if (key === "tag")
+          (neg ? f.not : f.tags).push(neg ? `#${val.replace(/^#/, "")}` : val.replace(/^#/, ""));
+        else if (key === "year") {
+          const r = val.match(/^(\d{4})(?:(?:\.\.|-)(\d{4}))?$/);
+          const d = val.match(/^(\d{2}|\d{3}0)s$/);
+          if (r)
+            f.years.push([Number(r[1]), Number(r[2] ?? r[1])]);
+          else if (d) {
+            const n2 = Number(d[1]);
+            const from = d[1].length === 4 ? n2 : n2 < 30 ? 2e3 + n2 : 1900 + n2;
+            f.years.push([from, from + 9]);
+          }
+        } else if (key === "is")
+          (neg ? f.no : f.is).push(neg ? `is:${val}` : val);
+        else if (key === "has")
+          (neg ? f.no : f.has).push(val);
+        else if (key === "no")
+          f.no.push(val);
+      } else if (m[6]) {
+        if (m[5] === "-")
+          f.not.push(`#${fold(m[6])}`);
+        else
+          f.tags.push(fold(m[6]));
+      } else if (m[7])
+        f.not.push(fold(m[8]));
+      else if (m[9])
+        rest.push(`"${m[9]}"`);
+      else if (m[10])
+        rest.push(m[10]);
+    }
+    f.words = rest.join(" ");
+    return f;
+  }
+  function has(r, what) {
+    const q = r.q;
+    switch (what) {
+      case "note":
+        return !!q.note;
+      case "context":
+        return !!(q.context || q.points?.length);
+      case "tag":
+      case "tags":
+        return !!q.tags?.length;
+      case "picture":
+      case "pictures":
+        return !!q.pictures?.length;
+      case "time":
+        return !!q.time;
+      case "cited":
+      case "citation":
+        return (r.cited ?? 0) > 0;
+      case "source":
+        return !!q.source;
+      default:
+        return false;
+    }
+  }
+  function withinOne(a, b) {
+    if (a === b)
+      return true;
+    if (Math.abs(a.length - b.length) > 1)
+      return false;
+    let i = 0;
+    let j = 0;
+    let edits = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) {
+        i++;
+        j++;
+        continue;
+      }
+      if (++edits > 1)
+        return false;
+      if (a.length > b.length)
+        i++;
+      else if (b.length > a.length)
+        j++;
+      else if (a[i + 1] === b[j] && a[i] === b[j + 1]) {
+        i += 2;
+        j += 2;
+      } else {
+        i++;
+        j++;
+      }
+    }
+    return edits + (a.length - i) + (b.length - j) <= 1;
+  }
+  function looseMatch(query, text2) {
+    const words = fold(query).replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/).filter(Boolean);
+    if (!words.length)
+      return null;
+    const theirs = fold(text2).replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/).filter(Boolean);
+    let score2 = 0;
+    for (const w of words) {
+      if (theirs.some((t) => t.startsWith(w)))
+        score2 += 2;
+      else if (w.length >= 4 && theirs.some((t) => withinOne(w, t) || t.length > w.length && withinOne(w, t.slice(0, w.length))))
+        score2 += 1;
+      else
+        return null;
+    }
+    return score2;
+  }
+  function findQuotes(query, rows2) {
+    const f = readQuery(query.trim());
+    const pass = (r) => {
+      const film2 = fold(r.film);
+      if (f.film.some((x) => !film2.includes(x)))
+        return false;
+      const tags = (r.q.tags ?? []).map(fold);
+      if (f.tags.some((t) => !tags.some((x) => x.startsWith(t))))
+        return false;
+      if (f.years.length && !f.years.some(([a, b]) => !!r.year && r.year >= a && r.year <= b))
+        return false;
+      if (f.is.some((k) => (r.q.kind ?? "quote") !== k.replace(/s$/, "")))
+        return false;
+      if (f.has.some((h) => !has(r, h)))
+        return false;
+      for (const n2 of f.no) {
+        if (n2.startsWith("is:")) {
+          if ((r.q.kind ?? "quote") === n2.slice(3).replace(/s$/, ""))
+            return false;
+        } else if (has(r, n2))
+          return false;
+      }
+      if (f.not.length) {
+        const all2 = fold(`${r.q.text} ${r.q.note ?? ""} ${tags.map((t) => `#${t}`).join(" ")} ${r.film}`);
+        if (f.not.some((n2) => n2.startsWith("#") ? tags.includes(n2.slice(1)) : all2.includes(n2)))
+          return false;
+      }
+      return true;
+    };
+    const kept = rows2.filter(pass);
+    const words = f.words.replace(/"/g, "").trim();
+    if (!words)
+      return kept;
+    const scored = [];
+    for (const r of kept) {
+      const exact = quoteMatch(words, r.q, r.film);
+      if (exact != null) {
+        scored.push({ r, s: 100 + exact });
+        continue;
+      }
+      const loose = looseMatch(words, `${r.q.text} ${r.q.note ?? ""} ${r.film}`);
+      if (loose != null)
+        scored.push({ r, s: loose });
+    }
+    return scored.sort((a, b) => b.s - a.s).map((x) => x.r);
+  }
+  function citingNotes(at) {
+    const seen = /* @__PURE__ */ new Set();
+    return (at ?? []).filter((x) => seen.has(x.path) ? false : (seen.add(x.path), true));
+  }
+
+  // src/reelLink.ts
+  function reelLinkFor(entry, vault, tab) {
+    const p = new URLSearchParams();
+    if (vault)
+      p.set("vault", vault);
+    if (entry.tmdbId) {
+      p.set("tmdb", String(entry.tmdbId));
+      p.set("type", entry.type === "tv" ? "tv" : "movie");
+    }
+    if (entry.imdbId)
+      p.set("imdb", entry.imdbId);
+    if (!entry.tmdbId && !entry.imdbId) {
+      p.set("title", entry.title);
+      if (entry.year)
+        p.set("year", String(entry.year));
+    }
+    if (tab)
+      p.set("tab", tab);
+    return `obsidian://reel?${p.toString().replace(/\+/g, "%20")}`;
+  }
+
+  // src/ui/quotePicker.ts
+  function citeFilmOf(plugin3, src) {
+    const vault = plugin3.app.vault.getName();
+    const e = src.entry;
+    if (e) {
+      return {
+        title: e.title,
+        year: src.label ? void 0 : e.year ?? e.firstAirYear ?? src.year,
+        label: src.label,
+        reelLink: reelLinkFor({ type: e.type, tmdbId: e.tmdbId, imdbId: e.imdbId, title: e.title, year: e.year ?? e.firstAirYear }, vault)
+      };
+    }
+    return {
+      title: src.title,
+      year: src.label ? void 0 : src.year,
+      label: src.label,
+      reelLink: reelLinkFor({ type: src.type ?? "film", tmdbId: src.tmdbId ?? 0, imdbId: src.imdbId, title: src.title, year: src.year }, vault)
+    };
+  }
+  function citationFor(plugin3, q, src, sourcePath, style, withNotes = false) {
+    const link2 = (shown2) => plugin3.app.fileManager.generateMarkdownLink(src.file, sourcePath, q.block ? `#^${q.block}` : void 0, shown2);
+    return citation(q, citeFilmOf(plugin3, src), link2, { style, withNotes });
+  }
+  function insertCitation(plugin3, editor, file, q, src, style, withNotes = false) {
+    const text2 = citationFor(plugin3, q, src, file?.path ?? "", style, withNotes);
+    const from = editor.getCursor("from");
+    const to = editor.getCursor("to");
+    const before = editor.getLine(from.line).slice(0, from.ch);
+    const after = editor.getLine(to.line).slice(to.ch);
+    editor.replaceSelection(placeAtCursor(text2, style, before, after));
+    editor.focus();
+  }
+  function quoteRows(plugin3, sources) {
+    const rows2 = [];
+    for (const src of sources) {
+      const year2 = src.entry ? src.entry.year ?? src.entry.firstAirYear : src.year;
+      for (const q of src.parts.quotes) {
+        if (!q.text && !q.note)
+          continue;
+        rows2.push({ q, src, film: filmLineOf(src), year: year2, cited: citingNotes(plugin3.obsitube.citedAt(src.file, q.block)).length });
+      }
+    }
+    return rows2;
+  }
+  function citedList(plugin3, parent, file, q) {
+    const at = citingNotes(plugin3.obsitube.citedAt(file, q.block));
+    if (!at.length)
+      return;
+    const box = parent.createDiv({ cls: "reel-qcard-cited" });
+    box.createDiv({ cls: "reel-qcard-cited-title", text: `Cited in ${at.length} ${at.length === 1 ? "note" : "notes"}` });
+    for (const c of at) {
+      const row = box.createEl("a", { cls: "reel-qcard-cited-row", href: "#", attr: { "aria-label": `Open ${c.path} at the citation` } });
+      setIcon(row.createSpan({ cls: "reel-qcard-cited-icon" }), "file-text");
+      row.createSpan({ text: c.path.replace(/\.md$/, "").split("/").pop() ?? c.path });
+      row.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        void plugin3.app.workspace.openLinkText(c.path, "", ev.ctrlKey || ev.metaKey, { eState: { line: c.line } });
+      });
+    }
+  }
+
   // src/ui/quotes.ts
   function openQuote(plugin3, file, q, newTab = false) {
     if (q?.block)
@@ -5814,8 +6116,14 @@ ${body}
       if (canPlay(q)) {
         const a = meta.createEl("a", { cls: "reel-qcard-time", text: q.time, href: q.link, attr: { "aria-label": `Play from ${q.time} in ObsiTube` } });
         setIcon(a.createSpan({ cls: "reel-qcard-time-icon" }), "play");
-      } else
-        meta.createSpan({ cls: "reel-qcard-time", text: q.time });
+      } else {
+        const a = meta.createEl("a", { cls: "reel-qcard-time", text: q.time, href: "#", attr: { "aria-label": `Open the note at ${q.time}` } });
+        a.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openQuote(plugin3, file, q, ev.ctrlKey || ev.metaKey);
+        });
+      }
     } else if (q.kind === "moment")
       meta.createSpan({ cls: "reel-qcard-time", text: "Moment" });
     if (ctx.showFilm)
@@ -5823,9 +6131,14 @@ ${body}
     for (const t of (q.tags ?? []).slice(0, 4))
       meta.createSpan({ cls: "reel-qcard-tag", text: `#${t}` });
     const hasContext = !!(q.context || q.points?.length || q.source);
+    const cited = citingNotes(plugin3.obsitube.citedAt(file, q.block)).length;
     const more = meta.createEl("button", {
-      cls: "reel-qcard-more clickable-icon",
-      attr: { type: "button", "aria-expanded": "false", "aria-label": hasContext ? "Show context and actions" : "Show actions" }
+      cls: `reel-qcard-more clickable-icon${cited ? " is-cited" : ""}`,
+      attr: {
+        type: "button",
+        "aria-expanded": "false",
+        "aria-label": (hasContext ? "Show context and actions" : "Show actions") + (cited ? `. Cited in ${cited} ${cited === 1 ? "note" : "notes"}` : "")
+      }
     });
     more.createSpan({ text: hasContext ? "Context" : "More" });
     setIcon(more.createSpan({ cls: "reel-qcard-more-icon" }), "chevron-down");
@@ -5849,6 +6162,7 @@ ${body}
       }
       if (q.source)
         extra2.createDiv({ cls: "reel-qcard-source", text: `First said: ${q.source}` });
+      citedList(plugin3, extra2, file, q);
       const row = extra2.createDiv({ cls: "reel-qcard-actions" });
       const action = (icon, label, run2) => {
         const b = row.createEl("button", { cls: "reel-btn reel-qcard-action", attr: { type: "button" } });
@@ -5863,12 +6177,37 @@ ${body}
           () => new Notice("Could not copy the quote.")
         );
       });
+      const src = ctx.src;
+      if (src) {
+        const target = plugin3.lastNote?.view;
+        if (target?.file && target.file.path !== file.path) {
+          action("quote", `Cite in ${target.file.basename}`, () => citeInLastNote(plugin3, q, src));
+        }
+        action("link", "Copy citation", () => copyCitation(plugin3, q, src));
+      }
       if (ctx.onFilm)
         action("clapperboard", "Film page", () => ctx.onFilm?.());
       more.setAttr("aria-expanded", "true");
       card.addClass("is-open");
     });
     return card;
+  }
+  function citeInLastNote(plugin3, q, src) {
+    const view = plugin3.lastNote?.view;
+    if (!view?.file || !view.leaf.parent) {
+      new Notice("Open a note to cite in first.");
+      return;
+    }
+    insertCitation(plugin3, view.editor, view.file, q, src, plugin3.settings.citeStyle);
+    plugin3.app.workspace.setActiveLeaf(view.leaf, { focus: true });
+    new Notice(`Cited in ${view.file.basename}.`);
+  }
+  function copyCitation(plugin3, q, src) {
+    const from = plugin3.lastNote?.view.file?.path ?? "";
+    void navigator.clipboard.writeText(citationFor(plugin3, q, src, from, plugin3.settings.citeStyle)).then(
+      () => new Notice("Citation copied."),
+      () => new Notice("Could not copy the citation.")
+    );
   }
   function filmLineOf(s) {
     if (s.label)
@@ -5891,6 +6230,8 @@ ${body}
       this.rows = null;
       this.loading = null;
       this.stale = true;
+      /** The row behind each card on screen, for the keys. */
+      this.byCard = /* @__PURE__ */ new WeakMap();
     }
     /** The quotes changed on disk: read them again at the next render. */
     invalidate() {
@@ -5898,10 +6239,11 @@ ${body}
     }
     async load() {
       const sources = await this.plugin.obsitube.allQuotes();
-      const rows2 = [];
+      const rows2 = quoteRows(this.plugin, sources).map((r) => ({ ...r, shuffle: Math.random() }));
       for (const src of sources)
         for (const q of src.parts.quotes)
-          rows2.push({ q, src, shuffle: Math.random() });
+          if (!q.text && !q.note)
+            rows2.push({ q, src, film: filmLineOf(src), shuffle: Math.random() });
       this.rows = rows2;
       this.stale = false;
     }
@@ -5935,7 +6277,7 @@ ${body}
         const wrap = el.createDiv({ cls: "reel-quotes-search search-input-container" });
         const input = wrap.createEl("input", {
           cls: "reel-input",
-          attr: { type: "search", placeholder: "Search quotes, notes, #tags, films", enterkeyhint: "search", "aria-label": "Search quotes" }
+          attr: { type: "search", placeholder: "Search quotes: words, film:, year:, #tag, has:cited", enterkeyhint: "search", "aria-label": "Search quotes" }
         });
         input.value = this.own;
         input.addEventListener("input", () => {
@@ -5947,7 +6289,53 @@ ${body}
       const summary = el.createDiv({ cls: "reel-summary" });
       const chips = el.createDiv({ cls: "reel-chips reel-quotes-bar" });
       const list2 = el.createDiv({ cls: "reel-quotes-list" });
+      this.keys(list2, el);
       this.paintList(list2, summary, chips, query);
+    }
+    /**
+     * The list by keyboard: up and down (or j and k) move from quote to quote, Enter opens it in its note,
+     * c copies the citation, i cites it in the note you were writing, f opens the film, / goes to the search.
+     */
+    keys(list2, root) {
+      list2.addEventListener("keydown", (ev) => {
+        const card = ev.target.closest(".reel-qcard");
+        if (!card || ev.target !== card)
+          return;
+        const cards = Array.from(list2.querySelectorAll(".reel-qcard"));
+        const i = cards.indexOf(card);
+        const row = this.byCard.get(card);
+        const go = (n2) => {
+          const next = cards[Math.max(0, Math.min(cards.length - 1, n2))];
+          next?.focus();
+          next?.scrollIntoView({ block: "nearest" });
+        };
+        const key = ev.key;
+        let done = true;
+        if (key === "ArrowDown" || key === "j")
+          go(i + 1);
+        else if (key === "ArrowUp" || key === "k")
+          go(i - 1);
+        else if (key === "Home")
+          go(0);
+        else if (key === "End")
+          go(cards.length - 1);
+        else if (key === "Enter" && row)
+          openQuote(this.plugin, row.src.file, row.q, ev.ctrlKey || ev.metaKey);
+        else if (key === "c" && row)
+          copyCitation(this.plugin, row.q, row.src);
+        else if (key === "i" && row)
+          citeInLastNote(this.plugin, row.q, row.src);
+        else if (key === "f" && row?.src.entry)
+          this.openFilm(row.src.entry);
+        else if (key === "/")
+          root.querySelector(".reel-quotes-search input")?.focus();
+        else
+          done = false;
+        if (done) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+      });
     }
     paintList(list2, summary, chips, viewQuery) {
       const rows2 = this.rows ?? [];
@@ -5955,14 +6343,8 @@ ${body}
       let pick = this.tags.size ? rows2.filter((r) => [...this.tags].every((t) => r.q.tags?.includes(t))) : rows2;
       let ranked = null;
       if (query) {
-        ranked = [];
-        for (const r of pick) {
-          const score2 = quoteMatch(query, r.q, filmLineOf(r.src));
-          if (score2 != null)
-            ranked.push({ r, score: score2 });
-        }
-        ranked.sort((a, b) => b.score - a.score);
-        pick = ranked.map((x) => x.r);
+        pick = findQuotes(query, pick);
+        ranked = readQuery(query).words.trim() ? pick : null;
       }
       summary.empty();
       summary.createSpan({ cls: "reel-summary-label", text: query || this.tags.size ? "Found" : "Quotes" });
@@ -5972,6 +6354,9 @@ ${body}
       const withContext = pick.filter((r) => r.q.context).length;
       if (withContext)
         summary.createSpan({ text: `${withContext} with context` });
+      const cited = pick.filter((r) => r.cited).length;
+      if (cited)
+        summary.createSpan({ text: `${cited} cited` });
       this.paintChips(chips, rows2, () => this.paintList(list2, summary, chips, viewQuery));
       list2.empty();
       if (!pick.length) {
@@ -6072,13 +6457,16 @@ ${body}
     }
     card(parent, r, showFilm) {
       const entry = r.src.entry;
-      quoteCard(parent, r.q, {
+      const card = quoteCard(parent, r.q, {
         plugin: this.plugin,
         file: r.src.file,
         filmLine: filmLineOf(r.src),
         showFilm,
-        onFilm: entry ? () => this.openFilm(entry) : void 0
+        onFilm: entry ? () => this.openFilm(entry) : void 0,
+        src: r.src
       });
+      card.tabIndex = 0;
+      this.byCard.set(card, r);
     }
     /** The order, then the tags you use most. A tag on narrows to quotes that have it. */
     paintChips(bar, rows2, repaint) {
@@ -6284,12 +6672,12 @@ ${body}
       const lead = roles.length ? roles : appearances;
       this.renderGrid(person, lead, `Known for \u2014 ${lead.length} titles`);
       if (roles.length && appearances.length) {
-        const fold = this.contentEl.createEl("button", {
+        const fold2 = this.contentEl.createEl("button", {
           cls: "reel-person-fold",
           text: `As themselves \u2014 ${appearances.length} appearances`
         });
-        fold.addEventListener("click", () => {
-          fold.remove();
+        fold2.addEventListener("click", () => {
+          fold2.remove();
           this.renderGrid(person, appearances, "As themselves");
         });
       }
@@ -8395,8 +8783,18 @@ ${body}
           group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.watched) });
         }
         const line = note.label ? `${this.entry.title} ${note.label}` : filmLine;
+        const e = this.entry;
+        const src = {
+          file: note.file,
+          title: e.title,
+          year: e.year ?? e.firstAirYear,
+          label: note.label,
+          watched: note.watched,
+          entry: e,
+          parts: { quotes: note.quotes }
+        };
         for (const q of note.quotes)
-          quoteCard(group, q, { plugin: this.plugin, file: note.file, filmLine: line });
+          quoteCard(group, q, { plugin: this.plugin, file: note.file, filmLine: line, src });
         const open2 = group.createEl("button", {
           cls: "reel-btn reel-quotes-open",
           text: "Open note",
@@ -11578,7 +11976,7 @@ ${body}
         box.createDiv({ cls: "reel-filter-label", text: label });
         return box.createDiv({ cls: asOptions ? "reel-opts" : "reel-chips reel-filter-chips" });
       };
-      const fold = (group, limit) => {
+      const fold2 = (group, limit) => {
         const all2 = Array.from(group.children);
         const hidden = all2.slice(limit).filter((c) => !c.hasClass("is-active"));
         if (!hidden.length)
@@ -11665,13 +12063,13 @@ ${body}
         const row = section("Genre");
         for (const g of genres)
           many(row, g, this.filters.genres, g);
-        fold(row, 8);
+        fold2(row, 8);
       }
       if (this.opts.lists.length) {
         const row = section("Lists");
         for (const name of this.opts.lists)
           many(row, name, this.filters.lists, name);
-        fold(row, 6);
+        fold2(row, 6);
       }
       if (this.opts.showSort) {
         const sortBox = el.createDiv({ cls: "reel-filter-section" });
@@ -12010,6 +12408,7 @@ ${body}
     askForReview: true,
     linkFromDailyNote: false,
     obsitubeLog: true,
+    citeStyle: "quote",
     obsitubeLogged: [],
     obsitubeLikedAt: {},
     obsitubeSettingsStamp: "",
@@ -13398,6 +13797,14 @@ ${body}
             void this.plugin.obsitube.sweep();
         })
       );
+      new Setting(el).setName("Quotes you cite").setDesc("How Insert a quote writes a quote into your note. Shift+Enter in the picker always cites inline.").addDropdown((d) => {
+        for (const c of CITE_STYLES)
+          d.addOption(c.id, c.label);
+        d.setValue(this.plugin.settings.citeStyle).onChange(async (v) => {
+          this.plugin.settings.citeStyle = CITE_STYLES.some((c) => c.id === v) ? v : "quote";
+          await this.plugin.saveSettings();
+        });
+      });
     }
     renderContent(el) {
       el.createDiv({
@@ -15202,6 +15609,8 @@ ${body}
       onChange: () => () => {
       },
       allQuotes: async () => QUOTE_SOURCES(),
+      // The second quote is cited in one note, so its card shows the dot on its button.
+      citedAt: (_f, block) => block === "hl-2" ? [{ path: "Essays/On endings.md", line: 4 }] : [],
       quotesFor: async (e) => e.type !== "film" ? [] : [
         {
           file: QUOTE_FILE,

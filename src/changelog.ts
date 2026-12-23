@@ -51,6 +51,25 @@ export interface Release {
 
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
+	// Not released yet: bump manifest.json, package.json and versions.json to this version when it ships.
+	{
+		version: "0.9.90",
+		date: "2026-12-23",
+		headline: "Cite the quotes you mark in ObsiTube while you write.",
+		changes: [
+			{ kind: "new", text: "Insert a quote finds any line you marked, by its words, film, year or #tag, and puts it in your note with the film, the year and the time. The time links to the quote, and the film's name opens it in Reel." },
+			{ kind: "new", text: "In the picker, Shift+Enter cites the quote inside your sentence and Alt+Enter adds your note and its context. Pick the style in Settings under Quotes you cite." },
+			{ kind: "new", text: "Select a line in a note and right-click: Find this quote looks it up among your quotes." },
+			{ kind: "new", text: "A quote you have cited has a dot on its More button, and the notes that cite it are listed inside. The picker says when the note you are in already has it." },
+			{ kind: "new", text: "A Quotes screen with every line from every film. Search forgives a typo and narrows with film:, year:, #tag, is: and has:cited." },
+			{ kind: "new", text: "On the Quotes screen, the arrow keys move from quote to quote. Enter opens it in its note, C copies the citation, I cites it in the note you were writing." },
+			{ kind: "new", text: "Quotes on a film's page are cards in the colour you marked them, with the time, your note, and the context behind one button. Posters show how many quotes a film has, and Search everything finds a line you remember." },
+			{ kind: "new", text: "Links from ObsiTube open the film in Reel at its quotes. A film not in your library yet opens its quotes on the Quotes screen." },
+			{ kind: "new", text: "Show this film's quotes, a command for the film or ObsiTube note you have open." },
+			{ kind: "better", text: "On a computer, click a quote's time to open its note at that quote." },
+			{ kind: "fixed", text: "Quotes are read whole in every layout ObsiTube can write.", note: "A time on the same line as the words, a picture under a quote, or context written as one line showed up as part of your own note." },
+		],
+	},
 	{
 		version: "0.9.89",
 		date: "2026-12-22",

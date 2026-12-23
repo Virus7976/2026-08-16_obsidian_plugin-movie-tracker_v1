@@ -1786,7 +1786,17 @@ export class DetailScreen {
 				group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.watched) });
 			}
 			const line = note.label ? `${this.entry.title} ${note.label}` : filmLine;
-			for (const q of note.quotes) quoteCard(group, q, { plugin: this.plugin, file: note.file, filmLine: line });
+			const e = this.entry;
+			const src = {
+				file: note.file,
+				title: e.title,
+				year: e.year ?? e.firstAirYear,
+				label: note.label,
+				watched: note.watched,
+				entry: e,
+				parts: { quotes: note.quotes },
+			};
+			for (const q of note.quotes) quoteCard(group, q, { plugin: this.plugin, file: note.file, filmLine: line, src });
 			const open = group.createEl("button", {
 				cls: "reel-btn reel-quotes-open",
 				text: "Open note",

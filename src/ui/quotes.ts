@@ -12,8 +12,10 @@
 import { Menu, Notice, Platform, TFile, setIcon } from "obsidian";
 import type ReelPlugin from "../main";
 import type { Entry } from "../types";
-import { type ObsiQuote, quoteMatch, shareQuote } from "../obsitube";
+import { type ObsiQuote, shareQuote } from "../obsitube";
 import type { QuoteSource } from "../obsitubeLink";
+import { citingNotes, findQuotes, readQuery } from "../cite";
+import { type QuoteRow, citationFor, citedList, insertCitation, quoteRows } from "./quotePicker";
 import { prettyDate } from "../util/dates";
 import { renderEmpty } from "./empty";
 
@@ -27,6 +29,8 @@ export interface QuoteCardContext {
 	showFilm?: boolean;
 	/** Open the film's page, when it is in the library. */
 	onFilm?: () => void;
+	/** The note and film the quote is from, so it can be cited. */
+	src?: QuoteSource;
 }
 
 /** Open the note at the quote itself when it has a block id, else at the top. */
@@ -66,16 +70,30 @@ export function quoteCard(parent: HTMLElement, q: ObsiQuote, ctx: QuoteCardConte
 		if (canPlay(q)) {
 			const a = meta.createEl("a", { cls: "reel-qcard-time", text: q.time, href: q.link, attr: { "aria-label": `Play from ${q.time} in ObsiTube` } });
 			setIcon(a.createSpan({ cls: "reel-qcard-time-icon" }), "play");
-		} else meta.createSpan({ cls: "reel-qcard-time", text: q.time });
+		} else {
+			// On a computer the scene is in the note: the time goes there, right at the quote.
+			const a = meta.createEl("a", { cls: "reel-qcard-time", text: q.time, href: "#", attr: { "aria-label": `Open the note at ${q.time}` } });
+			a.addEventListener("click", (ev) => {
+				ev.preventDefault();
+				ev.stopPropagation();
+				openQuote(plugin, file, q, ev.ctrlKey || ev.metaKey);
+			});
+		}
 	} else if (q.kind === "moment") meta.createSpan({ cls: "reel-qcard-time", text: "Moment" });
 	if (ctx.showFilm) meta.createSpan({ cls: "reel-qcard-film", text: ctx.filmLine });
 	for (const t of (q.tags ?? []).slice(0, 4)) meta.createSpan({ cls: "reel-qcard-tag", text: `#${t}` });
 
 	// Everything else waits behind one button.
 	const hasContext = !!(q.context || q.points?.length || q.source);
+	// Cited somewhere: a dot on this same button, and the list inside it.
+	const cited = citingNotes(plugin.obsitube.citedAt(file, q.block)).length;
 	const more = meta.createEl("button", {
-		cls: "reel-qcard-more clickable-icon",
-		attr: { type: "button", "aria-expanded": "false", "aria-label": hasContext ? "Show context and actions" : "Show actions" },
+		cls: `reel-qcard-more clickable-icon${cited ? " is-cited" : ""}`,
+		attr: {
+			type: "button",
+			"aria-expanded": "false",
+			"aria-label": (hasContext ? "Show context and actions" : "Show actions") + (cited ? `. Cited in ${cited} ${cited === 1 ? "note" : "notes"}` : ""),
+		},
 	});
 	more.createSpan({ text: hasContext ? "Context" : "More" });
 	setIcon(more.createSpan({ cls: "reel-qcard-more-icon" }), "chevron-down");
@@ -97,6 +115,7 @@ export function quoteCard(parent: HTMLElement, q: ObsiQuote, ctx: QuoteCardConte
 			for (const p of q.points) ul.createEl("li", { text: p });
 		}
 		if (q.source) extra.createDiv({ cls: "reel-qcard-source", text: `First said: ${q.source}` });
+		citedList(plugin, extra, file, q);
 		const row = extra.createDiv({ cls: "reel-qcard-actions" });
 		const action = (icon: string, label: string, run: (ev: MouseEvent) => void): void => {
 			const b = row.createEl("button", { cls: "reel-btn reel-qcard-action", attr: { type: "button" } });
@@ -111,11 +130,40 @@ export function quoteCard(parent: HTMLElement, q: ObsiQuote, ctx: QuoteCardConte
 				() => new Notice("Could not copy the quote.")
 			);
 		});
+		const src = ctx.src;
+		if (src) {
+			const target = plugin.lastNote?.view;
+			if (target?.file && target.file.path !== file.path) {
+				action("quote", `Cite in ${target.file.basename}`, () => citeInLastNote(plugin, q, src));
+			}
+			action("link", "Copy citation", () => copyCitation(plugin, q, src));
+		}
 		if (ctx.onFilm) action("clapperboard", "Film page", () => ctx.onFilm?.());
 		more.setAttr("aria-expanded", "true");
 		card.addClass("is-open");
 	});
 	return card;
+}
+
+/** Cite the quote at the cursor of the note you were last writing in, and go back to it. */
+export function citeInLastNote(plugin: ReelPlugin, q: ObsiQuote, src: QuoteSource): void {
+	const view = plugin.lastNote?.view;
+	if (!view?.file || !view.leaf.parent) {
+		new Notice("Open a note to cite in first.");
+		return;
+	}
+	insertCitation(plugin, view.editor, view.file, q, src, plugin.settings.citeStyle);
+	plugin.app.workspace.setActiveLeaf(view.leaf, { focus: true });
+	new Notice(`Cited in ${view.file.basename}.`);
+}
+
+/** The citation on the clipboard, linked from wherever it is pasted in the vault's root. */
+export function copyCitation(plugin: ReelPlugin, q: ObsiQuote, src: QuoteSource): void {
+	const from = plugin.lastNote?.view.file?.path ?? "";
+	void navigator.clipboard.writeText(citationFor(plugin, q, src, from, plugin.settings.citeStyle)).then(
+		() => new Notice("Citation copied."),
+		() => new Notice("Could not copy the citation.")
+	);
 }
 
 /** "Blade Runner (1982)" or "Severance S2 E4". */
@@ -135,9 +183,7 @@ const ORDERS: { id: Order; label: string; icon: string }[] = [
 ];
 const PAGE = 60;
 
-interface Row {
-	q: ObsiQuote;
-	src: QuoteSource;
+interface Row extends QuoteRow {
 	/** Its place in a shuffle. */
 	shuffle: number;
 }
@@ -167,8 +213,9 @@ export class QuotesScreen {
 
 	private async load(): Promise<void> {
 		const sources = await this.plugin.obsitube.allQuotes();
-		const rows: Row[] = [];
-		for (const src of sources) for (const q of src.parts.quotes) rows.push({ q, src, shuffle: Math.random() });
+		const rows: Row[] = quoteRows(this.plugin, sources).map((r) => ({ ...r, shuffle: Math.random() }));
+		// A scene (a picture with no words) has a card too, though it is not searchable by words.
+		for (const src of sources) for (const q of src.parts.quotes) if (!q.text && !q.note) rows.push({ q, src, film: filmLineOf(src), shuffle: Math.random() });
 		this.rows = rows;
 		this.stale = false;
 	}
@@ -203,7 +250,7 @@ export class QuotesScreen {
 			const wrap = el.createDiv({ cls: "reel-quotes-search search-input-container" });
 			const input = wrap.createEl("input", {
 				cls: "reel-input",
-				attr: { type: "search", placeholder: "Search quotes, notes, #tags, films", enterkeyhint: "search", "aria-label": "Search quotes" },
+				attr: { type: "search", placeholder: "Search quotes: words, film:, year:, #tag, has:cited", enterkeyhint: "search", "aria-label": "Search quotes" },
 			});
 			input.value = this.own;
 			input.addEventListener("input", () => {
@@ -215,22 +262,57 @@ export class QuotesScreen {
 		const summary = el.createDiv({ cls: "reel-summary" });
 		const chips = el.createDiv({ cls: "reel-chips reel-quotes-bar" });
 		const list = el.createDiv({ cls: "reel-quotes-list" });
+		this.keys(list, el);
 		this.paintList(list, summary, chips, query);
 	}
+
+	/**
+	 * The list by keyboard: up and down (or j and k) move from quote to quote, Enter opens it in its note,
+	 * c copies the citation, i cites it in the note you were writing, f opens the film, / goes to the search.
+	 */
+	private keys(list: HTMLElement, root: HTMLElement): void {
+		list.addEventListener("keydown", (ev) => {
+			const card = (ev.target as HTMLElement).closest<HTMLElement>(".reel-qcard");
+			if (!card || ev.target !== card) return;
+			const cards = Array.from(list.querySelectorAll<HTMLElement>(".reel-qcard"));
+			const i = cards.indexOf(card);
+			const row = this.byCard.get(card);
+			const go = (n: number): void => {
+				const next = cards[Math.max(0, Math.min(cards.length - 1, n))];
+				next?.focus();
+				next?.scrollIntoView({ block: "nearest" });
+			};
+			const key = ev.key;
+			let done = true;
+			if (key === "ArrowDown" || key === "j") go(i + 1);
+			else if (key === "ArrowUp" || key === "k") go(i - 1);
+			else if (key === "Home") go(0);
+			else if (key === "End") go(cards.length - 1);
+			else if (key === "Enter" && row) openQuote(this.plugin, row.src.file, row.q, ev.ctrlKey || ev.metaKey);
+			else if (key === "c" && row) copyCitation(this.plugin, row.q, row.src);
+			else if (key === "i" && row) citeInLastNote(this.plugin, row.q, row.src);
+			else if (key === "f" && row?.src.entry) this.openFilm(row.src.entry);
+			else if (key === "/") root.querySelector<HTMLInputElement>(".reel-quotes-search input")?.focus();
+			else done = false;
+			if (done) {
+				ev.preventDefault();
+				ev.stopPropagation();
+			}
+		});
+	}
+
+	/** The row behind each card on screen, for the keys. */
+	private byCard = new WeakMap<HTMLElement, Row>();
 
 	private paintList(list: HTMLElement, summary: HTMLElement, chips: HTMLElement, viewQuery: string): void {
 		const rows = this.rows ?? [];
 		const query = (this.own || viewQuery).trim();
 		let pick = this.tags.size ? rows.filter((r) => [...this.tags].every((t) => r.q.tags?.includes(t))) : rows;
-		let ranked: { r: Row; score: number }[] | null = null;
+		let ranked: Row[] | null = null;
 		if (query) {
-			ranked = [];
-			for (const r of pick) {
-				const score = quoteMatch(query, r.q, filmLineOf(r.src));
-				if (score != null) ranked.push({ r, score });
-			}
-			ranked.sort((a, b) => b.score - a.score);
-			pick = ranked.map((x) => x.r);
+			pick = findQuotes(query, pick);
+			// Filters alone keep the screen's order; words rank.
+			ranked = readQuery(query).words.trim() ? pick : null;
 		}
 
 		// The line above the list: how much there is, and what narrows it.
@@ -241,6 +323,8 @@ export class QuotesScreen {
 		summary.createSpan({ text: `${films} ${films === 1 ? "film" : "films"}` });
 		const withContext = pick.filter((r) => r.q.context).length;
 		if (withContext) summary.createSpan({ text: `${withContext} with context` });
+		const cited = pick.filter((r) => r.cited).length;
+		if (cited) summary.createSpan({ text: `${cited} cited` });
 
 		this.paintChips(chips, rows, () => this.paintList(list, summary, chips, viewQuery));
 
@@ -342,13 +426,16 @@ export class QuotesScreen {
 
 	private card(parent: HTMLElement, r: Row, showFilm: boolean): void {
 		const entry = r.src.entry;
-		quoteCard(parent, r.q, {
+		const card = quoteCard(parent, r.q, {
 			plugin: this.plugin,
 			file: r.src.file,
 			filmLine: filmLineOf(r.src),
 			showFilm,
 			onFilm: entry ? () => this.openFilm(entry) : undefined,
+			src: r.src,
 		});
+		card.tabIndex = 0;
+		this.byCard.set(card, r);
 	}
 
 	/** The order, then the tags you use most. A tag on narrows to quotes that have it. */

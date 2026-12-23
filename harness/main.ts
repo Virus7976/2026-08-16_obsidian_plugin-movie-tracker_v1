@@ -611,6 +611,8 @@ const plugin = {
 		hasQuotes: () => true,
 		onChange: () => () => {},
 		allQuotes: async () => QUOTE_SOURCES(),
+		// The second quote is cited in one note, so its card shows the dot on its button.
+		citedAt: (_f: unknown, block?: string) => (block === "hl-2" ? [{ path: "Essays/On endings.md", line: 4 }] : []),
 		quotesFor: async (e: Entry) =>
 			e.type !== "film"
 				? []

@@ -42,6 +42,7 @@ import {
 	viewingDays,
 	viewingKey,
 } from "./obsitube";
+import { type CitedAt, type CitingLink, citations } from "./cite";
 import { todayISO } from "./util/dates";
 import { inRange } from "./util/ranges";
 
@@ -67,6 +68,11 @@ export interface QuoteSource {
 	watched?: string;
 	/** The title in Reel, when the note matches one. */
 	entry?: Entry;
+	/** The TMDB number the phone wrote (the series' for an episode). */
+	tmdbId?: number;
+	imdbId?: string;
+	/** "tv" for an episode note. */
+	type?: "film" | "tv";
 	parts: QuoteNoteParts;
 }
 
@@ -79,6 +85,8 @@ export class ObsiTubeLink {
 	private counts: { byPath: Map<string, number>; notes: number } | null = null;
 	private listeners = new Set<() => void>();
 	private announce = debounce(() => this.listeners.forEach((fn) => fn()), 600, true);
+	/** Where each quote is cited ("notePath#block" -> places). Built when first asked, dropped on any change. */
+	private cited: Map<string, CitedAt[]> | null = null;
 
 	constructor(private plugin: ReelPlugin) {}
 
@@ -88,6 +96,8 @@ export class ObsiTubeLink {
 		const { metadataCache, vault } = this.plugin.app;
 		this.plugin.registerEvent(
 			metadataCache.on("changed", (file) => {
+				// Any note may have gained or lost a citation.
+				this.cited = null;
 				const fm = metadataCache.getFileCache(file)?.frontmatter;
 				const quoteNote = isObsiMovie(fm) || isObsiEpisode(fm);
 				if (quoteNote || this.bodies.has(file.path)) this.changed();
@@ -95,6 +105,7 @@ export class ObsiTubeLink {
 			})
 		);
 		const gone = (path: string): void => {
+			this.cited = null;
 			if (!this.bodies.delete(path)) return;
 			this.changed();
 		};
@@ -190,7 +201,7 @@ export class ObsiTubeLink {
 				const parts = await this.parts(n.file);
 				if (!parts.quotes.length) return;
 				const m = n.movie;
-				out.push({ file: n.file, title: m.title, year: m.year, watched: m.watched, entry: this.filmFor(m, films), parts });
+				out.push({ file: n.file, title: m.title, year: m.year, watched: m.watched, entry: this.filmFor(m, films), tmdbId: m.tmdbId, imdbId: m.imdbId, type: "film", parts });
 			});
 		}
 		for (const n of this.episodes()) {
@@ -199,13 +210,44 @@ export class ObsiTubeLink {
 				const parts = await this.parts(n.file);
 				if (!parts.quotes.length) return;
 				const ep = n.episode;
-				out.push({ file: n.file, title: ep.title, label: episodeLabel(ep), watched: ep.watched, entry: findSeries(ep, shows), parts });
+				out.push({ file: n.file, title: ep.title, label: episodeLabel(ep), watched: ep.watched, entry: findSeries(ep, shows), tmdbId: ep.tmdbTvId, imdbId: ep.imdbId, type: "tv", parts });
 			});
 		}
 		for (let i = 0; i < jobs.length; i += 24) await Promise.all(jobs.slice(i, i + 24).map((j) => j()));
 		// Bodies read now may count differently from the properties.
 		this.counts = null;
 		return out.sort((a, b) => (b.watched ?? "").localeCompare(a.watched ?? "") || a.title.localeCompare(b.title));
+	}
+
+	/**
+	 * The places that cite this quote: a link to its block (`[[Note#^hl-x|1:52:10]]`) from any other note.
+	 * Read from Obsidian's own link cache the first time it is asked after a change, so it costs nothing
+	 * until a quote screen or the quote picker opens.
+	 */
+	citedAt(file: TFile, block?: string): CitedAt[] {
+		if (!block) return [];
+		return this.citationMap().get(`${file.path}#${block}`) ?? [];
+	}
+
+	private citationMap(): Map<string, CitedAt[]> {
+		if (this.cited) return this.cited;
+		const { metadataCache, vault } = this.plugin.app;
+		const quoteNotes = new Set<string>();
+		const files: { path: string; links: CitingLink[] }[] = [];
+		for (const file of vault.getMarkdownFiles()) {
+			const cache = metadataCache.getFileCache(file);
+			if (isObsiMovie(cache?.frontmatter) || isObsiEpisode(cache?.frontmatter)) {
+				quoteNotes.add(file.path);
+				continue;
+			}
+			const links: CitingLink[] = [];
+			for (const l of [...(cache?.links ?? []), ...(cache?.embeds ?? [])]) {
+				if (l.link.includes("#^")) links.push({ link: l.link, line: l.position.start.line });
+			}
+			if (links.length) files.push({ path: file.path, links });
+		}
+		this.cited = citations(files, (note, from) => metadataCache.getFirstLinkpathDest(note, from)?.path ?? null, quoteNotes);
+		return this.cited;
 	}
 
 	/** Every ObsiTube note in the vault, with what its frontmatter says. */

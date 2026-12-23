@@ -335,9 +335,10 @@ const DOTS: Record<string, string> = {
 	"\u{1F7E4}": "brown",
 	"\u26AB": "black",
 	"\u26AA": "white",
+	"\u2B50": "star",
 };
 /** A colour dot ObsiTube puts before the first line. */
-const DOT = /^[\u{1F534}\u{1F7E0}\u{1F7E1}\u{1F7E2}\u{1F535}\u{1F7E3}\u{1F7E4}⚫⚪]️?\s*/u;
+const DOT = /^[\u{1F534}\u{1F7E0}\u{1F7E1}\u{1F7E2}\u{1F535}\u{1F7E3}\u{1F7E4}⚫⚪\u2B50]️?\s*/u;
 const TIME = /^[—–-]\s*(\d{1,2}(?::\d{2}){1,2})\s*$/;
 /** The newer time line: a link into the film, then any tags. "[2:53](obsitube://movie/x?t=173) #bias" */
 const TIME_LINK = /^\[(\d{1,2}(?::\d{2}){1,2})\]\(([^)]*)\)(.*)$/;
@@ -346,6 +347,16 @@ const MOMENT = /^\s*-\s+\[(\d{1,2}(?::\d{2}){1,2})\]\(([^)]*)\)\s*(.*)$/;
 const BLOCK_LINE = /^\s*\^([A-Za-z0-9-]+)\s*$/;
 const BLOCK_END = /(?:^|\s+)\^([A-Za-z0-9-]+)\s*$/;
 const EMBED = /!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\(([^)]+)\)/g;
+/**
+ * A place link at the end of a line of the quote, in any layout the app lets you pick: "[1:52:10](obsitube://…)",
+ * "— [2:53](…) #tag", or "[↗](…)" for a quote with no time. Group 1 is the time (or the arrow), 2 the link,
+ * 3 what follows it (tags).
+ */
+const PLACE_END = /\[(\d{1,2}(?::\d{2}){1,2}|[^\]]*\u2197)\]\(([^)]*)\)((?:\s+#[\p{L}\p{N}_/-]+)*)\s*$/u;
+/** The text style of AI's context: "**Context:** **Head.** words · point · point Source: who ^hl-x". */
+const CONTEXT_LINE = /^\*\*Context:\*\*\s*(.*)$/;
+/** A line that is only pictures, as the app puts them under a quote. */
+const PICTURES_LINE = /^(?:\s*(?:!\[\[[^\]]+\]\]|!\[[^\]]*\]\([^)]+\)))+\s*$/;
 const TAGS_END = /(?:^|\s)((?:#[\p{L}\p{N}_/-]+\s*)+)$/u;
 
 /** "#one #two" at the end of a line, taken off: the words before them, and the tags. */
@@ -381,6 +392,38 @@ function readCallout(lines: string[]): { words: string; points: string[]; source
 		else words.push(plainLinks(l));
 	}
 	return { words: words.join(" ").trim(), points, source };
+}
+
+/** A picture's link as the vault knows it: "%20" back to a space, the size part of a wikilink gone. */
+function pictureLink(raw: string): string {
+	const t = raw.trim();
+	try {
+		return decodeURI(t);
+	} catch {
+		return t;
+	}
+}
+
+/**
+ * The one-line context: "**Head.** words · point · point Source: who". The headline is the bold start,
+ * the points are what " · " splits off, and "Source:" may close it or stand alone.
+ */
+function readContextLine(q: ObsiQuote, raw: string): void {
+	let rest = raw.trim();
+	const src = rest.match(/(?:^|\s)Source:\s*(.+)$/);
+	if (src && src.index !== undefined) {
+		q.source = plainLinks(src[1].trim());
+		rest = rest.slice(0, src.index).trim();
+	}
+	const head = rest.match(/^\*\*(.+?)\.?\*\*\s*/);
+	if (head) {
+		q.headline = head[1].trim();
+		rest = rest.slice(head[0].length);
+	}
+	const [words, ...points] = rest.split(/\s+\u00b7\s+/);
+	if (words?.trim()) q.context = plainLinks(words.trim());
+	const pts = points.map((p) => plainLinks(p.trim())).filter(Boolean);
+	if (pts.length) q.points = pts;
 }
 
 /** "[[#^hl-x|some words]]" as "some words": the app links one quote to another this way. */
@@ -437,6 +480,7 @@ export function parseQuoteNote(markdown: string): QuoteNoteParts {
 		const end = rows[rows.length - 1];
 		const old = end.match(TIME);
 		const fresh = end.match(TIME_LINK);
+		const place = old || fresh ? null : end.match(PLACE_END);
 		if (old) {
 			time = old[1];
 			rows = rows.slice(0, -1);
@@ -445,13 +489,20 @@ export function parseQuoteNote(markdown: string): QuoteNoteParts {
 			link = fresh[2].trim() || undefined;
 			tags = splitTags(fresh[3]).tags;
 			rows = rows.slice(0, -1);
+		} else if (place && place.index !== undefined) {
+			// A layout of your own: the place link closes the quote's last line, maybe after its words.
+			if (/^\d/.test(place[1])) time = place[1];
+			link = place[2].trim() || undefined;
+			tags = splitTags(place[3]).tags;
+			const before = end.slice(0, place.index).replace(/[\s\u2014\u2013\-\u00b7|,(]+$/, "").trim();
+			rows = before ? [...rows.slice(0, -1), before] : rows.slice(0, -1);
 		}
 		let colour: string | undefined;
 		const pictures: string[] = [];
 		const text = rows
 			.map((l, i) => {
 				let line = l.replace(EMBED, (_m, wiki: string | undefined, md: string | undefined) => {
-					pictures.push((wiki ?? md ?? "").trim());
+					pictures.push(pictureLink(wiki ?? md ?? ""));
 					return " ";
 				});
 				if (i === 0) {
@@ -516,6 +567,30 @@ export function parseQuoteNote(markdown: string): QuoteNoteParts {
 			continue;
 		}
 		if (!open) continue;
+		// Pictures under the quote are its pictures, not your words.
+		if (PICTURES_LINE.test(line)) {
+			const pics: string[] = [];
+			line.replace(EMBED, (_m, wiki: string | undefined, md: string | undefined) => {
+				pics.push(pictureLink(wiki ?? md ?? ""));
+				return "";
+			});
+			open.pictures = [...(open.pictures ?? []), ...pics.filter(Boolean)];
+			continue;
+		}
+		if (/^\*\*Linked:\*\*/.test(line)) continue;
+		// AI's context in its one-line style. Its block id closes the quote.
+		const ctx = line.match(CONTEXT_LINE);
+		if (ctx) {
+			let rest = ctx[1];
+			const idEnd = rest.match(BLOCK_END);
+			if (idEnd) rest = rest.slice(0, rest.length - idEnd[0].length);
+			readContextLine(open, rest);
+			if (idEnd) {
+				open.block = idEnd[1];
+				open = null;
+			}
+			continue;
+		}
 		// Your note, a line at a time, with any #tags at its end.
 		let text = line;
 		const idEnd = text.match(BLOCK_END);

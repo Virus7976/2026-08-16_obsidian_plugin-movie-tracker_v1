@@ -77,6 +77,7 @@ export class Plugin {}
 export class PluginSettingTab {}
 export class Setting {}
 export class SuggestModal {}
+export class MarkdownView {}
 export class ItemView {}
 export class MarkdownRenderChild {}
 export class Component {}

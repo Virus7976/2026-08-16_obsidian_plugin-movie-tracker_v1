@@ -1,3 +1,4 @@
+import { CITE_STYLES, type CiteStyle } from "./cite";
 import { App, Notice, Platform, PluginSettingTab, Setting, debounce, setIcon } from "obsidian";
 import { confirm } from "./ui/confirm";
 import type ReelPlugin from "./main";
@@ -64,6 +65,8 @@ export interface ReelSettings {
 	linkFromDailyNote: boolean;
 	/** Log the day you marked quotes in a film with ObsiTube, the phone app. */
 	obsitubeLog: boolean;
+	/** How "Insert a quote" writes a quote into your note. */
+	citeStyle: CiteStyle;
 	/** ObsiTube viewings already logged, as `tmdb@day`, so a deleted one stays deleted. */
 	obsitubeLogged: string[];
 	/** The day each like was last changed in Reel, as `film:603` → YYYY-MM-DD, so an older un-like from ObsiTube loses. */
@@ -253,6 +256,7 @@ export const DEFAULT_SETTINGS: ReelSettings = {
 	askForReview: true,
 	linkFromDailyNote: false,
 	obsitubeLog: true,
+	citeStyle: "quote",
 	obsitubeLogged: [],
 	obsitubeLikedAt: {},
 	obsitubeSettingsStamp: "",
@@ -2475,6 +2479,17 @@ export class ReelSettingTab extends PluginSettingTab {
 					if (v) void this.plugin.obsitube.sweep();
 				})
 			);
+
+		new Setting(el)
+			.setName("Quotes you cite")
+			.setDesc("How Insert a quote writes a quote into your note. Shift+Enter in the picker always cites inline.")
+			.addDropdown((d) => {
+				for (const c of CITE_STYLES) d.addOption(c.id, c.label);
+				d.setValue(this.plugin.settings.citeStyle).onChange(async (v) => {
+					this.plugin.settings.citeStyle = CITE_STYLES.some((c) => c.id === v) ? (v as CiteStyle) : "quote";
+					await this.plugin.saveSettings();
+				});
+			});
 	}
 
 	private renderContent(el: HTMLElement): void {

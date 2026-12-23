@@ -1,5 +1,5 @@
 import { handleKey } from "./ui/keys";
-import { Notice, Plugin, TFile, WorkspaceLeaf, addIcon, debounce, normalizePath, Command } from "obsidian";
+import { type Editor, MarkdownView, Notice, Plugin, TFile, WorkspaceLeaf, addIcon, debounce, normalizePath, Command } from "obsidian";
 import { DEFAULT_SETTINGS, ReelSettingTab, ReelSettings } from "./settings";
 import { canPersist, mergeForSave } from "./util/settingsguard";
 import { hideFromGallery } from "./posters";
@@ -43,7 +43,8 @@ import { todayISO } from "./util/dates";
 import type { Entry, TmdbSearchResult } from "./types";
 import { TitlePage } from "./ui/titlePage";
 import { readReelLink, reelLinkFor } from "./reelLink";
-import { sameFilm } from "./obsitube";
+import { readObsiEpisode, readObsiMovie, sameFilm } from "./obsitube";
+import { QuotePicker } from "./ui/quotePicker";
 
 /**
  * `addIcon` takes the *contents* of an SVG, not an `<svg>` element — Obsidian
@@ -78,6 +79,8 @@ export default class ReelPlugin extends Plugin {
 	ai!: OpenRouterClient;
 	/** Quotes and viewings from ObsiTube, the phone app. */
 	obsitube!: ObsiTubeLink;
+	/** The note you were last writing in, so a quote can be cited there from Reel's Quotes screen. */
+	lastNote: { view: MarkdownView } | null = null;
 
 
 	/** The Reel screen a key on the bare page is meant for: its top pop-up, else the active view. */
@@ -165,6 +168,25 @@ export default class ReelPlugin extends Plugin {
 			void hideFromGallery(this.app.vault, normalizePath(this.settings.posterFolder));
 			// Films you marked quotes in on the phone become viewings here.
 			this.obsitube.watch();
+			const remember = (leaf: WorkspaceLeaf | null): void => {
+				if (leaf?.view instanceof MarkdownView && leaf.view.file) this.lastNote = { view: leaf.view };
+			};
+			remember(this.app.workspace.getMostRecentLeaf());
+			this.registerEvent(this.app.workspace.on("active-leaf-change", remember));
+			// Right-click in a note: cite a quote there, or find the selected words among your quotes.
+			this.registerEvent(
+				this.app.workspace.on("editor-menu", (menu, editor, info) => {
+					if (!this.obsitube.hasQuotes()) return;
+					const picked = this.quoteQuery(editor);
+					menu.addItem((i) =>
+						i
+							.setTitle(picked ? "Find this quote" : "Insert a quote")
+							.setIcon("quote")
+							.setSection("insert")
+							.onClick(() => new QuotePicker(this, "cite", editor, info.file ?? null, picked).open())
+					);
+				})
+			);
 		});
 
 		registerHeaderProcessor(this);
@@ -322,8 +344,8 @@ export default class ReelPlugin extends Plugin {
 		}
 		if (target.kind === "view") {
 			if (target.view === "quotes") {
-				await this.openTab("quotes");
-				if (target.query) this.app.workspace.getLeavesOfType(REEL_VIEW).forEach((l) => l.view instanceof ReelView && l.view.searchQuotes(target.query ?? ""));
+				if (target.query) await this.openQuotesSearch(target.query);
+				else await this.openTab("quotes");
 			} else if (target.query) await this.openViewWithSearch(target.query);
 			else await this.openTab(target.view);
 			return;
@@ -343,6 +365,20 @@ export default class ReelPlugin extends Plugin {
 		if (entry) {
 			await this.openDetail(entry, target.tab);
 			return;
+		}
+		// Not in the library, but the phone has its quotes: show those, which is what the link asked for.
+		if (target.tab === "quotes") {
+			const want = { tmdbId: target.tmdb ?? 0, title: target.title ?? "", year: target.year, imdbId: target.imdb };
+			const film = target.type !== "tv" ? this.obsitube.notes().find((n) => sameFilm(n.movie, want)) : undefined;
+			const show =
+				!film && target.type !== "film"
+					? this.obsitube.episodes().find((n) => (want.tmdbId && n.episode.tmdbTvId === want.tmdbId) || (want.imdbId && n.episode.imdbId === want.imdbId) || (!!want.title && sameFilm({ title: n.episode.title }, { tmdbId: 0, title: want.title })))
+					: undefined;
+			const name = film?.movie.title ?? show?.episode.title;
+			if (name) {
+				await this.openQuotesSearch(`film:"${name}"`);
+				return;
+			}
 		}
 		// Not in the library. TMDB's own page for it, when the key can be read without asking.
 		try {
@@ -364,6 +400,41 @@ export default class ReelPlugin extends Plugin {
 			await this.openView();
 			new Notice("That title is not in your library yet.");
 		}
+	}
+
+	/** The words selected in a note, when they look like a line to search for (one short line). */
+	private quoteQuery(editor: Editor): string {
+		const sel = editor.getSelection().trim();
+		return sel && sel.length <= 160 && !sel.includes("\n") ? sel.replace(/^[>\s"\u201C]+|["\u201D\s]+$/g, "") : "";
+	}
+
+	/**
+	 * How to show the quotes of the film this note is about: a film or series note in the library opens its
+	 * page at the quotes; an ObsiTube note opens its film's page, or the Quotes screen on that film when the
+	 * film is not in the library. Null when the note is about no film with quotes.
+	 */
+	private quotesTargetFor(file: TFile): (() => Promise<void>) | null {
+		const entry = this.library.byPath(file.path);
+		if (entry && this.obsitube.quoteCount(entry) > 0) return () => this.openDetail(entry, "quotes");
+		// Only this note's own properties are read: the palette asks on every open.
+		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
+		const movie = fm ? readObsiMovie(fm) : null;
+		if (movie) {
+			const film =
+				(movie.tmdbId ? this.library.byTmdbId(movie.tmdbId, "film") : undefined) ??
+				this.library.films().find((e) => sameFilm(movie, { tmdbId: e.tmdbId, title: e.title, year: e.year, imdbId: e.imdbId }));
+			if (film) return () => this.openDetail(film, "quotes");
+			return () => this.openQuotesSearch(`film:"${movie.title}"`);
+		}
+		const ep = fm ? readObsiEpisode(fm) : null;
+		if (ep) return () => this.openQuotesSearch(`film:"${ep.title}"`);
+		return null;
+	}
+
+	/** The Quotes screen with a search in its box. */
+	async openQuotesSearch(query: string): Promise<void> {
+		await this.openTab("quotes");
+		this.app.workspace.getLeavesOfType(REEL_VIEW).forEach((l) => l.view instanceof ReelView && l.view.searchQuotes(query));
 	}
 
 	/** Open the Reel view on a named tab. */
@@ -560,6 +631,39 @@ export default class ReelPlugin extends Plugin {
 			checkCallback: (checking) => {
 				if (!this.obsitube.hasQuotes()) return false;
 				if (!checking) void this.openTab("quotes");
+				return true;
+			},
+		});
+		this.addCommand({
+			id: "insert-quote",
+			name: "Insert a quote",
+			icon: "quote",
+			editorCheckCallback: (checking, editor, ctx) => {
+				if (!this.obsitube.hasQuotes()) return false;
+				if (!checking) new QuotePicker(this, "cite", editor, ctx.file ?? null, this.quoteQuery(editor)).open();
+				return true;
+			},
+		});
+		this.addCommand({
+			id: "find-quote",
+			name: "Find a quote",
+			icon: "quote",
+			checkCallback: (checking) => {
+				if (!this.obsitube.hasQuotes()) return false;
+				if (!checking) new QuotePicker(this, "find", null, null).open();
+				return true;
+			},
+		});
+		this.addCommand({
+			id: "film-quotes",
+			name: "Show this film's quotes",
+			icon: "quote",
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				if (!file) return false;
+				const target = this.quotesTargetFor(file);
+				if (!target) return false;
+				if (!checking) void target();
 				return true;
 			},
 		});

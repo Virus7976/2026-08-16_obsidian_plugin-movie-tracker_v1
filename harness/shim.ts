@@ -571,6 +571,7 @@ export function addIcon(): void {}
 export class SuggestModal extends Modal {}
 export class MarkdownPostProcessorContext {}
 export class WorkspaceLeaf {}
+export class MarkdownView {}
 export type RequestUrlResponse = unknown;
 /** Modifier clicks, as Obsidian reads them: the harness never opens a second pane. */
 export const Keymap = { isModEvent: (): boolean => false };
