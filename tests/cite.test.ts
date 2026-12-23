@@ -41,13 +41,13 @@ const link = (shown: string): string => `[[Blade Runner#^hl-2|${shown}]]`;
 ok(
 	"quote block",
 	citation(rain, film, link, { style: "quote" }) ===
-		"> All those moments will be lost in time, like tears in rain.\n> \u2014 [Blade Runner](obsidian://reel?tmdb=78&type=movie) (1982), [[Blade Runner#^hl-2|1:52:10]]",
+		"> All those moments will be lost in time, like tears in rain.\n>\n> [Blade Runner](obsidian://reel?tmdb=78&type=movie) (1982), [[Blade Runner#^hl-2|1:52:10]]",
 	citation(rain, film, link, { style: "quote" })
 );
 ok(
 	"callout",
 	citation(rain, film, link, { style: "callout" }) ===
-		"> [!quote] [Blade Runner](obsidian://reel?tmdb=78&type=movie) (1982), [[Blade Runner#^hl-2|1:52:10]]\n> All those moments will be lost in time, like tears in rain.",
+		"> [!quote] [Blade Runner](obsidian://reel?tmdb=78&type=movie) (1982) \u00B7 [[Blade Runner#^hl-2|1:52:10]]\n> All those moments will be lost in time, like tears in rain.",
 	citation(rain, film, link, { style: "callout" })
 );
 ok(
@@ -63,11 +63,18 @@ ok("a moment cites your note", citation({ text: "", note: "The rain starts here"
 ok("episode credit", filmCredit({ title: "Severance", label: "S2 E4" }) === "Severance S2 E4");
 ok("brackets in a name are escaped", filmCredit({ title: "[REC]", reelLink: "obsidian://reel" }) === "[\\[REC\\]](obsidian://reel)");
 
-ok("block starts on its own line", placeAtCursor("> x", "quote", "I wrote", "") === "\n\n> x\n");
-ok("block at an empty line", placeAtCursor("> x", "quote", "", "") === "> x\n");
-ok("block before more text", placeAtCursor("> x", "quote", "", "more") === "> x\n\n");
-ok("inline gets a space", placeAtCursor("\u201Cx\u201D", "inline", "as Roy says", "") === " \u201Cx\u201D");
-ok("inline after a space", placeAtCursor("\u201Cx\u201D", "inline", "as Roy says ", "") === "\u201Cx\u201D");
+const placed = (text: string, style: "quote" | "inline", before: string, after: string, prev = ""): string => {
+	const p = placeAtCursor(text, style, before, after, prev);
+	return p.text.slice(0, p.cursor) + "|" + p.text.slice(p.cursor);
+};
+ok("block starts on its own line", placed("> x", "quote", "I wrote", "") === "\n\n> x\n\n|");
+ok("block at an empty line", placed("> x", "quote", "", "") === "> x\n\n|", placed("> x", "quote", "", ""));
+ok("block under a paragraph gets a blank line", placed("> x", "quote", "", "", "My paragraph.") === "\n> x\n\n|");
+ok("block before more text", placed("> x", "quote", "", "more") === "> x\n\n|");
+ok("inline gets a space", placed("\u201Cx\u201D", "inline", "as Roy says", "") === " \u201Cx\u201D|");
+ok("inline after a space", placed("\u201Cx\u201D", "inline", "as Roy says ", "") === "\u201Cx\u201D|");
+ok("inline before a word gets a space", placed("\u201Cx\u201D", "inline", "says ", "and then") === "\u201Cx\u201D |");
+ok("inline before a full stop gets none", placed("\u201Cx\u201D", "inline", "says ", ".") === "\u201Cx\u201D|");
 
 // ---- search ----
 const rows = [

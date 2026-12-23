@@ -68,6 +68,8 @@ export const RELEASES: Release[] = [
 			{ kind: "new", text: "Show this film's quotes, a command for the film or ObsiTube note you have open." },
 			{ kind: "new", text: "With the Clips plugin, its Find and cite finds your film quotes too, next to your clips. Enter cites a quote in Reel's style, and Shift, Alt and Ctrl+Enter do what they do in Insert a quote. Gather in Clips can add quotes from the films your note links to." },
 			{ kind: "better", text: "On a computer, click a quote's time to open its note at that quote." },
+			{ kind: "better", text: "A cited quote has the same shape as a quote from Clips: the film and time on their own line under the words, and a dot between them in a callout's title." },
+			{ kind: "fixed", text: "After a quote goes in, the cursor is under it with a blank line between, so what you type next is not part of the quote. Under a paragraph it gets a blank line above too, and an inline quote gets a space before the next word." },
 			{ kind: "fixed", text: "Quotes are read whole in every layout ObsiTube can write.", note: "A time on the same line as the words, a picture under a quote, or context written as one line showed up as part of your own note." },
 		],
 	},

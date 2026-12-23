@@ -81,22 +81,28 @@ export function citation(q: ObsiQuote, film: CiteFilm, noteLink: (shown: string)
 		if (q.source) body.push("", `Source: ${q.source}`);
 	}
 	const quoted = body.map((l) => (l ? `> ${l}` : ">"));
-	if (opts.style === "callout") return [`> [!quote] ${credit}, ${at}`, ...quoted].join("\n");
-	return [...quoted, `> \u2014 ${credit}, ${at}`].join("\n");
+	// The same shapes as Clips' Quote callout and Quote ways: " · " in a callout's title, and a quote block's
+	// credit on its own line after an empty quote line.
+	if (opts.style === "callout") return [`> [!quote] ${credit} \u00B7 ${at}`, ...quoted].join("\n");
+	return [...quoted, ">", `> ${credit}, ${at}`].join("\n");
 }
 
 /**
- * Where a citation goes at the cursor: a block style starts on a line of its own and leaves a blank line
- * after it, so it never glues onto the sentence you are writing. Inline text goes in as it is.
+ * Where a citation goes at the cursor, the way Clips puts a clip in. A block style starts on a line of its own,
+ * with a blank line above it when the line before has words, and always a blank line after it: words typed right
+ * under a quote would be part of the quote. Inline text gets a space on each side where a word touches it.
+ * [prev] is the line above the cursor's line. Returns the text and how far into it the cursor goes.
  */
-export function placeAtCursor(text: string, style: CiteStyle, before: string, after: string): string {
+export function placeAtCursor(text: string, style: CiteStyle, before: string, after: string, prev = ""): { text: string; cursor: number } {
 	if (style === "inline") {
 		const pad = before && !/\s$/.test(before) ? " " : "";
-		return pad + text;
+		const tail = after && !/^[\s.,;:!?)\]]/.test(after) ? " " : "";
+		const out = pad + text + tail;
+		return { text: out, cursor: pad.length + text.length + tail.length };
 	}
-	const lead = before.trim() ? "\n\n" : "";
-	const tail = after.trim() ? "\n\n" : "\n";
-	return lead + text + tail;
+	const lead = before.trim() ? "\n\n" : prev.trim() ? "\n" : "";
+	const out = lead + text.replace(/\s+$/, "") + "\n\n";
+	return { text: out, cursor: out.length };
 }
 
 /* ------------------------------------------------------------------ */

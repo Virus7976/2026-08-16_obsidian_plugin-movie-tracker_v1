@@ -58,7 +58,10 @@ export function insertCitation(plugin: ReelPlugin, editor: Editor, file: TFile |
 	const to = editor.getCursor("to");
 	const before = editor.getLine(from.line).slice(0, from.ch);
 	const after = editor.getLine(to.line).slice(to.ch);
-	editor.replaceSelection(placeAtCursor(text, style, before, after));
+	const prev = from.line > 0 ? editor.getLine(from.line - 1) : "";
+	const put = placeAtCursor(text, style, before, after, prev);
+	editor.replaceSelection(put.text);
+	editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + put.cursor));
 	editor.focus();
 }
 
