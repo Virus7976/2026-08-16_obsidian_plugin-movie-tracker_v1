@@ -71,6 +71,7 @@ export const RELEASES: Release[] = [
 			{ kind: "better", text: "A cited quote has the same shape as a quote from Clips: the film and time on their own line under the words, and a dot between them in a callout's title." },
 			{ kind: "fixed", text: "After a quote goes in, the cursor is under it with a blank line between, so what you type next is not part of the quote. Under a paragraph it gets a blank line above too, and an inline quote gets a space before the next word." },
 			{ kind: "fixed", text: "Quotes are read whole in every layout ObsiTube can write.", note: "A time on the same line as the words, a picture under a quote, or context written as one line showed up as part of your own note." },
+			{ kind: "fixed", text: "Citing a quote you searched for by selecting its words keeps your selection: the quote goes after it. In a note just opened it goes at the end, never into the properties at the top, and never inside a code block." },
 		],
 	},
 	{

@@ -18,6 +18,7 @@ import { type CiteFilm, type CiteStyle, type QuoteRowLike, citation, citingNotes
 import type { ObsiQuote } from "../obsitube";
 import type { QuoteSource } from "../obsitubeLink";
 import { reelLinkFor } from "../reelLink";
+import { safeSpot } from "../util/safeSpot";
 import { filmLineOf, openQuote } from "./quotes";
 
 export interface QuoteRow extends QuoteRowLike {
@@ -51,17 +52,24 @@ export function citationFor(plugin: ReelPlugin, q: ObsiQuote, src: QuoteSource, 
 	return citation(q, citeFilmOf(plugin, src), link, { style, withNotes });
 }
 
-/** Put the citation at the cursor, on lines of its own unless it is inline. */
+/**
+ * Put the citation at the cursor, on lines of its own unless it is inline. After a selection, never over it: Find and
+ * cite searches by the words you selected, and those words are yours. Never in the frontmatter (a note just opened
+ * has the cursor on its first line) or in a code block either: then it goes after them, on lines of its own.
+ */
 export function insertCitation(plugin: ReelPlugin, editor: Editor, file: TFile | null, q: ObsiQuote, src: QuoteSource, style: CiteStyle, withNotes = false): void {
 	const text = citationFor(plugin, q, src, file?.path ?? "", style, withNotes);
-	const from = editor.getCursor("from");
 	const to = editor.getCursor("to");
-	const before = editor.getLine(from.line).slice(0, from.ch);
-	const after = editor.getLine(to.line).slice(to.ch);
-	const prev = from.line > 0 ? editor.getLine(from.line - 1) : "";
-	const put = placeAtCursor(text, style, before, after, prev);
-	editor.replaceSelection(put.text);
-	editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + put.cursor));
+	const lines: string[] = [];
+	for (let i = 0; i < editor.lineCount(); i++) lines.push(editor.getLine(i));
+	const spot = safeSpot(lines, to.line);
+	const at = spot ?? to;
+	const line = editor.getLine(at.line);
+	const prev = at.line > 0 ? editor.getLine(at.line - 1) : "";
+	// Moved out of the frontmatter or a code block, an inline citation goes on lines of its own too.
+	const put = placeAtCursor(text, spot && style === "inline" ? "quote" : style, line.slice(0, at.ch), line.slice(at.ch), prev);
+	editor.replaceRange(put.text, at);
+	editor.setCursor(editor.offsetToPos(editor.posToOffset(at) + put.cursor));
 	editor.focus();
 }
 
