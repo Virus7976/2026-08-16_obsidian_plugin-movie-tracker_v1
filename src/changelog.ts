@@ -51,10 +51,9 @@ export interface Release {
 
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
-	// Not released yet: bump manifest.json, package.json and versions.json to this version when it ships.
 	{
 		version: "0.9.90",
-		date: "2026-12-23",
+		date: "2026-12-24",
 		headline: "Cite the quotes you mark in ObsiTube while you write.",
 		changes: [
 			{ kind: "new", text: "Insert a quote finds any line you marked, by its words, film, year or #tag, and puts it in your note with the film, the year and the time. The time links to the quote, and the film's name opens it in Reel." },
