@@ -35,6 +35,7 @@ import { renderStars, renderStarsStatic } from "./stars";
 import { PublishSheet } from "./publishSheet";
 import { paintWash } from "./titleExtras";
 import { redact } from "../secrets";
+import { markJumpRow } from "../util/jump";
 
 /** How much of a review a summary shows before it is worth opening. */
 const EXCERPT = 220;
@@ -187,7 +188,8 @@ function draw(
 	if (opts.heading !== "") pane.createDiv({ cls: "reel-yours-label", text: opts.heading ?? "Your review" });
 
 	for (const review of shown) {
-		const box = pane.createDiv({ cls: "reel-yours-item" });
+		// One Sidebar Jump stop; Enter edits it (not Publish, which comes first).
+		const box = markJumpRow(pane.createDiv({ cls: "reel-yours-item" }));
 		const head = box.createDiv({ cls: "reel-yours-head" });
 		const epLabel = episodeLabelOf(review.heading);
 		head.createSpan({
@@ -232,7 +234,7 @@ function draw(
 
 			const edit = head.createEl("button", {
 				cls: "reel-yours-edit clickable-icon",
-				attr: { type: "button", "aria-label": "Edit this review" },
+				attr: { type: "button", "aria-label": "Edit this review", "data-sidebar-jump-open": "" },
 			});
 			setIcon(edit, "pencil-line");
 			edit.addEventListener("click", () => new ReviewEditor(plugin, entry, review, repaint).open());
@@ -244,7 +246,7 @@ function draw(
 		if (long && !opts.editable) {
 			// On a screen that cannot edit, "more" means open the note — the
 			// only honest destination for the rest of the text.
-			const more = box.createEl("button", { cls: "reel-yours-more", text: "Read the rest", attr: { type: "button" } });
+			const more = box.createEl("button", { cls: "reel-yours-more", text: "Read the rest", attr: { type: "button", "data-sidebar-jump-open": "" } });
 			more.addEventListener("click", (ev) => {
 				ev.stopPropagation();
 				const file = fileFor(plugin, entry);

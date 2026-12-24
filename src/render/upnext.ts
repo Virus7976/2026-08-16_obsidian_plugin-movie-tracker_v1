@@ -17,6 +17,7 @@ import { redact } from "../secrets";
 import { haptic } from "../util/haptics";
 import { renderEmpty } from "../ui/empty";
 import { SeasonSheet } from "../ui/seasonSheet";
+import { markJumpRow } from "../util/jump";
 
 export interface NextUp {
 	season: number;
@@ -388,7 +389,9 @@ class UpNextPainter {
 	private watchRow(entry: Entry): HTMLElement {
 		const row = createDiv({ cls: "reel-upnext-row reel-watch-row" });
 		row.dataset.reelPath = entry.path;
-		const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}` } });
+		// One Sidebar Jump stop; Enter opens the title through its poster, not the tick.
+		markJumpRow(row, { label: entry.title });
+		const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}`, "data-sidebar-jump-open": "" } });
 		this.plugin.posters.attach(thumb, entry);
 		const open = () => void this.plugin.openDetail(entry);
 		thumb.addEventListener("click", open);
@@ -432,7 +435,8 @@ class UpNextPainter {
 		row.dataset.reelPath = entry.path;
 
 		onHold(this.plugin, row, entry);
-		const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}` } });
+		markJumpRow(row, { label: entry.title });
+		const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}`, "data-sidebar-jump-open": "" } });
 		this.plugin.posters.attach(thumb, entry);
 		// Opens the detail screen rather than the raw note — the note in
 		// Live Preview shows frontmatter, not the season strip.

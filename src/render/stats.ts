@@ -26,6 +26,7 @@ import { setSelected } from "../ui/a11y";
 import { attachOpinion, opinionOf } from "../ui/personBadge";
 import { TitlesSheet } from "../ui/titlesSheet";
 import { paintHero } from "../ui/hero";
+import { markJumpRow } from "../util/jump";
 
 export interface StatsOptions {
 	year?: number;
@@ -255,6 +256,7 @@ export function paintStats(plugin: ReelPlugin, el: HTMLElement, opts: StatsOptio
 			cell.setAttr("role", "button");
 			cell.setAttr("tabindex", "0");
 			cell.setAttr("aria-label", e.title);
+			markJumpRow(cell, { open: true });
 			const open = (): void => void plugin.openDetail(e);
 			cell.addEventListener("click", open);
 			cell.addEventListener("keydown", (ev: KeyboardEvent) => {
@@ -356,6 +358,8 @@ export function paintStats(plugin: ReelPlugin, el: HTMLElement, opts: StatsOptio
 		t.setAttr("role", "button");
 		t.setAttr("tabindex", "0");
 		t.setAttr("aria-label", `${label}: ${value}. Show them.`);
+		// The tile reads its number first, so f and t need its name.
+		markJumpRow(t, { label, open: true });
 		t.addEventListener("click", go);
 		t.addEventListener("keydown", (ev: KeyboardEvent) => {
 			if (ev.key === "Enter" || ev.key === " ") {
@@ -580,6 +584,7 @@ export function paintStats(plugin: ReelPlugin, el: HTMLElement, opts: StatsOptio
 			row.setAttr("role", "button");
 			row.setAttr("tabindex", "0");
 			row.setAttr("aria-label", `${f.label}: ${entry.title}. Open it.`);
+			markJumpRow(row, { open: true });
 			const open = () => void plugin.openDetail(entry);
 			row.addEventListener("click", open);
 			row.addEventListener("keydown", (ev: KeyboardEvent) => {
@@ -996,7 +1001,10 @@ function bars(el: HTMLElement, title: string, data: Bar[], suffix = "", plugin?:
 	 * surface, use an element nobody has opinions about, and put the semantics
 	 * back on by hand.
 	 */
+	// A folding group for Sidebar Jump: { and } stop on the heading, h folds, l unfolds.
+	box.setAttr("data-sidebar-jump-group-box", "");
 	const toggle = box.createDiv({ cls: "reel-fold-toggle" });
+	markJumpRow(toggle, { label: title, group: true });
 	toggle.setAttr("role", "button");
 	toggle.setAttr("tabindex", "0");
 	toggle.addEventListener("keydown", (ev: KeyboardEvent) => {
@@ -1182,6 +1190,7 @@ function bars(el: HTMLElement, title: string, data: Bar[], suffix = "", plugin?:
 			row.setAttr("role", "button");
 			row.setAttr("tabindex", "0");
 			row.setAttr("aria-label", d.go ? `Show ${d.label} only` : `Show titles matching ${d.label}`);
+			markJumpRow(row, { label: d.label, open: true });
 			/*
 			 * Answer over the page, not by leaving it.
 			 *

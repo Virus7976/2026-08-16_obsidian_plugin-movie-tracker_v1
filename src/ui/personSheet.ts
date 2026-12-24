@@ -20,6 +20,7 @@ import { redact } from "../secrets";
 import { todayISO, yearOf } from "../util/dates";
 import { renderStars } from "./stars";
 import type { PersonOpinion } from "../settings";
+import { markJumpRow } from "../util/jump";
 
 export class PersonSheet extends Modal {
 	private busy = false;
@@ -36,6 +37,7 @@ export class PersonSheet extends Modal {
 		const { contentEl, modalEl } = this;
 		modalEl.addClass("reel-modal", "reel-person-sheet");
 		if (Platform.isPhone) modalEl.addClass("reel-sheet");
+		modalEl.setAttr("data-sidebar-jump-scroll", "");
 
 		contentEl.createEl("h3", { cls: "reel-log-title", text: this.fallbackName });
 		contentEl.createDiv({ cls: "reel-loading", text: "Loading…", attr: { role: "status" } });
@@ -246,7 +248,11 @@ export class PersonSheet extends Modal {
 			const type = c.media_type === "tv" ? "tv" : "film";
 			const mine = this.plugin.library.byTmdbId(c.id, type);
 
-			const card = grid.createDiv({ cls: "reel-person-credit" });
+			// One stop that Enter opens, named by its title (the poster comes first).
+			const card = markJumpRow(grid.createDiv({ cls: "reel-person-credit" }), {
+				label: c.title ?? c.name ?? "Untitled",
+				open: true,
+			});
 			card.setAttr("role", "button");
 			card.setAttr("tabindex", "0");
 			card.toggleClass("is-mine", !!mine);

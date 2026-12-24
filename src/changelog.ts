@@ -51,6 +51,22 @@ export interface Release {
 
 /** Newest first. The order here is the order on screen. */
 export const RELEASES: Release[] = [
+	// Not released yet: bump manifest.json, package.json and versions.json to this version when it ships.
+	{
+		version: "0.9.91",
+		date: "2026-12-24",
+		headline: "Sidebar Jump's Vim keys work on every screen in Reel.",
+		changes: [
+			{ kind: "better", text: "With Sidebar Jump, Enter opens the poster, row or card you are on, in the Library, Diary, Up Next, Discover, Stats, Quotes, a person's films and every sheet. It used to press the first button on the card instead." },
+			{ kind: "better", text: "With Sidebar Jump, { and } jump between Diary months, Discover shelves, Stats sections, films on the Quotes screen and Settings sections. h folds a Stats section, or a Settings section on a phone, and l opens it." },
+			{ kind: "better", text: "With Sidebar Jump, f finds a row by its title even when the row starts with a date, a number or a badge." },
+			{ kind: "better", text: "Back from a title's page, Sidebar Jump starts on the poster you opened. In a season, it starts on the next episode to watch." },
+			{ kind: "better", text: "The tabs on a title's page say which one is open, so H and L in Sidebar Jump and screen readers know where you are." },
+			{ kind: "better", text: "Every picker shows its keys in the words of Obsidian's quick switcher: to navigate, to open, to cite, to dismiss." },
+			{ kind: "better", text: "In Insert a quote, Ctrl+Enter opens the quote's note in a new tab, so the note you are writing stays open." },
+			{ kind: "better", text: "The What's new command is now called Show what's new." },
+		],
+	},
 	{
 		version: "0.9.90",
 		date: "2026-12-24",

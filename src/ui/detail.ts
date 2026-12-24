@@ -51,6 +51,8 @@ import { badgePerson } from "./personBadge";
 import { ReviewEditor, paintReviews, readReviews } from "./reviewPane";
 import { episodeLabelOf } from "../reviews";
 import { holdAt, showChipMenu, showPersonMenu, showTitleMenu } from "./titleMenu";
+import { markJumpRow } from "../util/jump";
+import { setSelected } from "./a11y";
 
 /**
  * "GB" → 🇬🇧.
@@ -507,7 +509,8 @@ export class DetailScreen {
 		const buttons: HTMLElement[] = [];
 
 		const show = (i: number) => {
-			buttons.forEach((b, n) => b.toggleClass("is-active", n === i));
+			// aria-current as well as the colour: Sidebar Jump's H and L read it.
+			buttons.forEach((b, n) => setSelected(b, n === i, "tab"));
 			this.activeTab = tabs[i].id;
 			body.empty();
 			tabs[i].render(body);
@@ -608,6 +611,7 @@ export class DetailScreen {
 			cell.setAttr("role", "button");
 			cell.setAttr("tabindex", "0");
 			cell.setAttr("aria-label", `Find ${p.name} in your library`);
+			markJumpRow(cell, { open: true });
 
 			const shot = cell.createDiv({ cls: "reel-caststrip-shot" });
 			// Your own view of this person, wherever they appear. Rating an
@@ -672,6 +676,7 @@ export class DetailScreen {
 			// decorative) and the name is a child span, so there was nothing
 			// for the row itself to announce.
 			row.setAttr("aria-label", `${p.name}. Open their filmography`);
+			markJumpRow(row, { open: true });
 
 			const shot = row.createDiv({ cls: "reel-person-shot" });
 			const src = this.plugin.tmdb.posterUrl(p.profile_path, "w185");
@@ -1589,7 +1594,8 @@ export class DetailScreen {
 
 	private async renderEpisodes(wrap: HTMLElement, season: number): Promise<void> {
 		const e = this.entry;
-		const listEl = wrap.createDiv({ cls: "reel-episodes" });
+		// The episode list scrolls on its own.
+		const listEl = wrap.createDiv({ cls: "reel-episodes", attr: { "data-sidebar-jump-scroll": "" } });
 		listEl.createDiv({ cls: "reel-loading", text: `Loading season ${season}…`, attr: { role: "status" } });
 
 		let episodes = this.episodeCache.get(season);
@@ -1641,7 +1647,8 @@ export class DetailScreen {
 
 		for (const ep of episodes) {
 			const n = ep.episode_number;
-			const epRow = listEl.createDiv({ cls: "reel-episode", attr: { "data-sidebar-jump-row": "" } });
+			// The row starts with its tick and number, so f and t need the episode's name.
+			const epRow = markJumpRow(listEl.createDiv({ cls: "reel-episode" }), { label: ep.name ?? `Episode ${n}` });
 			epRow.toggleClass("is-watched", watched.has(n));
 
 			const tick = epRow.createDiv({ cls: "reel-episode-tick" });
@@ -1732,6 +1739,8 @@ export class DetailScreen {
 			// episode 19, not make you scroll past everything you've seen.
 			if (!firstUnwatched && !watched.has(n)) {
 				firstUnwatched = epRow;
+				// The next episode is where Sidebar Jump starts too.
+				epRow.setAttr("data-sidebar-jump-current", "");
 			}
 		}
 
@@ -1780,13 +1789,14 @@ export class DetailScreen {
 			});
 		}
 		for (const note of notes) {
-			const group = wrap.createDiv({ cls: "reel-quotes-group" });
+			// Each note's quotes are one group for Sidebar Jump's { and }.
+			const group = wrap.createDiv({ cls: "reel-quotes-group", attr: { "data-sidebar-jump-group-box": "" } });
 			if (note.label) {
 				// Every episode is labelled, even when it is the only one: "S3 E4" says which.
 				const day = note.watched ? `${note.label} \u00b7 ${prettyDate(note.watched)}` : note.label;
-				group.createDiv({ cls: "reel-quotes-day", text: day });
+				group.createDiv({ cls: "reel-quotes-day", text: day, attr: { "data-sidebar-jump-group": "" } });
 			} else if (notes.length > 1 && note.watched) {
-				group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.watched) });
+				group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.watched), attr: { "data-sidebar-jump-group": "" } });
 			}
 			const line = note.label ? `${this.entry.title} ${note.label}` : filmLine;
 			const e = this.entry;
@@ -1823,8 +1833,8 @@ export class DetailScreen {
 		const holder = new Component();
 		holder.load();
 		for (const p of pieces) {
-			const group = wrap.createDiv({ cls: "reel-quotes-group" });
-			group.createDiv({ cls: "reel-quotes-day", text: p.file.basename });
+			const group = wrap.createDiv({ cls: "reel-quotes-group", attr: { "data-sidebar-jump-group-box": "" } });
+			group.createDiv({ cls: "reel-quotes-day", text: p.file.basename, attr: { "data-sidebar-jump-group": "" } });
 			const body = group.createDiv({ cls: "reel-written-text markdown-rendered" });
 			await MarkdownRenderer.render(app, p.text, body, p.file.path, holder);
 			body.addEventListener("click", (ev) => {

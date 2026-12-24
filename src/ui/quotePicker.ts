@@ -20,6 +20,7 @@ import type { QuoteSource } from "../obsitubeLink";
 import { reelLinkFor } from "../reelLink";
 import { safeSpot } from "../util/safeSpot";
 import { filmLineOf, openQuote } from "./quotes";
+import { pickerHints } from "../util/jump";
 
 export interface QuoteRow extends QuoteRowLike {
 	src: QuoteSource;
@@ -108,19 +109,18 @@ export class QuotePicker extends SuggestModal<QuoteRow> {
 		this.setPlaceholder("Find a quote: words, film:, year:, #tag");
 		this.emptyStateText = "Reading your quotes\u2026";
 		const mod = Platform.isMacOS ? "cmd" : "ctrl";
+		// The quick switcher's words; ctrl Enter opens the quote's note in a new tab in both modes.
 		this.setInstructions(
 			mode === "cite"
-				? [
-						{ command: "\u21B5", purpose: "cite" },
-						{ command: "shift \u21B5", purpose: "cite inline" },
-						{ command: "alt \u21B5", purpose: "with your note" },
-						{ command: `${mod} \u21B5`, purpose: "open" },
-					]
-				: [
-						{ command: "\u21B5", purpose: "open" },
-						{ command: `${mod} \u21B5`, purpose: "open in note" },
-						{ command: "alt \u21B5", purpose: "copy citation" },
-					]
+				? pickerHints("cite", {
+						mod,
+						newTab: true,
+						extra: [
+							{ command: "shift \u21B5", purpose: "cite inline" },
+							{ command: "alt \u21B5", purpose: "cite with your note" },
+						],
+					})
+				: pickerHints("open", { mod, newTab: true, extra: [{ command: "alt \u21B5", purpose: "copy the citation" }] })
 		);
 		// Enter with a modifier picks the row too; the event carries which one.
 		for (const mods of [["Shift"], ["Alt"], ["Mod"]] as const) {
@@ -189,7 +189,7 @@ export class QuotePicker extends SuggestModal<QuoteRow> {
 	onChooseSuggestion(r: QuoteRow, evt: MouseEvent | KeyboardEvent): void {
 		const modKey = Platform.isMacOS ? evt.metaKey : evt.ctrlKey;
 		if (this.mode === "cite" && this.editor) {
-			if (modKey) return openQuote(this.plugin, r.src.file, r.q, false);
+			if (modKey) return openQuote(this.plugin, r.src.file, r.q, true);
 			const style: CiteStyle = evt.shiftKey ? "inline" : this.plugin.settings.citeStyle;
 			insertCitation(this.plugin, this.editor, this.file, r.q, r.src, style, evt.altKey);
 			return;

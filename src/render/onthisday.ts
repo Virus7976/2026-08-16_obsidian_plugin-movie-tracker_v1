@@ -15,6 +15,7 @@ import type ReelPlugin from "../main";
 import { onThisDay, type Anniversary } from "../util/milestones";
 import { todayISO, prettyDate } from "../util/dates";
 import { viewings } from "./diary";
+import { markJumpRow } from "../util/jump";
 
 export function paintOnThisDay(plugin: ReelPlugin, container: HTMLElement): void {
 	const rows = viewings(plugin.visible(plugin.library.all()));
@@ -59,6 +60,8 @@ function card(plugin: ReelPlugin, hit: Anniversary): HTMLElement {
 	el.setAttr("role", "button");
 	el.setAttr("tabindex", "0");
 	el.setAttr("aria-label", `${hit.viewing.title}, watched ${prettyDate(hit.viewing.date)}. Open it`);
+	// The card starts with "One year ago", so f and t need its title.
+	markJumpRow(el, { label: hit.viewing.title, open: true });
 	const open = () => void plugin.openDetail(entry);
 	el.addEventListener("click", open);
 	el.addEventListener("keydown", (ev: KeyboardEvent) => {

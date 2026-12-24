@@ -33,6 +33,7 @@ import { setSelected } from "./a11y";
 import { skeletonGrid } from "./skeleton";
 import { haptic } from "../util/haptics";
 import { reportFailure } from "./failure";
+import { markJumpRow } from "../util/jump";
 
 type Step = "seeds" | "mood" | "results";
 
@@ -71,6 +72,7 @@ export class RecipeSheet extends Modal {
 		const { modalEl } = this;
 		modalEl.addClass("reel-modal", "reel-recipe");
 		if (Platform.isPhone) modalEl.addClass("reel-sheet");
+		modalEl.setAttr("data-sidebar-jump-scroll", "");
 		void this.plugin.tmdb
 			.genreList("movie")
 			.then((g) => {
@@ -453,6 +455,7 @@ export class RecipeSheet extends Modal {
 			card.setAttr("role", "button");
 			card.setAttr("tabindex", "0");
 			card.setAttr("aria-label", `${title}: ${row.because.length ? becauseText(row.because) : "see details"}`);
+			markJumpRow(card, { label: title, open: true });
 			card.addEventListener("click", () => this.preview(item));
 		}
 

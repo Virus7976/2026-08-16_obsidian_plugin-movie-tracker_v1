@@ -33,6 +33,7 @@ import { switcher, type SetScreenTools } from "./screenTools";
 import { diagnoseError } from "./failure";
 import { gestureIntent } from "../util/gesture";
 import { paintExtras, paintLinks as paintLinksShared, paintTrailer as paintTrailerShared, paintWash } from "./titleExtras";
+import { markJumpRow } from "../util/jump";
 
 interface Filters {
 	genreIds: number[];
@@ -899,8 +900,8 @@ export class DiscoverScreen {
 		const items = row.items.filter((i) => !this.handled.has(i.id));
 		if (!items.length) return;
 
-		const section = container.createDiv({ cls: "reel-drow" });
-		const head = section.createDiv({ cls: "reel-drow-head" });
+		const section = container.createDiv({ cls: "reel-drow", attr: { "data-sidebar-jump-group-box": "" } });
+		const head = section.createDiv({ cls: "reel-drow-head", attr: { "data-sidebar-jump-group": "" } });
 		head.createDiv({ cls: "reel-drow-title", text: row.title });
 		if (row.reason) head.createDiv({ cls: "reel-drow-reason", text: row.reason });
 
@@ -1112,8 +1113,8 @@ export class DiscoverScreen {
 		const items = row.items.filter((i) => !this.handled.has(i.id));
 		if (!items.length) return;
 
-		const section = into.createDiv({ cls: "reel-drow" });
-		const head = section.createDiv({ cls: "reel-drow-head" });
+		const section = into.createDiv({ cls: "reel-drow", attr: { "data-sidebar-jump-group-box": "" } });
+		const head = section.createDiv({ cls: "reel-drow-head", attr: { "data-sidebar-jump-group": "" } });
 		head.createDiv({ cls: "reel-drow-title", text: row.source.title });
 		if (row.source.reason) head.createDiv({ cls: "reel-drow-reason", text: row.source.reason });
 
@@ -1331,6 +1332,7 @@ export class DiscoverScreen {
 			cell.setAttr("role", "button");
 			cell.setAttr("tabindex", "0");
 			cell.setAttr("aria-label", `${name}. Open their filmography`);
+			markJumpRow(cell, { open: true });
 			const open = (): void => {
 				new PersonSheet(this.plugin, p.id, name).open();
 			};
@@ -1588,9 +1590,11 @@ export class DiscoverScreen {
 		const title = (isTv ? item.name : item.title) ?? "Untitled";
 		const year = yearOf(isTv ? item.first_air_date : item.release_date);
 
-		const card = createDiv({ cls: "reel-dcard" });
+		// One Sidebar Jump stop named by its title; Enter opens it through the poster, not the add button.
+		const card = markJumpRow(createDiv({ cls: "reel-dcard" }), { label: title });
 
 		const posterEl = card.createDiv({ cls: "reel-dcard-poster" });
+		posterEl.setAttr("data-sidebar-jump-open", "");
 		posterEl.setAttr("role", "button");
 		posterEl.setAttr("tabindex", "0");
 		posterEl.setAttr("aria-label", `Details for ${title}`);
@@ -1935,6 +1939,7 @@ export class PreviewSheet extends Modal {
 		const { contentEl, modalEl } = this;
 		modalEl.addClass("reel-modal");
 		if (Platform.isPhone) modalEl.addClass("reel-sheet");
+		modalEl.setAttr("data-sidebar-jump-scroll", "");
 		contentEl.addClass("reel-preview");
 		paintWash(contentEl, this.plugin.tmdb.posterUrl(this.item.poster_path, "w342"));
 
@@ -2122,6 +2127,7 @@ export class PreviewSheet extends Modal {
 			cell.setAttr("role", "button");
 			cell.setAttr("tabindex", "0");
 			cell.setAttr("aria-label", `${p.name}. Open their filmography`);
+			markJumpRow(cell, { open: true });
 			cell.addEventListener("click", () => new PersonSheet(this.plugin, id, p.name).open());
 		}
 	}

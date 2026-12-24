@@ -18,6 +18,7 @@ import { rangeCount } from "../util/ranges";
 import { compactCount } from "../util/format";
 import { unlink } from "../library";
 import { showTitleMenu } from "../ui/titleMenu";
+import { markJumpRow } from "../util/jump";
 
 /**
  * Tap opens the title; long-press (or right-click) opens the actions menu.
@@ -128,6 +129,8 @@ function describe(el: HTMLElement, entry: Entry, quotes = 0): void {
 	el.setAttr("role", "button");
 	el.setAttr("tabindex", "0");
 	el.setAttr("aria-label", bits.join(", "));
+	// One Sidebar Jump stop that Enter opens, named by its title (a card starts with its badges).
+	markJumpRow(el, { label: entry.title, open: true });
 }
 
 /** ObsiTube quotes on this title. 0 when the link is not there (an older build, a test). */

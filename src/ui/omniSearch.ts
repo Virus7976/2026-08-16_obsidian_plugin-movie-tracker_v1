@@ -11,6 +11,7 @@
  */
 
 import { App, Notice, SuggestModal, debounce, setIcon } from "obsidian";
+import { pickerHints } from "../util/jump";
 import type ReelPlugin from "../main";
 import type { Entry, TmdbSearchResult } from "../types";
 import { matchesStatus } from "../util/status";
@@ -80,12 +81,7 @@ export class OmniSearch extends SuggestModal<Item> {
 		this.setPlaceholder("Search your library and TMDB…");
 		this.limit = 40;
 		this.modalEl.addClass("reel-modal", "reel-search", "reel-omni");
-		this.setInstructions([
-			{ command: "↑↓", purpose: "to navigate" },
-			{ command: "↵", purpose: "to open" },
-			{ command: "shift ↵", purpose: "to add to watchlist now" },
-			{ command: "esc", purpose: "to dismiss" },
-		]);
+		this.setInstructions(pickerHints("open", { extra: [{ command: "shift ↵", purpose: "add to watchlist now" }] }));
 		// Shift+Enter picks the row too; onChooseSuggestion reads the key.
 		this.scope.register(["Shift"], "Enter", (evt) => {
 			(this as unknown as { chooser?: { useSelectedItem(e: KeyboardEvent): void } }).chooser?.useSelectedItem(evt);

@@ -31,6 +31,7 @@ import { renderStarsStatic } from "./stars";
 import { formatMinutes } from "../util/dates";
 import { FEATURES } from "../setup";
 import { SetupSheet } from "./setupSheet";
+import { markJumpRow } from "../util/jump";
 
 /** Kept short. A list of twenty past questions is not a memory, it is clutter. */
 const RECENT_LIMIT = 6;
@@ -267,6 +268,7 @@ export class AskSheet extends Modal {
 		row.setAttr("role", "button");
 		row.setAttr("tabindex", "0");
 		row.setAttr("aria-label", `${entry.title}. ${why}`);
+		markJumpRow(row, { open: true });
 
 		const thumb = row.createDiv({ cls: "reel-ask-thumb" });
 		this.plugin.posters.attach(thumb, entry);

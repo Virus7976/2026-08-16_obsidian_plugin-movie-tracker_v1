@@ -18,6 +18,7 @@ import { onHold } from "./titleMenu";
 import type { Entry } from "../types";
 import { renderStarsStatic } from "./stars";
 import { prettyDate } from "../util/dates";
+import { markJumpRow } from "../util/jump";
 
 export class TitlesSheet extends Modal {
 	constructor(
@@ -34,6 +35,7 @@ export class TitlesSheet extends Modal {
 		const { contentEl, modalEl } = this;
 		modalEl.addClass("reel-modal", "reel-titles-sheet");
 		if (Platform.isPhone) modalEl.addClass("reel-sheet");
+		modalEl.setAttr("data-sidebar-jump-scroll", "");
 		contentEl.addClass("reel-titles");
 
 		const head = contentEl.createDiv({ cls: "reel-titles-head" });
@@ -51,7 +53,8 @@ export class TitlesSheet extends Modal {
 
 		const list = contentEl.createDiv({ cls: "reel-titles-list" });
 		for (const entry of this.entries) {
-			const row = list.createDiv({ cls: "reel-titles-row" });
+			// A click on the row opens the title, so Enter clicks the row.
+			const row = markJumpRow(list.createDiv({ cls: "reel-titles-row" }), { open: true });
 			onHold(this.plugin, row, entry);
 
 			const poster = row.createDiv({ cls: "reel-titles-poster" });

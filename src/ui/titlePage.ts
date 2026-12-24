@@ -77,6 +77,8 @@ export class TitlePage extends Modal {
 		const { contentEl, modalEl } = this;
 		modalEl.addClass("reel-modal", "reel-titlepage");
 		if (Platform.isPhone) modalEl.addClass("reel-sheet");
+		// The page scrolls as one, for Sidebar Jump.
+		modalEl.setAttr("data-sidebar-jump-scroll", "");
 		contentEl.addClass("reel-titlepage-content", "reel-detail");
 
 		const entry = entryFromResult(this.plugin, this.item);

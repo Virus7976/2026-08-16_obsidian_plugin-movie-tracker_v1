@@ -12,6 +12,7 @@ import { onHold } from "../ui/titleMenu";
 import type ReelPlugin from "../main";
 import type { Entry } from "../types";
 import { daysBetween, prettyDate, todayISO } from "../util/dates";
+import { markJumpRow } from "../util/jump";
 
 export function registerCalendarBlock(plugin: ReelPlugin): void {
 	plugin.registerMarkdownCodeBlockProcessor(
@@ -93,6 +94,8 @@ class CalendarPainter {
 
 	private row(entry: Entry, today: string): HTMLElement {
 		const row = createDiv({ cls: "reel-upnext-row" });
+		// A click on the row opens the title, so Enter clicks the row.
+		markJumpRow(row, { label: entry.title, open: true });
 		onHold(this.plugin, row, entry);
 
 		const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}` } });

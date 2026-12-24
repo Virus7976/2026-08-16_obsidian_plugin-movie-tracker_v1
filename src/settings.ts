@@ -595,6 +595,8 @@ export class ReelSettingTab extends PluginSettingTab {
 			row.settingEl.addClass("reel-nav-row");
 			row.settingEl.setAttr("tabindex", "0");
 			row.settingEl.setAttr("role", "button");
+			// A click on the row opens the section, so Sidebar Jump's Enter clicks the row.
+			row.settingEl.setAttr("data-sidebar-jump-open", "");
 			setIcon(row.controlEl.createDiv({ cls: "reel-nav-chevron" }), "chevron-right");
 			row.settingEl.addEventListener("click", () => this.go(spec.id));
 			row.settingEl.addEventListener("keydown", (ev) => {
@@ -609,7 +611,7 @@ export class ReelSettingTab extends PluginSettingTab {
 	/** One section, with a way back to the list. */
 	private renderPage(root: HTMLElement, spec: SectionSpec): void {
 		const head = root.createDiv({ cls: "setting-item setting-item-heading reel-page-head" });
-		const back = head.createDiv({ cls: "clickable-icon", attr: { "aria-label": "Back", tabindex: "0", role: "button" } });
+		const back = head.createDiv({ cls: "clickable-icon", attr: { "aria-label": "Back", tabindex: "0", role: "button", "data-sidebar-jump-back": "" } });
 		setIcon(back, "arrow-left");
 		back.addEventListener("click", () => this.go(null));
 		back.addEventListener("keydown", (ev) => {
@@ -653,8 +655,8 @@ export class ReelSettingTab extends PluginSettingTab {
 	 * rows. No folding, no summary line, no search box of our own.
 	 */
 	private renderGroup(root: HTMLElement, spec: SectionSpec): void {
-		const group = root.createDiv({ cls: `setting-group reel-group${spec.cls ? ` ${spec.cls}` : ""}` });
-		const head = group.createDiv({ cls: "setting-item setting-item-heading" });
+		const group = root.createDiv({ cls: `setting-group reel-group${spec.cls ? ` ${spec.cls}` : ""}`, attr: { "data-sidebar-jump-group-box": "" } });
+		const head = group.createDiv({ cls: "setting-item setting-item-heading", attr: { "data-sidebar-jump-group": "" } });
 		head.createDiv({ cls: "setting-item-info" }).createDiv({ cls: "setting-item-name", text: spec.title });
 		spec.render(group.createDiv({ cls: "setting-items" }));
 		this.cards.set(spec.id, { spec, el: group });
@@ -665,12 +667,13 @@ export class ReelSettingTab extends PluginSettingTab {
 			this.renderGroup(root, spec);
 			return;
 		}
-		const card = root.createDiv({ cls: `reel-settings-section${spec.cls ? ` ${spec.cls}` : ""}` });
+		const card = root.createDiv({ cls: `reel-settings-section${spec.cls ? ` ${spec.cls}` : ""}`, attr: { "data-sidebar-jump-group-box": "" } });
 		const open = spec.pinned || this.plugin.settings.settingsOpen.includes(spec.id);
 		card.toggleClass("is-open", open);
 		if (spec.pinned) card.addClass("is-pinned");
 
-		const head = card.createEl("button", { cls: "reel-section-head" });
+		// A folding heading for Sidebar Jump: { and } stop on it, h folds, l unfolds.
+		const head = card.createEl("button", { cls: "reel-section-head", attr: { "data-sidebar-jump-row": "", "data-sidebar-jump-group": "" } });
 		head.setAttr("aria-expanded", String(open));
 		const label = head.createDiv({ cls: "reel-section-label" });
 		label.createSpan({ cls: "reel-section-title", text: spec.title });

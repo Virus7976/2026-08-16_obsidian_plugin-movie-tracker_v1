@@ -600,7 +600,7 @@ export default class ReelPlugin extends Plugin {
 		// that thing it said?" is a question with an answer.
 		this.tools.push({
 			id: "whats-new",
-			name: "What's new",
+			name: "Show what's new",
 			icon: "reel",
 			callback: () => showChangelog(this),
 		});

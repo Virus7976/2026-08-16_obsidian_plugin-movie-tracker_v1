@@ -14,6 +14,7 @@ import type { Entry } from "../types";
 import { prettyDate } from "../util/dates";
 import { renderStarsStatic } from "../ui/stars";
 import { renderEmpty } from "../ui/empty";
+import { markJumpRow } from "../util/jump";
 
 interface Viewing {
 	entry: Entry;
@@ -205,7 +206,8 @@ export function paintDiaryRows(
 
 		const row = list.createDiv({ cls: "reel-diary-row" });
 		// { and } jump from month to month.
-		if (newMonth) row.setAttr("data-sidebar-jump-group", "");
+		// One stop that Enter opens, named by its title (the row starts with the day).
+		markJumpRow(row, { label: v.entry.title, open: true, group: newMonth });
 		// The day number, the poster and the stars are all visual, so without
 		// this there is nothing for a screen reader to announce.
 		row.setAttr("role", "button");

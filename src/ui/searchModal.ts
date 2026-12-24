@@ -14,6 +14,7 @@ import { todayISO, yearOf } from "../util/dates";
 import { libraryState } from "../util/libraryState";
 import { reportFailure } from "./failure";
 import { LogSheet } from "./logSheet";
+import { pickerHints } from "../util/jump";
 
 export class SearchModal extends SuggestModal<TmdbSearchResult> {
 	private results: TmdbSearchResult[] = [];
@@ -51,17 +52,8 @@ export class SearchModal extends SuggestModal<TmdbSearchResult> {
 		// quick switcher. Shift+Enter is the one-step watchlist add: no sheet.
 		this.setInstructions(
 			opts.onPick
-				? [
-						{ command: "↑↓", purpose: "to navigate" },
-						{ command: "↵", purpose: "to choose" },
-						{ command: "esc", purpose: "to dismiss" },
-					]
-				: [
-						{ command: "↑↓", purpose: "to navigate" },
-						{ command: "↵", purpose: opts.watchlist ? "to add" : "to log" },
-						{ command: "shift ↵", purpose: "to add to watchlist now" },
-						{ command: "esc", purpose: "to dismiss" },
-					]
+				? pickerHints("pick")
+				: pickerHints(opts.watchlist ? "add" : "log", { extra: [{ command: "shift ↵", purpose: "add to watchlist now" }] })
 		);
 		if (!opts.onPick) {
 			this.scope.register(["Shift"], "Enter", (evt) => {

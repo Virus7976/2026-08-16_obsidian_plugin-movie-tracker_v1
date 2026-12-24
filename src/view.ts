@@ -35,6 +35,7 @@ import { suggestions, rememberSearch } from "./util/suggest";
 import { FilterSheet, LAYOUTS, activeFilters, clearFilter, emptyFilters, narrow, SORT_OPTIONS, type FilterState } from "./ui/filterSheet";
 import { unlink } from "./library";
 import { measure, stampWidth, stampChromeInsets, topInset, sizeBody } from "./util/panewidth";
+import { moveJumpCurrent } from "./util/jump";
 
 export const REEL_VIEW = "reel-view";
 
@@ -524,7 +525,8 @@ export class ReelView extends ItemView {
 		);
 
 		this.filterEl = main.createDiv({ cls: "reel-view-filters" });
-		this.bodyEl = main.createDiv({ cls: "reel-view-body" });
+		// The element that scrolls the rows, for Sidebar Jump.
+		this.bodyEl = main.createDiv({ cls: "reel-view-body", attr: { "data-sidebar-jump-scroll": "" } });
 
 		/*
 		 * Re-measure when the body's contents change, not only when Reel paints.
@@ -1648,7 +1650,10 @@ export class ReelView extends ItemView {
 		this.bodyEl.scrollTop = this.listScroll;
 		// Back on the title you came from.
 		if (this.openedFrom) {
-			this.bodyEl.querySelector<HTMLElement>(`[aria-label="${CSS.escape(this.openedFrom)}"]`)?.focus({ preventScroll: true });
+			const from = this.bodyEl.querySelector<HTMLElement>(`[aria-label="${CSS.escape(this.openedFrom)}"]`);
+			from?.focus({ preventScroll: true });
+			// Sidebar Jump starts on it too.
+			if (from) moveJumpCurrent(this.bodyEl, from);
 		}
 	}
 

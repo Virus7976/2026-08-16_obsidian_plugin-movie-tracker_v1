@@ -21,6 +21,7 @@ import { paintWash } from "./titleExtras";
 import { haptic } from "../util/haptics";
 import { ReviewEditor, readReviews } from "./reviewPane";
 import { episodeLabelOf } from "../reviews";
+import { markJumpRow } from "../util/jump";
 
 export class SeasonSheet extends Modal {
 	private watched: Set<number>;
@@ -66,7 +67,8 @@ export class SeasonSheet extends Modal {
 		});
 
 		const bulk = contentEl.createDiv({ cls: "reel-season-bulk" });
-		const listEl = contentEl.createDiv({ cls: "reel-episodes" });
+		// The episode list scrolls on its own.
+		const listEl = contentEl.createDiv({ cls: "reel-episodes", attr: { "data-sidebar-jump-scroll": "" } });
 		listEl.createDiv({ cls: "reel-loading", text: "Loading episodes…", attr: { role: "status" } });
 
 		const ended = this.entry.showStatus === "Ended" || this.entry.showStatus === "Canceled";
@@ -87,7 +89,8 @@ export class SeasonSheet extends Modal {
 
 		for (const ep of this.episodes) {
 			const n = ep.episode_number;
-			const row = listEl.createDiv({ cls: "reel-episode", attr: { "data-sidebar-jump-row": "" } });
+			// The row starts with its tick and number, so f and t need the episode's name.
+			const row = markJumpRow(listEl.createDiv({ cls: "reel-episode" }), { label: ep.name ?? `Episode ${n}` });
 			rows.set(n, row);
 
 			// Tick zone: its own target, so tapping it can't be read as a

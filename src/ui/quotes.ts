@@ -18,6 +18,7 @@ import { citingNotes, findQuotes, readQuery } from "../cite";
 import { type QuoteRow, citationFor, citedList, insertCitation, quoteRows } from "./quotePicker";
 import { prettyDate } from "../util/dates";
 import { renderEmpty } from "./empty";
+import { markJumpRow } from "../util/jump";
 
 export interface QuoteCardContext {
 	plugin: ReelPlugin;
@@ -53,7 +54,8 @@ function canPlay(q: ObsiQuote): boolean {
 
 export function quoteCard(parent: HTMLElement, q: ObsiQuote, ctx: QuoteCardContext): HTMLElement {
 	const { plugin, file } = ctx;
-	const card = parent.createDiv({ cls: `reel-qcard is-${q.kind ?? "quote"}` });
+	// One Sidebar Jump stop; h and l step across its buttons.
+	const card = markJumpRow(parent.createDiv({ cls: `reel-qcard is-${q.kind ?? "quote"}` }));
 	if (q.colour) card.dataset.colour = q.colour;
 
 	for (const link of (q.pictures ?? []).slice(0, 1)) {
@@ -72,7 +74,8 @@ export function quoteCard(parent: HTMLElement, q: ObsiQuote, ctx: QuoteCardConte
 			setIcon(a.createSpan({ cls: "reel-qcard-time-icon" }), "play");
 		} else {
 			// On a computer the scene is in the note: the time goes there, right at the quote.
-			const a = meta.createEl("a", { cls: "reel-qcard-time", text: q.time, href: "#", attr: { "aria-label": `Open the note at ${q.time}` } });
+			// Enter on the card opens the note at the quote.
+			const a = meta.createEl("a", { cls: "reel-qcard-time", text: q.time, href: "#", attr: { "aria-label": `Open the note at ${q.time}`, "data-sidebar-jump-open": "" } });
 			a.addEventListener("click", (ev) => {
 				ev.preventDefault();
 				ev.stopPropagation();
@@ -387,7 +390,7 @@ export class QuotesScreen {
 		for (const r of rows) {
 			if (r.src.file.path !== at) {
 				at = r.src.file.path;
-				group = list.createDiv({ cls: "reel-quotes-film" });
+				group = list.createDiv({ cls: "reel-quotes-film", attr: { "data-sidebar-jump-group-box": "" } });
 				const total = (this.rows ?? []).filter((x) => x.src.file.path === at).length;
 				this.filmHead(group, r.src, total);
 			}
@@ -418,6 +421,8 @@ export class QuotesScreen {
 		facts.push(`${total} quote${total === 1 ? "" : "s"}`);
 		if (src.watched) facts.push(prettyDate(src.watched));
 		words.createDiv({ cls: "reel-quotes-film-facts", text: facts.join(" · ") });
+		// A heading { and } stop on, that Enter opens.
+		markJumpRow(head, { label: src.entry?.title ?? src.title, open: true, group: true });
 		head.addEventListener("click", (ev) => {
 			if (src.entry) this.openFilm(src.entry);
 			else openQuote(this.plugin, src.file, null, ev.ctrlKey || ev.metaKey);

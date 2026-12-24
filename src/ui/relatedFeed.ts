@@ -17,6 +17,7 @@ import type { TmdbSearchResult } from "../types";
 import { redact } from "../secrets";
 import { todayISO, yearOf } from "../util/dates";
 import { holdAt, showResultMenu } from "./titleMenu";
+import { markJumpRow } from "../util/jump";
 
 /** Stop asking after this many, so a very long chain cannot grow forever. */
 const CAP = 240;
@@ -53,6 +54,7 @@ export function paintRelatedFeed(plugin: ReelPlugin, el: HTMLElement, opts: Rela
 		c.setAttr("role", "button");
 		c.setAttr("tabindex", "0");
 		c.setAttr("aria-label", `Details for ${title}`);
+		markJumpRow(c, { label: title, open: true });
 		const poster = c.createDiv({ cls: "reel-related-poster" });
 		plugin.posters.attach(poster, { posterUrl: plugin.tmdb.posterUrl(r.poster_path, "w342") ?? undefined, title });
 		c.createDiv({ cls: "reel-related-title", text: title });
