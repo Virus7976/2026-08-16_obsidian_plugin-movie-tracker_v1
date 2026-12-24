@@ -958,14 +958,21 @@ export class DiscoverScreen {
 		const live = this.feed.some((r) => r.items.some((i) => !this.handled.has(i.id)));
 		if (!live && this.exhausted) {
 			const empty = container.createDiv({ cls: "reel-empty" });
-			empty.createDiv({ text: "Nothing left to suggest — try a genre above." });
+			empty.createDiv({ text: "Nothing left to suggest. Try a genre above." });
 			// Dismissals are permanent by design, so the way back has to be
-			// findable from where you run out of suggestions.
+			// right where you run out of suggestions: one tap, not a trip to Settings.
 			const dismissed = this.plugin.settings.dismissedIds.length;
 			if (dismissed) {
-				empty.createDiv({
-					cls: "reel-dim",
-					text: `${dismissed} dismissed — clear them in Settings → Reel to see them again.`,
+				const back = empty.createEl("button", {
+					cls: "reel-btn",
+					text: `Bring back ${dismissed} dismissed`,
+					attr: { type: "button" },
+				});
+				back.addEventListener("click", async () => {
+					this.plugin.settings.dismissedIds = [];
+					await this.plugin.saveSettings();
+					this.reset();
+					this.render(container);
 				});
 			}
 			return;

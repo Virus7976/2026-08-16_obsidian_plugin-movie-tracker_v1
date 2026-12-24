@@ -291,7 +291,7 @@ Filterable fields: `status` `type` `title` `year` `decade` `rating`
 | Undo the last change | hidden from the palette when there is nothing to undo |
 | Log a film or series | |
 | Add to watchlist | |
-| Log the current note | only on a Reel note |
+| Log the film or series in this note | only on a Reel note |
 | Mark next episode watched | only on a series note |
 | Open season checklist | |
 | Toggle liked | |

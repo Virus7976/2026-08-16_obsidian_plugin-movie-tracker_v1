@@ -629,7 +629,7 @@ export default class ReelPlugin extends Plugin {
 		// Only offered once there are quotes: a command for an empty screen is noise in the palette.
 		this.addCommand({
 			id: "open-quotes",
-			name: "Open quotes from ObsiTube",
+			name: "Open all quotes",
 			icon: "quote",
 			checkCallback: (checking) => {
 				if (!this.obsitube.hasQuotes()) return false;
@@ -763,7 +763,7 @@ export default class ReelPlugin extends Plugin {
 
 		this.addCommand({
 			id: "log-current",
-			name: "Log the current note",
+			name: "Log the film or series in this note",
 			checkCallback: (checking) =>
 				this.withEntry(checking, (entry, file) => new LogSheet(this.app, this, { file, entry }).open()),
 		});
@@ -781,7 +781,7 @@ export default class ReelPlugin extends Plugin {
 					if (file instanceof TFile) {
 						void this.notes
 							.markEpisode(file, next.season, next.episode, todayISO())
-							.then(() => this.undo.offer(`S${next.season}E${next.episode} watched`))
+							.then(() => this.undo.offer(`${entry.title} S${next.season} E${next.episode} watched`))
 							.catch((e) => new Notice(`Reel: ${redact(e)}`));
 					}
 				}

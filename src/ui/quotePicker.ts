@@ -179,6 +179,10 @@ export class QuotePicker extends SuggestModal<QuoteRow> {
 		const inHere = !!r.q.block && this.here.has(`${r.src.file.path}#${r.q.block}`);
 		if (inHere) meta.createSpan({ cls: "reel-qpick-cited is-here", text: "In this note" });
 		else if (r.cited) meta.createSpan({ cls: "reel-qpick-cited", text: `Cited in ${r.cited} ${r.cited === 1 ? "note" : "notes"}` });
+		// Why it is near the top with nothing typed: this note links to its film.
+		else if (this.linked.has(r.src.file.path) || (r.src.entry && this.linked.has(r.src.entry.path))) {
+			meta.createSpan({ cls: "reel-qpick-cited", text: "Film linked here" });
+		}
 		if (r.q.headline) el.createDiv({ cls: "reel-qpick-headline", text: r.q.headline });
 	}
 

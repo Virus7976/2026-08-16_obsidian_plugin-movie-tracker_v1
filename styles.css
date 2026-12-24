@@ -22159,3 +22159,16 @@ a.reel-qcard-time { text-decoration: none; }
 .reel-qpick-film { color: var(--text-normal); }
 .reel-qpick-cited.is-here { color: var(--text-accent); }
 .reel-qpick-headline { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+
+/* A sentence in the results (nothing found, empty library) reads as a sentence, not a label. */
+.reel-omni-head.is-message {
+	text-transform: none;
+	letter-spacing: 0;
+	font-size: var(--font-ui-small);
+	white-space: normal;
+}
+
+/* Thumb-sized chips on a phone. */
+.is-mobile .reel-omni-chips .reel-chip {
+	min-height: 40px;
+}

@@ -14,7 +14,8 @@ import { App, Notice, SuggestModal, debounce, setIcon } from "obsidian";
 import type ReelPlugin from "../main";
 import type { Entry, TmdbSearchResult } from "../types";
 import { matchesStatus } from "../util/status";
-import { yearOf } from "../util/dates";
+import { todayISO, yearOf } from "../util/dates";
+import { libraryState } from "../util/libraryState";
 import { redact } from "../secrets";
 import { LogSheet } from "./logSheet";
 import { type ObsiQuote, quoteMatch } from "../obsitube";
@@ -26,7 +27,7 @@ type Item =
 	| { kind: "lib"; entry: Entry }
 	| { kind: "tmdb"; result: TmdbSearchResult }
 	| { kind: "quote"; quote: ObsiQuote; src: QuoteSource }
-	| { kind: "head"; text: string };
+	| { kind: "head"; text: string; message?: boolean };
 
 /**
  * Where to look. One search, three readings of it: everything, only what you
@@ -79,6 +80,17 @@ export class OmniSearch extends SuggestModal<Item> {
 		this.setPlaceholder("Search your library and TMDB…");
 		this.limit = 40;
 		this.modalEl.addClass("reel-modal", "reel-search", "reel-omni");
+		this.setInstructions([
+			{ command: "↑↓", purpose: "to navigate" },
+			{ command: "↵", purpose: "to open" },
+			{ command: "shift ↵", purpose: "to add to watchlist now" },
+			{ command: "esc", purpose: "to dismiss" },
+		]);
+		// Shift+Enter picks the row too; onChooseSuggestion reads the key.
+		this.scope.register(["Shift"], "Enter", (evt) => {
+			(this as unknown as { chooser?: { useSelectedItem(e: KeyboardEvent): void } }).chooser?.useSelectedItem(evt);
+			return false;
+		});
 
 		const row = createDiv({ cls: "reel-omni-chips" });
 		const redo = (): void => {
@@ -290,7 +302,15 @@ export class OmniSearch extends SuggestModal<Item> {
 				for (const result of fresh) out.push({ kind: "tmdb", result });
 			}
 		}
-		if (!out.length) out.push({ kind: "head", text: q ? "Nothing found" : "Your library is empty" });
+		// Never a dead end: say what to change to find it.
+		if (!out.length) {
+			const text = !q
+				? "Your library is empty. Type a title to add one."
+				: this.where === "mine" || this.status
+					? "Nothing in your library matches. Choose All to search TMDB too."
+					: "Nothing found. Check the spelling, or try the original title.";
+			out.push({ kind: "head", text, message: true });
+		}
 		return out;
 	}
 
@@ -305,6 +325,7 @@ export class OmniSearch extends SuggestModal<Item> {
 		}
 		if (item.kind === "head") {
 			el.addClass("reel-omni-head");
+			if (item.message) el.addClass("is-message");
 			el.setText(item.text);
 			return;
 		}
@@ -346,12 +367,15 @@ export class OmniSearch extends SuggestModal<Item> {
 		const meta = body.createDiv({ cls: "reel-suggestion-meta" });
 		meta.createSpan({ cls: `reel-badge ${isTv ? "tv" : "film"}`, text: isTv ? "Series" : "Film" });
 		if (item.kind === "lib") {
-			meta.createSpan({ cls: `reel-badge status-${item.entry.status}`, text: item.entry.status });
+			// Whether you saw it and when, not the raw status word.
+			meta.createSpan({ cls: `reel-badge status-${item.entry.status}`, text: libraryState(item.entry) });
 			if (item.entry.rating != null) meta.createSpan({ cls: "reel-dim", text: `★ ${item.entry.rating}` });
+		} else if (item.result.vote_average) {
+			meta.createSpan({ cls: "reel-dim", text: `TMDB ${item.result.vote_average.toFixed(1)}` });
 		}
 	}
 
-	onChooseSuggestion(item: Item): void {
+	onChooseSuggestion(item: Item, evt: MouseEvent | KeyboardEvent): void {
 		if (item.kind === "unlock") {
 			// Close, unlock, and reopen exactly as it was: the words, the scope
 			// and the chips. The prompt is a detour, not a new place.
@@ -377,6 +401,15 @@ export class OmniSearch extends SuggestModal<Item> {
 		}
 		const r = item.result;
 		const isTv = r.media_type === "tv";
+		// Shift+Enter: onto the watchlist in one step, no sheet, with Undo.
+		if (evt.shiftKey) {
+			const title = (isTv ? r.name : r.title) ?? "";
+			void this.plugin.notes
+				.createFromResult({ ...r, media_type: isTv ? "tv" : "movie" }, { date: todayISO(), watchlist: true })
+				.then(() => this.plugin.undo.offer(`${title} added to your watchlist`))
+				.catch((e) => new Notice(`Reel: ${redact(e)}`, 8000));
+			return;
+		}
 		new LogSheet(this.app, this.plugin, {
 			pending: { id: r.id, type: isTv ? "tv" : "film", title: (isTv ? r.name : r.title) ?? "" },
 		}).open();
