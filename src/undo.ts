@@ -36,6 +36,8 @@ export class UndoService {
 	private stack = new UndoStack(20);
 	/** The notice currently offering an undo, so a second action replaces it. */
 	private offered: Notice | null = null;
+	/** `stack.pushes` when the last Undo button was offered. */
+	private pushesAtOffer = 0;
 	/**
 	 * Screens that have to put something back when an undo lands.
 	 *
@@ -152,6 +154,17 @@ export class UndoService {
 		const notice = new Notice("", 10000);
 		this.offered = notice;
 
+		// The step this button is about. The palette command or Discover's swipe
+		// undo can take it back while the notice is still up, and a later action
+		// that records without offering can bury it. Either way a press would
+		// then undo some other, older change the notice never named.
+		const step = this.stack.top();
+		// Nothing recorded since the last offer: the action was a no-op (the
+		// star you had already set, a tag sheet saved unchanged). The top step
+		// belongs to an earlier change, so no button.
+		const fresh = this.stack.pushes !== this.pushesAtOffer;
+		this.pushesAtOffer = this.stack.pushes;
+
 		// `noticeEl` and not `messageEl`, despite the deprecation: `messageEl` is
 		// @since 1.8.7 and this plugin declares a floor of 1.7.2. Reaching for
 		// the newer property would lock out every user between those versions to
@@ -160,6 +173,7 @@ export class UndoService {
 		const el = notice.noticeEl;
 		el.addClass("reel-undo-notice");
 		el.createSpan({ text: message });
+		if (!fresh || !step) return;
 
 		const btn = el.createEl("button", { cls: "reel-undo-btn", text: "Undo", attr: { type: "button" } });
 		btn.addEventListener("click", (e) => {
@@ -169,6 +183,10 @@ export class UndoService {
 			haptic("commit");
 			btn.setAttr("disabled", "true");
 			notice.hide();
+			if (!step || this.stack.top() !== step) {
+				new Notice("Reel: that change was already undone or replaced.");
+				return;
+			}
 			void this.undo();
 		});
 	}
@@ -179,6 +197,9 @@ export class UndoService {
 
 	/** Reverse the most recent action. Returns what was undone, or null. */
 	async undo(): Promise<string | null> {
+		// Whatever the notice offered is being taken back, or was already.
+		this.offered?.hide();
+		this.offered = null;
 		const step = this.stack.pop();
 		if (!step) {
 			new Notice("Reel: nothing to undo.");

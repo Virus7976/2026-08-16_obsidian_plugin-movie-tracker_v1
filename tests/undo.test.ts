@@ -183,5 +183,27 @@ function step(label: string, path = "a.md"): UndoStep {
 	eq(s.size, 1, "a second delete event does not drop it either");
 }
 
+// An Undo button remembers the step it offered. Once that step is popped (by
+// the palette command, say) the top is an older step, and the button must see
+// that it no longer points at the top rather than undo the wrong change.
+{
+	const s = new UndoStack();
+	s.push(step("rating Dune"));
+	s.push(step("rating Alien"));
+	const offered = s.top();
+	eq(offered?.label, "rating Alien", "top is the step just pushed");
+	s.pop();
+	ok(s.top() !== offered, "after it is undone elsewhere, the button's step is no longer on top");
+	eq(s.top()?.label, "rating Dune", "and the top is an older change the button never named");
+	s.push(step("rating Heat"));
+	ok(s.top() !== offered, "a newer step also supersedes it");
+	eq(new UndoStack().top(), undefined, "an empty stack has no top");
+	const before = s.pushes;
+	s.pop();
+	eq(s.pushes, before, "popping does not count as a new step");
+	s.push(step("rating Up"));
+	eq(s.pushes, before + 1, "each push is counted, so a no-op action that records nothing is detectable");
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

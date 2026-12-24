@@ -116,13 +116,29 @@ export class UndoStack {
 
 	constructor(private limit = 20) {}
 
+	/**
+	 * How many steps were ever pushed. An action that changed nothing records
+	 * nothing, so a caller that offers Undo after it compares this with the
+	 * count at the last offer to tell whether there is anything new to undo.
+	 */
+	pushes = 0;
+
 	push(step: UndoStep): void {
+		this.pushes++;
 		this.steps.push(step);
 		if (this.steps.length > this.limit) this.steps.shift();
 	}
 
 	pop(): UndoStep | undefined {
 		return this.steps.pop();
+	}
+
+	/**
+	 * The step an undo would run, without consuming it. An Undo button holds on
+	 * to this so it can tell when its step was already taken back or buried.
+	 */
+	top(): UndoStep | undefined {
+		return this.steps[this.steps.length - 1];
 	}
 
 	/** The label of the step an undo would run, without consuming it. */
