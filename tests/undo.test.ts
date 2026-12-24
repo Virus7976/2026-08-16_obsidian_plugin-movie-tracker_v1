@@ -170,5 +170,18 @@ function step(label: string, path = "a.md"): UndoStep {
 	eq(s.size, 1, "forgetting an unknown path is harmless");
 }
 
+// Removing a title is the one step whose note is meant to be gone. The delete
+// that the removal itself causes must not throw away the way back.
+{
+	const s = new UndoStack();
+	s.push(step("rating Dune", "Films/Dune.md"));
+	s.push({ ...step("removing Dune", "Films/Dune.md"), keepOnDelete: true });
+	s.forget("Films/Dune.md");
+	eq(s.size, 1, "the removal survives its own delete");
+	eq(s.peek(), "removing Dune", "and it is the removal that is left, not the stale rating");
+	s.forget("Films/Dune.md");
+	eq(s.size, 1, "a second delete event does not drop it either");
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

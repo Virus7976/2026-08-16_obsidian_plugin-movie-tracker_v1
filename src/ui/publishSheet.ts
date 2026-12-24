@@ -268,7 +268,7 @@ export class PublishSheet extends Modal {
 				if (composed.truncated) {
 					box.createDiv({
 						cls: "reel-publish-warn",
-						text: "Too long for this instance — the post is cut where you see the ellipsis. The full review stays in your vault.",
+						text: "Too long for this instance. The post is cut where you see the ellipsis. The full review stays in your vault.",
 					});
 				}
 				if (id === "trakt" && wordCount(this.opts.text) > TRAKT_REVIEW_WORDS) {

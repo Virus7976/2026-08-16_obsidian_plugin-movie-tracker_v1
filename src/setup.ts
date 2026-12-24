@@ -106,7 +106,7 @@ export const FEATURES: FeatureSpec[] = [
 	{
 		id: "tmdb",
 		name: "TMDB",
-		gives: "Everything. Posters, cast, runtimes, episode lists — Reel cannot add a title without it.",
+		gives: "Everything. Posters, cast, runtimes, episode lists. Reel cannot add a title without it.",
 		essential: true,
 		effort: "2 minutes, free",
 		sends: "The title you search for, or its TMDB id. Nothing about your library.",
@@ -117,15 +117,15 @@ export const FEATURES: FeatureSpec[] = [
 				url: "https://www.themoviedb.org/signup",
 			},
 			{
-				text: "Open your API settings and request a key. Pick “Developer”, and answer the form — any personal or hobby use is fine.",
+				text: "Open your API settings and request a key. Pick “Developer” and fill in the form. Personal or hobby use is fine.",
 				url: "https://www.themoviedb.org/settings/api",
 			},
 			{
-				text: "Copy the API Read Access Token — the long one starting eyJ, not the short v3 key.",
+				text: "Copy the API Read Access Token. It's the long one starting eyJ, not the short v3 key.",
 				note: "The token travels in a request header; the v3 key has to go in the URL, and URLs end up in logs. Reel accepts either, but this one is safer.",
 			},
 			{
-				text: "Paste it below and press Save. You'll be asked for a passphrase — that encrypts the key inside your vault.",
+				text: "Paste it below and press Save. You'll be asked for a passphrase, which encrypts the key inside your vault.",
 				key: "tmdb",
 			},
 		],
@@ -145,7 +145,7 @@ export const FEATURES: FeatureSpec[] = [
 			},
 			{
 				text: "Check your email and click the activation link. The key does not work until you do.",
-				note: "This one catches people out — the key arrives before it is active.",
+				note: "This one catches people out. The key arrives before it is active.",
 			},
 			{ text: "Paste the key below and press Save.", key: "omdb" },
 		],
@@ -155,12 +155,12 @@ export const FEATURES: FeatureSpec[] = [
 		name: "DoesTheDogDie",
 		gives: "Content warnings voted on per topic, so you can tell one upsetting scene from a film full of them.",
 		essential: false,
-		effort: "A few minutes, free — they approve by hand",
+		effort: "A few minutes, free. They approve by hand",
 		sends: "A film's title and year.",
 		keys: ["dtdd"],
 		steps: [
 			{
-				text: "Request an API key. Say what it's for — a personal Obsidian film tracker is a fine answer.",
+				text: "Request an API key. Say what it's for. A personal Obsidian film tracker is a fine answer.",
 				url: "https://www.doesthedogdie.com/api",
 			},
 			{
@@ -173,11 +173,11 @@ export const FEATURES: FeatureSpec[] = [
 	{
 		id: "openrouter",
 		name: "OpenRouter",
-		gives: "Ask — describe what you feel like watching and Reel finds it in your own library.",
+		gives: "Ask: describe what you feel like watching and Reel finds it in your own library.",
 		essential: false,
 		effort: "2 minutes, and you pay per question",
 		sends:
-			"Your question, plus a shortlist of titles from your library — names, years, genres, runtimes and your ratings. " +
+			"Your question, plus a shortlist of titles from your library: names, years, genres, runtimes and your ratings. " +
 			"Never your reviews, your watch dates or your file paths.",
 		keys: ["openrouter"],
 		steps: [
@@ -202,7 +202,7 @@ export const FEATURES: FeatureSpec[] = [
 		steps: [
 			{ text: "Create a Trakt account, if you don't have one.", url: "https://trakt.tv/auth/join" },
 			{
-				text: "Create an application. Any name will do — it is yours and nobody else sees it.",
+				text: "Create an application. Any name will do. Only you see it.",
 				url: "https://trakt.tv/oauth/applications/new",
 				note: "Reel asks you to register your own rather than shipping one, because Trakt's sign-in needs a client secret, and a secret compiled into an open-source plugin is printed in the repository for anyone to read.",
 			},
@@ -216,7 +216,7 @@ export const FEATURES: FeatureSpec[] = [
 				key: "traktApp",
 			},
 			{
-				text: "Press Sign in. Trakt shows a short code — type it on any device, and Reel waits for you.",
+				text: "Press Sign in. Trakt shows a short code. Type it on any device and Reel waits for you.",
 				key: "trakt",
 				note: "No redirect back to the app is needed, which is what makes this work on a phone at all.",
 			},
@@ -232,7 +232,7 @@ export const FEATURES: FeatureSpec[] = [
 		keys: ["mastodon"],
 		steps: [
 			{
-				text: "Open your instance's development settings — that's your own server, e.g. mastodon.social/settings/applications.",
+				text: "Open your instance's development settings on your own server, e.g. mastodon.social/settings/applications.",
 				note: "Reel needs the server you post from; there is no central Mastodon.",
 			},
 			{ text: "Create a new application. Any name and website will do." },

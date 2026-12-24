@@ -182,7 +182,7 @@ ok("the caveat comes before the detail", text.indexOf("Server answered") < text.
 eq("the caveat is said once", text.split("Server answered").length - 1, 1);
 
 // An ordinary pass gains nothing and says nothing extra.
-eq("an unqualified pass is unchanged", describeHealth({ at: NOW, ok: true }, true, NOW).text, "Working — checked just now");
+eq("an unqualified pass is unchanged", describeHealth({ at: NOW, ok: true }, true, NOW).text, "Working, checked just now");
 
 /*
  * The three that could only report "a key is present" are checkable now.
@@ -219,7 +219,7 @@ const LIVE = traktState(true, NOW + 60 * 24 * 60 * 60 * 1000, NOW);
 const refused = { at: NOW - 3 * 60 * 1000, ok: false, error: "Trakt refused this token." };
 
 ok("an unexpired token that was refused is a warning", describeTrakt(LIVE, NOW, refused).tone === "warn");
-ok("and says to sign in again", describeTrakt(LIVE, NOW, refused).text.includes("sign in again"));
+ok("and says to sign in again", describeTrakt(LIVE, NOW, refused).text.toLowerCase().includes("sign in again"));
 ok("and says when it was refused", describeTrakt(LIVE, NOW, refused).text.includes("3 minutes ago"));
 /*
  * Every line this returns is read straight after something that already says
@@ -276,7 +276,7 @@ ok("Trakt is testable now", TESTABLE.includes("trakt"));
 const SEALED = { records: {}, hasTrakt: false, traktExpires: 0, locked: true };
 
 ok("a locked key says it is locked", featureHealth("tmdb", SEALED, NOW)?.text.includes("locked") === true);
-ok("and offers the way out", featureHealth("tmdb", SEALED, NOW)?.text.includes("unlock") === true);
+ok("and offers the way out", featureHealth("tmdb", SEALED, NOW)?.text.toLowerCase().includes("unlock") === true);
 // Not a fault: nothing has gone wrong, you have simply not opened the vault.
 ok("and is not painted as a problem", featureHealth("tmdb", SEALED, NOW)?.tone === "info");
 /*

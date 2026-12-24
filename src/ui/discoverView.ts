@@ -832,14 +832,14 @@ export class DiscoverScreen {
 		if (this.profile?.sparse) {
 			head.createDiv({
 				cls: "reel-discover-note",
-				text: "Rate a few films and these become personal — right now they're just what's popular.",
+				text: "Rate a few films to make these personal. For now they show what's popular.",
 			});
 		} else if (this.profile?.genreNames.length) {
 			// "Based on your ratings" was a lie once the profile could also be
 			// built from watchlist picks. Name the shape, not the source.
 			head.createDiv({
 				cls: "reel-discover-note",
-				text: `Based on your library — mostly ${this.profile.genreNames.slice(0, 3).join(", ").toLowerCase()}.`,
+				text: `Based on your library: mostly ${this.profile.genreNames.slice(0, 3).join(", ").toLowerCase()}.`,
 			});
 		}
 		// On a computer Refresh is in the top bar.
@@ -1330,7 +1330,7 @@ export class DiscoverScreen {
 			if (known) cell.createDiv({ cls: "reel-caststrip-role", text: known });
 			cell.setAttr("role", "button");
 			cell.setAttr("tabindex", "0");
-			cell.setAttr("aria-label", `${name} — open their filmography`);
+			cell.setAttr("aria-label", `${name}. Open their filmography`);
 			const open = (): void => {
 				new PersonSheet(this.plugin, p.id, name).open();
 			};
@@ -1593,7 +1593,7 @@ export class DiscoverScreen {
 		const posterEl = card.createDiv({ cls: "reel-dcard-poster" });
 		posterEl.setAttr("role", "button");
 		posterEl.setAttr("tabindex", "0");
-		posterEl.setAttr("aria-label", `${title} — details`);
+		posterEl.setAttr("aria-label", `Details for ${title}`);
 		// Through PosterStore rather than a hand-rolled <img>: this was the one
 		// place that built its own, so Discover cards were the only posters in
 		// the app that snapped in with no fade and no tinted block underneath.
@@ -1769,7 +1769,7 @@ export class DiscoverScreen {
 			this.retire(card);
 		});
 
-		button("check", "Seen it — rate now", "seen", () => {
+		button("check", "Seen it, rate now", "seen", () => {
 			new SeenSheet(this.plugin, item, () => {
 				this.markHandled(item.id);
 				this.retire(card);
@@ -1877,7 +1877,7 @@ class SeenSheet extends Modal {
 		renderStars(starRow, {
 			onChange: (v) => {
 				if (v == null) return;
-				readout.setText(`${v} — ${RATING_WORDS[Math.ceil(v) - 1] ?? ""}`);
+				readout.setText(`${v} · ${RATING_WORDS[Math.ceil(v) - 1] ?? ""}`);
 				readout.addClass("is-set");
 				void this.save(v);
 			},
@@ -1895,7 +1895,7 @@ class SeenSheet extends Modal {
 		this.busy = true;
 		try {
 			await this.plugin.notes.createFromResult(this.item, { date: todayISO(), watchlist: false, rating });
-			this.plugin.undo.offer(rating != null ? `Added — rated ${rating}` : "Added as watched");
+			this.plugin.undo.offer(rating != null ? `Added, rated ${rating}` : "Added as watched");
 			this.onDone();
 			this.close();
 		} catch (e) {
@@ -2121,7 +2121,7 @@ export class PreviewSheet extends Modal {
 			if (!id) continue;
 			cell.setAttr("role", "button");
 			cell.setAttr("tabindex", "0");
-			cell.setAttr("aria-label", `${p.name} — open their filmography`);
+			cell.setAttr("aria-label", `${p.name}. Open their filmography`);
 			cell.addEventListener("click", () => new PersonSheet(this.plugin, id, p.name).open());
 		}
 	}

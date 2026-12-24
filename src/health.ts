@@ -168,7 +168,7 @@ export function describeHealth(rec: HealthRecord | undefined, configured: boolea
 	if (!rec) return { text: "Not checked yet", tone: "info" };
 
 	const when = ago(rec.at, now);
-	if (!rec.ok) return { text: `Failed ${when}${rec.error ? ` — ${rec.error}` : ""}`, tone: "warn" };
+	if (!rec.ok) return { text: `Failed ${when}${rec.error ? `: ${rec.error}` : ""}`, tone: "warn" };
 	/*
 	 * A partial check does not get to say "Working".
 	 *
@@ -189,7 +189,7 @@ export function describeHealth(rec: HealthRecord | undefined, configured: boolea
 	// Still reported, still says when. A fortnight-old pass is evidence, just
 	// weaker evidence, and hiding it would leave the row looking unchecked.
 	if (now - rec.at > STALE_AFTER) return { text: `Worked ${when}${extra(rec)}`, tone: "info" };
-	return { text: `Working — checked ${when}${extra(rec)}`, tone: "ok" };
+	return { text: `Working, checked ${when}${extra(rec)}`, tone: "ok" };
 }
 
 /* ------------------------------------------------------------------ */
@@ -255,18 +255,18 @@ export function describeTrakt(state: TraktState, now: number, rec?: HealthRecord
 		 * to be read after its label ("Working", "Failed", "Not checked yet")
 		 * and this was the one line that forgot.
 		 */
-		return { text: `Token refused ${ago(rec.at, now)} — sign in again`, tone: "warn" };
+		return { text: `Token refused ${ago(rec.at, now)}. Sign in again`, tone: "warn" };
 	}
 
 	switch (state.kind) {
 		case "out":
 			return { text: "Not signed in", tone: "info" };
 		case "unknown":
-			return { text: "Signed in — Reel cannot tell when this expires", tone: "info" };
+			return { text: "Signed in. Expiry date unknown", tone: "info" };
 		case "expired":
-			return { text: `Session expired ${ago(state.expires, now)} — sign in again`, tone: "warn" };
+			return { text: `Session expired ${ago(state.expires, now)}. Sign in again`, tone: "warn" };
 		case "soon":
-			return { text: `Signed in — renews automatically this week${checked(rec, now)}`, tone: "ok" };
+			return { text: `Signed in, renews automatically this week${checked(rec, now)}`, tone: "ok" };
 		case "in":
 			return { text: `Signed in${checked(rec, now)}`, tone: "ok" };
 	}
@@ -321,7 +321,7 @@ export function featureHealth(id: FeatureId, inputs: HealthInputs, now: number):
 	 * can gather no more.
 	 */
 	if (!rec && inputs.locked && NEEDS_KEY_TO_CHECK.includes(id)) {
-		return { text: "Keys are locked — unlock to check", tone: "info" };
+		return { text: "Keys are locked. Unlock to check", tone: "info" };
 	}
 	return describeHealth(rec, true, now);
 }

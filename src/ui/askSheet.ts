@@ -141,12 +141,12 @@ export class AskSheet extends Modal {
 			cls: "reel-ask-empty",
 			text: hasKey
 				? "Your OpenRouter key is saved, but Ask is switched off, so no question is ever sent. " +
-					"Turning it on is one toggle — and while it is on, a question sends a short list of titles from " +
+					"Turning it on is one toggle. While it is on, a question sends a short list of titles from " +
 					"your library: names, years, genres, runtimes and your ratings. No review text, no dates, no " +
 					"file paths."
 				: "Ask needs an OpenRouter key, and it stays off until you add one. " +
-					"When it is on, a question sends a short list of titles from your library — names, years, genres, " +
-					"runtimes and your ratings — to OpenRouter. No review text, no dates, no file paths.",
+					"When it is on, a question sends a short list of titles from your library (names, years, genres, " +
+					"runtimes and your ratings) to OpenRouter. No review text, no dates, no file paths.",
 		});
 
 		const actions = el.createDiv({ cls: "reel-log-actions" });

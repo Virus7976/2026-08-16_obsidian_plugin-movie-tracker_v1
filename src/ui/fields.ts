@@ -73,7 +73,7 @@ export function keyField(
 		.setName(label)
 		.setDesc(desc)
 		.addText((t) => {
-			t.setPlaceholder(store.has(name) ? "Saved — paste to replace" : "Paste key, then Save");
+			t.setPlaceholder(store.has(name) ? "Saved. Paste to replace" : "Paste key, then Save");
 			t.inputEl.type = "password";
 			t.inputEl.autocomplete = "off";
 			t.inputEl.spellcheck = false;
@@ -223,7 +223,7 @@ export function traktSignInField(el: HTMLElement, ctx: FieldContext): void {
 		.setName(signedIn ? "Signed in to Trakt" : "Sign in to Trakt")
 		.setDesc(
 			hasApp
-				? "Trakt shows a short code. Type it on any device — Reel waits."
+				? "Trakt shows a short code. Type it on any device. Reel waits."
 				: "Save the application above first; the sign-in needs it."
 		)
 		.addButton((b) => {

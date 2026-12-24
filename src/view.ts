@@ -1025,7 +1025,7 @@ export class ReelView extends ItemView {
 		setIcon(this.navEl.createSpan({ cls: "reel-nav-icon" }), current?.icon ?? "layout-grid");
 		this.navEl.createSpan({ cls: "reel-nav-label", text: current?.label ?? "Library" });
 		setIcon(this.navEl.createSpan({ cls: "reel-nav-chevron" }), "chevron-down");
-		this.navEl.setAttr("aria-label", `${current?.label ?? "Library"} — change section`);
+		this.navEl.setAttr("aria-label", `${current?.label ?? "Library"}. Change section`);
 	}
 
 	/**
@@ -1302,7 +1302,7 @@ export class ReelView extends ItemView {
 			const label = tag.createEl("button", {
 				cls: "reel-filter-tag-label",
 				text: f.label,
-				attr: { type: "button", "aria-label": `${f.label} — change the filters` },
+				attr: { type: "button", "aria-label": `${f.label}. Change the filters` },
 			});
 			label.addEventListener("click", () => this.openFilters(showSort));
 
@@ -1829,7 +1829,7 @@ export class ReelView extends ItemView {
 		paintHero(this.plugin, this.bodyEl, {
 			label: "Tonight",
 			title: `${rows.length} on the go`,
-			sub: at ? `${lead.title} — up to S${at.season}E${at.episode}` : lead.title,
+			sub: at ? `${lead.title}, up to S${at.season}E${at.episode}` : lead.title,
 			subject: lead,
 			compact: true,
 		});
@@ -1880,7 +1880,7 @@ export class ReelView extends ItemView {
 			paintHero(this.plugin, this.bodyEl, {
 				label: this.diaryYear ? String(this.diaryYear) : "Diary",
 				title: `${rows.length} viewing${rows.length === 1 ? "" : "s"}`,
-				sub: `Most recently — ${newest.entry.title}`,
+				sub: `Most recently: ${newest.entry.title}`,
 				subject: newest.entry,
 				compact: true,
 			});

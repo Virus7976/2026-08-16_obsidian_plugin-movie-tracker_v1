@@ -94,7 +94,7 @@ export function traktComplaint(payload: PublishPayload): string | null {
 	if (!body) return "There's nothing written to post.";
 	const words = wordCount(body);
 	if (words < TRAKT_MIN_WORDS) {
-		return `Trakt needs at least ${TRAKT_MIN_WORDS} words — this is ${words}.`;
+		return `Trakt needs at least ${TRAKT_MIN_WORDS} words. This has ${words}.`;
 	}
 	if (!payload.entry.tmdbId) {
 		return "This note has no TMDB id, so Trakt can't tell which title it's about.";

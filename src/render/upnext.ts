@@ -175,7 +175,7 @@ class UpNextPainter {
 				icon: "tv",
 				title: bare ? "No series yet" : "Nothing part-watched",
 				body: bare
-					? "Add a series and this becomes the screen you open every night — one row per show, one tap to tick the next episode."
+					? "Add a series to see it here. One row per show, one tap ticks the next episode."
 					: "Every series you have is either finished or not started. Tick an episode and it appears here.",
 				actions: [
 					{

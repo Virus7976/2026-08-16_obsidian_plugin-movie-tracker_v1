@@ -55,10 +55,10 @@ export interface PublishOutcome {
  * disagree with the app.
  */
 export const BLOCKERS = {
-	traktApp: "No Trakt application yet — tap to set up.",
-	traktSignIn: "Not signed in to Trakt — tap to sign in.",
-	mastodonHost: "No Mastodon server set — tap to set up.",
-	mastodonToken: "No Mastodon access token — tap to set up.",
+	traktApp: "No Trakt application yet. Tap to set up.",
+	traktSignIn: "Not signed in to Trakt. Tap to sign in.",
+	mastodonHost: "No Mastodon server set. Tap to set up.",
+	mastodonToken: "No Mastodon access token. Tap to set up.",
 } as const;
 
 export class PublishService {

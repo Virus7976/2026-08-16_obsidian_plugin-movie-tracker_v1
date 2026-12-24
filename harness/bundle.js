@@ -614,6 +614,52 @@
     }
   };
 
+  // src/util/tagRank.ts
+  function tagScore(name, query) {
+    const n2 = name.toLowerCase();
+    const q = query.trim().toLowerCase();
+    if (!q)
+      return 0;
+    if (n2 === q)
+      return 1e3;
+    if (n2.startsWith(q))
+      return 800;
+    const at = n2.indexOf(q);
+    if (at > 0 && /[\s\-_/]/.test(n2[at - 1]))
+      return 600;
+    if (at > 0)
+      return 400;
+    let i = 0;
+    let first = -1;
+    let last = -1;
+    for (let j = 0; j < n2.length && i < q.length; j++) {
+      if (n2[j] === q[i]) {
+        if (first < 0)
+          first = j;
+        last = j;
+        i++;
+      }
+    }
+    if (i < q.length)
+      return null;
+    const spread = last - first + 1 - q.length;
+    return Math.max(1, 200 - spread * 10 - first);
+  }
+  function rankTags(tags, query) {
+    const scored = [];
+    for (const t of tags) {
+      const s = tagScore(t.name, query);
+      if (s != null)
+        scored.push({ t, s });
+    }
+    scored.sort((a, b) => b.s - a.s || b.t.count - a.t.count || a.t.name.localeCompare(b.t.name));
+    return scored.map((x) => x.t);
+  }
+  function exactTag(tags, query) {
+    const q = query.trim().toLowerCase();
+    return q ? tags.find((t) => t.name.toLowerCase() === q) : void 0;
+  }
+
   // src/ui/listPicker.ts
   var ListPicker = class extends Modal {
     constructor(app3, plugin3, entry, file) {
@@ -630,48 +676,93 @@
         modalEl.addClass("reel-sheet");
       contentEl.createEl("h3", { cls: "reel-log-title", text: "Tags and lists" });
       contentEl.createDiv({ cls: "reel-log-sub", text: this.entry.title });
-      const chipRow = contentEl.createDiv({ cls: "reel-flag-row" });
-      const known = /* @__PURE__ */ new Set([...this.plugin.library.lists(), ...this.selected]);
-      const addChip = (name) => {
-        const chip = chipRow.createEl("button", { cls: "reel-chip", text: name });
-        const paint = () => chip.toggleClass("is-active", this.selected.has(name));
-        chip.addEventListener("click", () => {
-          if (this.selected.has(name))
-            this.selected.delete(name);
-          else
-            this.selected.add(name);
-          paint();
-        });
-        paint();
-      };
-      [...known].sort().forEach(addChip);
-      if (!known.size)
-        contentEl.createDiv({ cls: "reel-dim", text: "No tags yet \u2014 create one below." });
-      const newRow = contentEl.createDiv({ cls: "reel-field" });
-      newRow.createDiv({ cls: "reel-field-label", text: "New tag or list" });
-      const input = newRow.createEl("input", {
+      const counts = this.plugin.library.listCounts();
+      const tags = [];
+      const known = /* @__PURE__ */ new Set([...counts.keys(), ...this.selected]);
+      for (const name of known)
+        tags.push({ name, count: counts.get(name) ?? 0 });
+      const wrap = contentEl.createDiv({ cls: "search-input-container" });
+      const input = wrap.createEl("input", {
         cls: "reel-input",
-        attr: { type: "text", placeholder: "e.g. Halloween 2026", enterkeyhint: "done" }
+        attr: {
+          type: "search",
+          placeholder: tags.length ? "Find or create a tag" : "Name a new tag, e.g. Halloween 2026",
+          enterkeyhint: "done",
+          "aria-label": "Find or create a tag"
+        }
       });
-      const create = () => {
-        const name = input.value.trim();
-        if (!name || this.selected.has(name))
-          return;
-        this.selected.add(name);
-        addChip(name);
-        input.value = "";
+      const picked = contentEl.createDiv({ cls: "reel-dim" });
+      const chipRow = contentEl.createDiv({ cls: "reel-flag-row" });
+      const hint = contentEl.createDiv({ cls: "reel-dim" });
+      const paintPicked = () => {
+        const names = [...this.selected].sort((a, b) => a.localeCompare(b));
+        picked.setText(names.length ? `On this title: ${names.join(", ")}` : "No tags on this title yet.");
       };
+      const toggle2 = (name) => {
+        if (this.selected.has(name))
+          this.selected.delete(name);
+        else
+          this.selected.add(name);
+      };
+      const create = (raw) => {
+        const name = raw.trim();
+        if (!name)
+          return false;
+        const hit = exactTag(tags, name);
+        if (hit) {
+          this.selected.add(hit.name);
+        } else {
+          tags.push({ name, count: 0 });
+          this.selected.add(name);
+        }
+        return true;
+      };
+      const paint = () => {
+        chipRow.empty();
+        const query = input.value;
+        const shown2 = rankTags(tags, query);
+        for (const t of shown2) {
+          const chip = chipRow.createEl("button", { cls: "reel-chip", attr: { type: "button" } });
+          chip.createSpan({ text: t.name });
+          if (t.count)
+            chip.createSpan({ cls: "reel-chip-count", text: String(t.count) });
+          const on = this.selected.has(t.name);
+          chip.toggleClass("is-active", on);
+          chip.setAttr("aria-pressed", on ? "true" : "false");
+          chip.addEventListener("click", () => {
+            toggle2(t.name);
+            const now = this.selected.has(t.name);
+            chip.toggleClass("is-active", now);
+            chip.setAttr("aria-pressed", now ? "true" : "false");
+            paintPicked();
+          });
+        }
+        const q = query.trim();
+        if (!tags.length && !q)
+          hint.setText("No tags yet. Type a name and press Enter to make one.");
+        else if (q && !exactTag(tags, q)) {
+          hint.setText(shown2.length ? `Press Enter to make a new tag "${q}".` : `No tag matches. Press Enter to make "${q}".`);
+        } else
+          hint.setText("");
+        hint.toggle(hint.getText() !== "");
+      };
+      input.addEventListener("input", paint);
       input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          create();
+        if (e.key !== "Enter")
+          return;
+        e.preventDefault();
+        if (create(input.value)) {
+          input.value = "";
+          paint();
+          paintPicked();
         }
       });
       const actions = contentEl.createDiv({ cls: "reel-log-actions" });
       actions.createEl("button", { cls: "reel-btn", text: "Cancel" }).addEventListener("click", () => this.close());
       const save = actions.createEl("button", { cls: "reel-btn mod-cta", text: "Save" });
       save.addEventListener("click", async () => {
-        create();
+        if (!rankTags(tags, input.value).length)
+          create(input.value);
         try {
           await this.plugin.notes.setLists(this.file, [...this.selected]);
           this.plugin.undo.offer("Lists updated");
@@ -680,6 +771,10 @@
         }
         this.close();
       });
+      paint();
+      paintPicked();
+      if (!Platform.isPhone)
+        window.setTimeout(() => input.focus(), 0);
     }
     onClose() {
       this.contentEl.empty();
@@ -823,7 +918,7 @@ ${body}
       return "There's nothing written to post.";
     const words = wordCount(body);
     if (words < TRAKT_MIN_WORDS) {
-      return `Trakt needs at least ${TRAKT_MIN_WORDS} words \u2014 this is ${words}.`;
+      return `Trakt needs at least ${TRAKT_MIN_WORDS} words. This has ${words}.`;
     }
     if (!payload.entry.tmdbId) {
       return "This note has no TMDB id, so Trakt can't tell which title it's about.";
@@ -848,7 +943,7 @@ ${body}
     {
       id: "tmdb",
       name: "TMDB",
-      gives: "Everything. Posters, cast, runtimes, episode lists \u2014 Reel cannot add a title without it.",
+      gives: "Everything. Posters, cast, runtimes, episode lists. Reel cannot add a title without it.",
       essential: true,
       effort: "2 minutes, free",
       sends: "The title you search for, or its TMDB id. Nothing about your library.",
@@ -859,15 +954,15 @@ ${body}
           url: "https://www.themoviedb.org/signup"
         },
         {
-          text: "Open your API settings and request a key. Pick \u201CDeveloper\u201D, and answer the form \u2014 any personal or hobby use is fine.",
+          text: "Open your API settings and request a key. Pick \u201CDeveloper\u201D and fill in the form. Personal or hobby use is fine.",
           url: "https://www.themoviedb.org/settings/api"
         },
         {
-          text: "Copy the API Read Access Token \u2014 the long one starting eyJ, not the short v3 key.",
+          text: "Copy the API Read Access Token. It's the long one starting eyJ, not the short v3 key.",
           note: "The token travels in a request header; the v3 key has to go in the URL, and URLs end up in logs. Reel accepts either, but this one is safer."
         },
         {
-          text: "Paste it below and press Save. You'll be asked for a passphrase \u2014 that encrypts the key inside your vault.",
+          text: "Paste it below and press Save. You'll be asked for a passphrase, which encrypts the key inside your vault.",
           key: "tmdb"
         }
       ]
@@ -887,7 +982,7 @@ ${body}
         },
         {
           text: "Check your email and click the activation link. The key does not work until you do.",
-          note: "This one catches people out \u2014 the key arrives before it is active."
+          note: "This one catches people out. The key arrives before it is active."
         },
         { text: "Paste the key below and press Save.", key: "omdb" }
       ]
@@ -897,12 +992,12 @@ ${body}
       name: "DoesTheDogDie",
       gives: "Content warnings voted on per topic, so you can tell one upsetting scene from a film full of them.",
       essential: false,
-      effort: "A few minutes, free \u2014 they approve by hand",
+      effort: "A few minutes, free. They approve by hand",
       sends: "A film's title and year.",
       keys: ["dtdd"],
       steps: [
         {
-          text: "Request an API key. Say what it's for \u2014 a personal Obsidian film tracker is a fine answer.",
+          text: "Request an API key. Say what it's for. A personal Obsidian film tracker is a fine answer.",
           url: "https://www.doesthedogdie.com/api"
         },
         {
@@ -915,10 +1010,10 @@ ${body}
     {
       id: "openrouter",
       name: "OpenRouter",
-      gives: "Ask \u2014 describe what you feel like watching and Reel finds it in your own library.",
+      gives: "Ask: describe what you feel like watching and Reel finds it in your own library.",
       essential: false,
       effort: "2 minutes, and you pay per question",
-      sends: "Your question, plus a shortlist of titles from your library \u2014 names, years, genres, runtimes and your ratings. Never your reviews, your watch dates or your file paths.",
+      sends: "Your question, plus a shortlist of titles from your library: names, years, genres, runtimes and your ratings. Never your reviews, your watch dates or your file paths.",
       keys: ["openrouter"],
       steps: [
         { text: "Create an OpenRouter account.", url: "https://openrouter.ai/" },
@@ -942,7 +1037,7 @@ ${body}
       steps: [
         { text: "Create a Trakt account, if you don't have one.", url: "https://trakt.tv/auth/join" },
         {
-          text: "Create an application. Any name will do \u2014 it is yours and nobody else sees it.",
+          text: "Create an application. Any name will do. Only you see it.",
           url: "https://trakt.tv/oauth/applications/new",
           note: "Reel asks you to register your own rather than shipping one, because Trakt's sign-in needs a client secret, and a secret compiled into an open-source plugin is printed in the repository for anyone to read."
         },
@@ -956,7 +1051,7 @@ ${body}
           key: "traktApp"
         },
         {
-          text: "Press Sign in. Trakt shows a short code \u2014 type it on any device, and Reel waits for you.",
+          text: "Press Sign in. Trakt shows a short code. Type it on any device and Reel waits for you.",
           key: "trakt",
           note: "No redirect back to the app is needed, which is what makes this work on a phone at all."
         }
@@ -972,7 +1067,7 @@ ${body}
       keys: ["mastodon"],
       steps: [
         {
-          text: "Open your instance's development settings \u2014 that's your own server, e.g. mastodon.social/settings/applications.",
+          text: "Open your instance's development settings on your own server, e.g. mastodon.social/settings/applications.",
           note: "Reel needs the server you post from; there is no central Mastodon."
         },
         { text: "Create a new application. Any name and website will do." },
@@ -1078,12 +1173,12 @@ ${body}
       return { text: "Not checked yet", tone: "info" };
     const when = ago(rec.at, now);
     if (!rec.ok)
-      return { text: `Failed ${when}${rec.error ? ` \u2014 ${rec.error}` : ""}`, tone: "warn" };
+      return { text: `Failed ${when}${rec.error ? `: ${rec.error}` : ""}`, tone: "warn" };
     if (rec.proves)
       return { text: `Checked ${when}. ${rec.proves}${extra(rec, false)}`, tone: "info" };
     if (now - rec.at > STALE_AFTER)
       return { text: `Worked ${when}${extra(rec)}`, tone: "info" };
-    return { text: `Working \u2014 checked ${when}${extra(rec)}`, tone: "ok" };
+    return { text: `Working, checked ${when}${extra(rec)}`, tone: "ok" };
   }
   var SOON = 7 * 24 * 60 * 60 * 1e3;
   function traktState(hasToken, expires, now) {
@@ -1099,17 +1194,17 @@ ${body}
   }
   function describeTrakt(state, now, rec) {
     if (rec && !rec.ok && state.kind !== "out") {
-      return { text: `Token refused ${ago(rec.at, now)} \u2014 sign in again`, tone: "warn" };
+      return { text: `Token refused ${ago(rec.at, now)}. Sign in again`, tone: "warn" };
     }
     switch (state.kind) {
       case "out":
         return { text: "Not signed in", tone: "info" };
       case "unknown":
-        return { text: "Signed in \u2014 Reel cannot tell when this expires", tone: "info" };
+        return { text: "Signed in. Expiry date unknown", tone: "info" };
       case "expired":
-        return { text: `Session expired ${ago(state.expires, now)} \u2014 sign in again`, tone: "warn" };
+        return { text: `Session expired ${ago(state.expires, now)}. Sign in again`, tone: "warn" };
       case "soon":
-        return { text: `Signed in \u2014 renews automatically this week${checked(rec, now)}`, tone: "ok" };
+        return { text: `Signed in, renews automatically this week${checked(rec, now)}`, tone: "ok" };
       case "in":
         return { text: `Signed in${checked(rec, now)}`, tone: "ok" };
     }
@@ -1125,7 +1220,7 @@ ${body}
       return null;
     const rec = inputs.records[id];
     if (!rec && inputs.locked && NEEDS_KEY_TO_CHECK.includes(id)) {
-      return { text: "Keys are locked \u2014 unlock to check", tone: "info" };
+      return { text: "Keys are locked. Unlock to check", tone: "info" };
     }
     return describeHealth(rec, true, now);
   }
@@ -1272,7 +1367,7 @@ ${body}
       const code = steps.createEl("button", { cls: "reel-trakt-code", text: device.userCode });
       code.setAttr("aria-label", `Code ${device.userCode.split("").join(" ")}. Tap to copy.`);
       code.addEventListener("click", () => {
-        navigator.clipboard?.writeText(device.userCode).then(() => new Notice("Reel: code copied.")).catch(() => new Notice("Reel: couldn't copy \u2014 type it from the screen."));
+        navigator.clipboard?.writeText(device.userCode).then(() => new Notice("Reel: code copied.")).catch(() => new Notice("Reel: couldn't copy. Type it from the screen."));
       });
       const status = contentEl.createDiv({ cls: "reel-trakt-status" });
       status.createDiv({ cls: "reel-ask-spinner" });
@@ -1306,7 +1401,7 @@ ${body}
         if (token) {
           const saved = await this.plugin.publish.storeToken(JSON.stringify(token));
           if (!saved) {
-            this.fail("Signed in, but the token wasn't saved \u2014 the passphrase prompt was cancelled.");
+            this.fail("Signed in, but the token wasn't saved. The passphrase prompt was cancelled.");
             return;
           }
           this.succeed();
@@ -1377,7 +1472,7 @@ ${body}
     const store = ctx.plugin.credentials;
     let input = null;
     const setting = new Setting(el).setName(label).setDesc(desc).addText((t) => {
-      t.setPlaceholder(store.has(name) ? "Saved \u2014 paste to replace" : "Paste key, then Save");
+      t.setPlaceholder(store.has(name) ? "Saved. Paste to replace" : "Paste key, then Save");
       t.inputEl.type = "password";
       t.inputEl.autocomplete = "off";
       t.inputEl.spellcheck = false;
@@ -1481,7 +1576,7 @@ ${body}
     const hasApp = ctx.plugin.credentials.has("traktApp");
     const signedIn = ctx.plugin.credentials.has("trakt");
     new Setting(el).setName(signedIn ? "Signed in to Trakt" : "Sign in to Trakt").setDesc(
-      hasApp ? "Trakt shows a short code. Type it on any device \u2014 Reel waits." : "Save the application above first; the sign-in needs it."
+      hasApp ? "Trakt shows a short code. Type it on any device. Reel waits." : "Save the application above first; the sign-in needs it."
     ).addButton((b) => {
       b.setButtonText(signedIn ? "Sign in again" : "Sign in");
       if (!signedIn)
@@ -1799,7 +1894,7 @@ ${body}
       const list2 = root.createEl("ol", { cls: failed ? "reel-setup-steps" : "reel-setup-steps is-collapsed" });
       const label = () => {
         const shown2 = !list2.classList.contains("is-collapsed");
-        toggle2.setText(shown2 ? "Hide the steps" : `All ${total} steps done \u2014 show them`);
+        toggle2.setText(shown2 ? "Hide the steps" : `All ${total} steps done. Show them`);
         toggle2.setAttr("aria-expanded", String(shown2));
       };
       toggle2.addEventListener("click", () => {
@@ -1867,7 +1962,7 @@ ${body}
         navigator.clipboard?.writeText(value).then(() => {
           new Notice("Reel: copied.");
           btn.addClass("is-copied");
-        }).catch(() => new Notice("Reel: couldn't copy \u2014 type it from the screen."));
+        }).catch(() => new Notice("Reel: couldn't copy. Type it from the screen."));
       });
     }
     renderFoot(root) {
@@ -2068,7 +2163,7 @@ ${body}
           if (composed.truncated) {
             box.createDiv({
               cls: "reel-publish-warn",
-              text: "Too long for this instance \u2014 the post is cut where you see the ellipsis. The full review stays in your vault."
+              text: "Too long for this instance. The post is cut where you see the ellipsis. The full review stays in your vault."
             });
           }
           if (id === "trakt" && wordCount(this.opts.text) > TRAKT_REVIEW_WORDS) {
@@ -2500,7 +2595,7 @@ ${body}
             cls: `reel-yours-publish clickable-icon${gone ? " is-published" : ""}`,
             attr: {
               type: "button",
-              "aria-label": gone ? "Published \u2014 publish again" : "Publish this review"
+              "aria-label": gone ? "Published. Publish again" : "Publish this review"
             }
           });
           setIcon(send, gone ? "check-circle-2" : "send");
@@ -2662,7 +2757,7 @@ ${body}
         this.onSaved();
         this.close();
       } catch (e) {
-        new Notice(`Reel could not save that review \u2014 ${redact(e)}`);
+        new Notice(`Reel could not save that review. ${redact(e)}`);
         button.disabled = false;
         button.setText("Save");
         this.saving = false;
@@ -2702,9 +2797,9 @@ ${body}
       contentEl.createEl("h3", { cls: "reel-log-title", text: title });
       const sub = contentEl.createDiv({ cls: "reel-log-sub" });
       if (isTv)
-        sub.setText(isNew ? "Adding a series \u2014 track episodes from its note." : "Series");
+        sub.setText(isNew ? "Adding a series. Track episodes from its note." : "Series");
       else if (rewatchCount > 0)
-        sub.setText(`Rewatch \u2014 ${rewatchCount} previous viewing${rewatchCount === 1 ? "" : "s"}`);
+        sub.setText(`Rewatch \xB7 ${rewatchCount} previous viewing${rewatchCount === 1 ? "" : "s"}`);
       else
         sub.setText("First viewing");
       const modeRow = contentEl.createDiv({ cls: "reel-seg" });
@@ -2780,7 +2875,7 @@ ${body}
       const paintHeart = () => {
         heart.toggleClass("is-on", this.liked);
         heart.setAttr("aria-pressed", String(this.liked));
-        heart.setAttr("aria-label", this.liked ? "Liked \u2014 tap to unlike" : "Not liked \u2014 tap to like");
+        heart.setAttr("aria-label", this.liked ? "Liked. Tap to unlike" : "Not liked. Tap to like");
         glyph.setText(this.liked ? "\u2665" : "\u2661");
         word.setText(this.liked ? "Liked" : "Like");
       };
@@ -4002,7 +4097,7 @@ ${body}
       paintHero(plugin3, el, {
         label: opts.year ? String(opts.year) : "All time",
         title: `${watched.length} ${watched.length === 1 ? "film" : "films"}${shows.length ? ` \xB7 ${shows.length} series` : ""}`,
-        sub: `Most recently \u2014 ${heroFor.title}`,
+        sub: `Most recently: ${heroFor.title}`,
         subject: heroFor
       });
     }
@@ -4039,7 +4134,7 @@ ${body}
       if (all2.length > CAP2) {
         found.createDiv({
           cls: "reel-found-more",
-          text: `and ${all2.length - CAP2} more \u2014 the numbers below count all ${all2.length}.`
+          text: `and ${all2.length - CAP2} more. The numbers below count all ${all2.length}.`
         });
       }
     }
@@ -4055,7 +4150,7 @@ ${body}
       if (wash) {
         t.addClass("has-wash");
         t.createDiv({ cls: "reel-tile-wash" }).setCssProps({ "--reel-wash": `url("${wash}")` });
-        t.setAttr("title", `${label} \u2014 ${art?.title ?? ""}`.trim());
+        t.setAttr("title", `${label}: ${art?.title ?? ""}`.trim());
       }
       t.createDiv({ cls: "reel-tile-value", text: value });
       t.createDiv({ cls: "reel-tile-label", text: label });
@@ -4082,7 +4177,7 @@ ${body}
       t.addClass("is-clickable");
       t.setAttr("role", "button");
       t.setAttr("tabindex", "0");
-      t.setAttr("aria-label", `${label} \u2014 ${value}. Show them.`);
+      t.setAttr("aria-label", `${label}: ${value}. Show them.`);
       t.addEventListener("click", go);
       t.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") {
@@ -4196,19 +4291,19 @@ ${body}
     const mostRewatched = seen.filter((e) => e.watched.length > 1).sort((a, b) => b.watched.length - a.watched.length)[0];
     const facts = [];
     if (topRated.length) {
-      facts.push({ label: "Highest rated", value: `${topRated[0].title} \u2014 ${topRated[0].rating}\u2605`, entry: topRated[0] });
+      facts.push({ label: "Highest rated", value: `${topRated[0].title} \xB7 ${topRated[0].rating}\u2605`, entry: topRated[0] });
     }
     if (topRated.length > 1) {
       const worst = topRated[topRated.length - 1];
-      facts.push({ label: "Lowest rated", value: `${worst.title} \u2014 ${worst.rating}\u2605`, entry: worst });
+      facts.push({ label: "Lowest rated", value: `${worst.title} \xB7 ${worst.rating}\u2605`, entry: worst });
     }
     if (longest) {
-      facts.push({ label: "Longest", value: `${longest.title} \u2014 ${formatMinutes(longest.runtime ?? 0)}`, entry: longest });
+      facts.push({ label: "Longest", value: `${longest.title} \xB7 ${formatMinutes(longest.runtime ?? 0)}`, entry: longest });
     }
     if (mostRewatched) {
       facts.push({
         label: "Most rewatched",
-        value: `${mostRewatched.title} \u2014 ${mostRewatched.watched.length}\xD7`,
+        value: `${mostRewatched.title} \xB7 ${mostRewatched.watched.length}\xD7`,
         entry: mostRewatched
       });
     }
@@ -4348,7 +4443,7 @@ ${body}
     }
     if (seenShows.length) {
       tally(charts, "Top creators", seenShows, (e) => e.creators.map(unlink), void 0, void 0, plugin3);
-      tally(charts, "Top actors \u2014 TV", seenShows, (e) => e.cast.map(unlink), void 0, void 0, plugin3, true);
+      tally(charts, "Top actors in TV", seenShows, (e) => e.cast.map(unlink), void 0, void 0, plugin3, true);
     }
     tally(charts, "Genres", seenAll, (e) => e.genres, 10, void 0, plugin3);
     ratedBy(charts, "Genres you rate highest", seenFilms, (e) => e.genres, 3, plugin3);
@@ -4452,7 +4547,7 @@ ${body}
       n: c.films + c.shows,
       note: `${c.films} film${c.films === 1 ? "" : "s"} \xB7 ${c.shows} series`
     })).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label)).slice(0, 12);
-    bars(el, "Streaming on \u2014 whole library", data, "", plugin3);
+    bars(el, "Streaming on, whole library", data, "", plugin3);
   }
   function bars(el, title, data, suffix = "", plugin3) {
     if (!data.length)
@@ -4505,7 +4600,7 @@ ${body}
         attachOpinion(shot, opinionOf(plugin3, faces?.get(d.face)));
       }
       const label = head.createDiv({ cls: "reel-chart-label", text: d.label });
-      label.setAttr("title", d.note ? `${d.label} \u2014 ${d.note}` : d.label);
+      label.setAttr("title", d.note ? `${d.label}: ${d.note}` : d.label);
       if (d.note)
         label.createDiv({ cls: "reel-chart-sub", text: d.note });
       head.createDiv({ cls: "reel-chart-value", text: `${d.n}${suffix}` });
@@ -4538,7 +4633,7 @@ ${body}
         const matches = plugin3.visible(plugin3.library.all()).filter(
           (e) => [e.title, ...e.genres ?? [], ...e.director ?? [], ...e.cast ?? [], ...e.creators ?? []].filter(Boolean).some((v) => String(v).toLowerCase().includes(term))
         );
-        const open2 = d.go ?? (matches.length ? () => new TitlesSheet(plugin3, d.label, matches, `${title} \u2014 ${d.n}`).open() : () => void plugin3.openViewWithSearch(d.search ?? d.label, "stats"));
+        const open2 = d.go ?? (matches.length ? () => new TitlesSheet(plugin3, d.label, matches, `${title} \xB7 ${d.n}`).open() : () => void plugin3.openViewWithSearch(d.search ?? d.label, "stats"));
         row.addEventListener("click", open2);
         row.addEventListener("keydown", (ev) => {
           if (ev.key === "Enter" || ev.key === " ") {
@@ -4692,7 +4787,7 @@ ${body}
           continue;
         const level = Math.min(4, Math.ceil(hits.length / peak * 4));
         cell.addClass(`is-l${level}`);
-        cell.setAttr("title", `${prettyDate(key)} \u2014 ${hits.length} ${hits.length === 1 ? "film" : "films"}`);
+        cell.setAttr("title", `${prettyDate(key)}: ${hits.length} ${hits.length === 1 ? "film" : "films"}`);
         cell.setAttr("role", "button");
         cell.setAttr("tabindex", "0");
         cell.setAttr("aria-label", `${prettyDate(key)}, ${hits.length} watched`);
@@ -4966,7 +5061,7 @@ ${body}
       contentEl.addClass("reel-season");
       paintWash(contentEl, this.plugin.posters.displayUrl(this.entry));
       const head = contentEl.createDiv({ cls: "reel-season-head" });
-      head.createEl("h3", { text: `${this.entry.title} \u2014 Season ${this.season}` });
+      head.createEl("h3", { text: `${this.entry.title} \xB7 Season ${this.season}` });
       const counter = head.createDiv({ cls: "reel-season-count" });
       const seasonRow = contentEl.createDiv({ cls: "reel-field reel-field-inline" });
       seasonRow.createDiv({ cls: "reel-field-label", text: "Season rating" });
@@ -5264,7 +5359,7 @@ ${body}
         renderEmpty(el, {
           icon: "tv",
           title: bare ? "No series yet" : "Nothing part-watched",
-          body: bare ? "Add a series and this becomes the screen you open every night \u2014 one row per show, one tap to tick the next episode." : "Every series you have is either finished or not started. Tick an episode and it appears here.",
+          body: bare ? "Add a series to see it here. One row per show, one tap ticks the next episode." : "Every series you have is either finished or not started. Tick an episode and it appears here.",
           actions: [
             {
               label: bare ? "Find a series" : "Add a series",
@@ -5815,17 +5910,19 @@ ${body}
     }
     const quoted = body.map((l) => l ? `> ${l}` : ">");
     if (opts.style === "callout")
-      return [`> [!quote] ${credit}, ${at}`, ...quoted].join("\n");
-    return [...quoted, `> \u2014 ${credit}, ${at}`].join("\n");
+      return [`> [!quote] ${credit} \xB7 ${at}`, ...quoted].join("\n");
+    return [...quoted, ">", `> ${credit}, ${at}`].join("\n");
   }
-  function placeAtCursor(text2, style, before, after) {
+  function placeAtCursor(text2, style, before, after, prev = "") {
     if (style === "inline") {
       const pad = before && !/\s$/.test(before) ? " " : "";
-      return pad + text2;
+      const tail = after && !/^[\s.,;:!?)\]]/.test(after) ? " " : "";
+      const out2 = pad + text2 + tail;
+      return { text: out2, cursor: pad.length + text2.length + tail.length };
     }
-    const lead = before.trim() ? "\n\n" : "";
-    const tail = after.trim() ? "\n\n" : "\n";
-    return lead + text2 + tail;
+    const lead = before.trim() ? "\n\n" : prev.trim() ? "\n" : "";
+    const out = lead + text2.replace(/\s+$/, "") + "\n\n";
+    return { text: out, cursor: out.length };
   }
   function fold(s) {
     return s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019]/g, "'");
@@ -6018,6 +6115,44 @@ ${body}
     return `obsidian://reel?${p.toString().replace(/\+/g, "%20")}`;
   }
 
+  // src/util/safeSpot.ts
+  var FENCE = /^(?:\s*>)*\s{0,3}(`{3,}|~{3,})/;
+  function frontmatterEnd(lines) {
+    if (!lines.length || !/^---\s*$/.test(lines[0]))
+      return -1;
+    for (let i = 1; i < lines.length; i++)
+      if (/^(---|\.\.\.)\s*$/.test(lines[i]))
+        return i;
+    return -1;
+  }
+  function safeSpot(lines, line) {
+    if (!lines.length)
+      return null;
+    const last = lines.length - 1;
+    const end = { line: last, ch: lines[last].length };
+    const fm = frontmatterEnd(lines);
+    if (fm >= 0 && line <= fm)
+      return end;
+    let open2 = -1;
+    let mark = "";
+    for (let i = fm + 1; i < lines.length; i++) {
+      const m = FENCE.exec(lines[i]);
+      if (open2 < 0) {
+        if (i > line)
+          return null;
+        if (m) {
+          open2 = i;
+          mark = m[1];
+        }
+      } else if (m && m[1][0] === mark[0] && m[1].length >= mark.length && !lines[i].replace(FENCE, "").trim()) {
+        if (line <= i)
+          return { line: i, ch: lines[i].length };
+        open2 = -1;
+      }
+    }
+    return open2 >= 0 && line >= open2 ? end : null;
+  }
+
   // src/ui/quotePicker.ts
   function citeFilmOf(plugin3, src) {
     const vault = plugin3.app.vault.getName();
@@ -6043,11 +6178,17 @@ ${body}
   }
   function insertCitation(plugin3, editor, file, q, src, style, withNotes = false) {
     const text2 = citationFor(plugin3, q, src, file?.path ?? "", style, withNotes);
-    const from = editor.getCursor("from");
     const to = editor.getCursor("to");
-    const before = editor.getLine(from.line).slice(0, from.ch);
-    const after = editor.getLine(to.line).slice(to.ch);
-    editor.replaceSelection(placeAtCursor(text2, style, before, after));
+    const lines = [];
+    for (let i = 0; i < editor.lineCount(); i++)
+      lines.push(editor.getLine(i));
+    const spot = safeSpot(lines, to.line);
+    const at = spot ?? to;
+    const line = editor.getLine(at.line);
+    const prev = at.line > 0 ? editor.getLine(at.line - 1) : "";
+    const put = placeAtCursor(text2, spot && style === "inline" ? "quote" : style, line.slice(0, at.ch), line.slice(at.ch), prev);
+    editor.replaceRange(put.text, at);
+    editor.setCursor(editor.offsetToPos(editor.posToOffset(at) + put.cursor));
     editor.focus();
   }
   function quoteRows(plugin3, sources) {
@@ -6637,7 +6778,7 @@ ${body}
         const liked = !!this.plugin.settings.people[key]?.liked;
         heart.toggleClass("is-on", liked);
         heart.setAttr("aria-pressed", String(liked));
-        heart.setAttr("aria-label", liked ? `${person.name} \u2014 liked` : `Like ${person.name}`);
+        heart.setAttr("aria-label", liked ? `${person.name}, liked` : `Like ${person.name}`);
         glyph.setText(liked ? "\u2665" : "\u2661");
         word.setText(liked ? "Liked" : "Like");
       };
@@ -6670,11 +6811,11 @@ ${body}
       const roles = credits.filter((c) => !isAppearance(c));
       const appearances = credits.filter(isAppearance);
       const lead = roles.length ? roles : appearances;
-      this.renderGrid(person, lead, `Known for \u2014 ${lead.length} titles`);
+      this.renderGrid(person, lead, `Known for \xB7 ${lead.length} titles`);
       if (roles.length && appearances.length) {
         const fold2 = this.contentEl.createEl("button", {
           cls: "reel-person-fold",
-          text: `As themselves \u2014 ${appearances.length} appearances`
+          text: `As themselves \xB7 ${appearances.length} appearances`
         });
         fold2.addEventListener("click", () => {
           fold2.remove();
@@ -6983,7 +7124,7 @@ ${body}
       const c = list2.createDiv({ cls: "reel-related-card" });
       c.setAttr("role", "button");
       c.setAttr("tabindex", "0");
-      c.setAttr("aria-label", `${title} \u2014 see details`);
+      c.setAttr("aria-label", `Details for ${title}`);
       const poster2 = c.createDiv({ cls: "reel-related-poster" });
       plugin3.posters.attach(poster2, { posterUrl: plugin3.tmdb.posterUrl(r.poster_path, "w342") ?? void 0, title });
       c.createDiv({ cls: "reel-related-title", text: title });
@@ -7761,7 +7902,7 @@ ${body}
         const row = list2.createDiv({ cls: "reel-person" });
         row.setAttr("role", "button");
         row.setAttr("tabindex", "0");
-        row.setAttr("aria-label", `${p.name} \u2014 open their filmography`);
+        row.setAttr("aria-label", `${p.name}. Open their filmography`);
         const shot = row.createDiv({ cls: "reel-person-shot" });
         const src = this.plugin.tmdb.posterUrl(p.profile_path, "w185");
         if (src) {
@@ -8093,7 +8234,7 @@ ${body}
         box.createDiv({ cls: "reel-facet-label", text: "Reported by viewers" });
         box.createDiv({
           cls: "reel-dim",
-          text: "Topics a majority of DoesTheDogDie voters confirmed. Not severity-rated \u2014 IMDb's guide below grades them."
+          text: "Topics a majority of DoesTheDogDie voters confirmed. Not severity-rated. IMDb's guide below grades them."
         });
         for (const topic of e.contentTopics.slice(0, 40)) {
           const row = box.createDiv({ cls: "reel-content-row" });
@@ -8316,7 +8457,7 @@ ${body}
       if (isTv && epAvg != null) {
         ratingBox.createDiv({
           cls: "reel-hint",
-          text: `Episode average ${epAvg.toFixed(1)} \u2014 set automatically until you rate the series yourself.`
+          text: `Episode average ${epAvg.toFixed(1)}. Used until you rate the series yourself.`
         });
       }
       const likeBox = box.createDiv({ cls: "reel-control" });
@@ -8414,7 +8555,7 @@ ${body}
           if (!file)
             return;
           await this.plugin.notes.restartSeries(file, e.rating);
-          this.plugin.undo.offer("Progress reset \u2014 previous run recorded");
+          this.plugin.undo.offer("Progress reset. Previous run kept");
         });
       }
       act("Lists", false, () => {
@@ -8449,8 +8590,11 @@ ${body}
           if (!file)
             return;
           try {
+            const path = file.path;
+            const content = await this.plugin.app.vault.read(file);
             await this.plugin.app.fileManager.trashFile(file);
-            new Notice(`${e.title} moved to trash`);
+            this.plugin.undo.recordRemoval(path, content, `removing ${e.title}`);
+            this.plugin.undo.offer(`${e.title} moved to trash`);
             this.onBack();
           } catch (err) {
             new Notice(`Reel: ${redact(err)}`);
@@ -8814,7 +8958,7 @@ ${body}
         return;
       }
       const wrap = slot.createDiv({ cls: "reel-panel reel-written" });
-      wrap.createDiv({ cls: "reel-panel-title", text: `What you wrote \u2014 ${pieces.length}` });
+      wrap.createDiv({ cls: "reel-panel-title", text: `What you wrote \xB7 ${pieces.length}` });
       const holder = new Component();
       holder.load();
       for (const p of pieces) {
@@ -8844,7 +8988,7 @@ ${body}
       if (!e.watched.length)
         return;
       const wrap = main.createDiv({ cls: "reel-panel" });
-      wrap.createDiv({ cls: "reel-panel-title", text: `Watch history \u2014 ${e.watched.length}` });
+      wrap.createDiv({ cls: "reel-panel-title", text: `Watch history \xB7 ${e.watched.length}` });
       const list2 = wrap.createDiv({ cls: "reel-history" });
       for (const w of [...e.watched].reverse()) {
         const row = list2.createDiv({ cls: "reel-history-row" });
@@ -8861,6 +9005,142 @@ ${body}
   }
   function imdbIdOf(film2) {
     return film2.imdb_id ?? film2.external_ids?.imdb_id ?? void 0;
+  }
+
+  // src/util/libraryState.ts
+  var WORDS = {
+    watchlist: "On watchlist",
+    abandoned: "Abandoned",
+    completed: "Completed",
+    paused: "Paused",
+    dropped: "Dropped",
+    watching: "Watching",
+    watched: "Watched"
+  };
+  function libraryState(e) {
+    if (e.status === "watchlist")
+      return hasBeenWatched({ ...e, status: "" }) ? "Seen, on watchlist again" : "On watchlist";
+    if (e.type === "tv") {
+      const at = e.lastWatched ? `S${e.lastWatched.season} E${e.lastWatched.episode}` : "";
+      if (e.status === "watching" && at)
+        return `Watching, at ${at}`;
+      if ((e.status === "paused" || e.status === "dropped") && at)
+        return `${WORDS[e.status]} at ${at}`;
+      return WORDS[e.status] ?? (e.status ? e.status[0].toUpperCase() + e.status.slice(1) : "In library");
+    }
+    if (e.status === "abandoned")
+      return "Abandoned";
+    const n2 = e.watched.length;
+    const last = n2 ? prettyDate(e.watched[n2 - 1].date) : "";
+    if (n2 > 1)
+      return `Watched ${n2}x, last ${last}`;
+    if (n2 === 1)
+      return `Watched ${last}`;
+    return WORDS[e.status] ?? "In library";
+  }
+
+  // src/util/failure.ts
+  function diagnose(status, online) {
+    if (!online) {
+      return {
+        kind: "offline",
+        message: "You're offline. Your library, diary and stats still work. New lookups need a connection.",
+        retryable: true
+      };
+    }
+    if (status === 401 || status === 403) {
+      return {
+        kind: "auth",
+        message: "TMDB rejected the key. Check it in Settings \u2192 Reel.",
+        // Retrying an unchanged bad key fails identically every time, so
+        // offering it would be a button that cannot work.
+        retryable: false,
+        settings: true
+      };
+    }
+    if (status === 404) {
+      return {
+        kind: "missing",
+        message: "TMDB has no record of that. It may have been merged or removed.",
+        retryable: false
+      };
+    }
+    if (status === 429) {
+      return {
+        kind: "rate",
+        message: "TMDB is rate limiting. Wait a few seconds and try again.",
+        retryable: true
+      };
+    }
+    if (status != null && status >= 500) {
+      return {
+        kind: "server",
+        message: "TMDB is having trouble. Nothing wrong on your end.",
+        retryable: true
+      };
+    }
+    return {
+      kind: "unknown",
+      message: "That didn't work.",
+      retryable: true
+    };
+  }
+  function worthReporting(kind, background) {
+    if (!background)
+      return true;
+    return kind !== "offline";
+  }
+  function failureText(context, message) {
+    const c = (context ?? "").trim().replace(/[.:\s]+$/, "");
+    return c ? `${c}. ${message}` : message;
+  }
+
+  // src/tmdb.ts
+  var TmdbError = class extends Error {
+    constructor(message, status) {
+      super(message);
+      this.status = status;
+      this.name = "TmdbError";
+    }
+  };
+
+  // src/ui/failure.ts
+  function diagnoseError(error) {
+    if (error instanceof MissingKeyError) {
+      return {
+        kind: "auth",
+        message: "No TMDB key is unlocked. Add or unlock one in Settings \u2192 Reel.",
+        retryable: false,
+        settings: true
+      };
+    }
+    const status = error instanceof TmdbError ? error.status : void 0;
+    return diagnose(status, navigator.onLine !== false);
+  }
+  function reportFailure(error, opts = {}) {
+    const d = diagnoseError(error);
+    if (!worthReporting(d.kind, opts.background === true)) {
+      console.warn("Reel: offline:", opts.context ?? "background work", "skipped");
+      return d;
+    }
+    if (d.kind === "unknown")
+      console.warn("Reel:", opts.context ?? "failed", redact(error));
+    const notice = new Notice("", d.retryable ? 12e3 : 9e3);
+    const el = notice.noticeEl;
+    el.addClass("reel-undo-notice");
+    el.createSpan({ text: failureText(opts.context, d.message) });
+    if (d.settings)
+      return d;
+    if (d.retryable && opts.retry) {
+      const btn = el.createEl("button", { cls: "reel-undo-btn", text: "Retry", attr: { type: "button" } });
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        btn.setAttr("disabled", "true");
+        notice.hide();
+        opts.retry?.();
+      });
+    }
+    return d;
   }
 
   // src/ui/searchModal.ts
@@ -8887,8 +9167,15 @@ ${body}
             if (ticket !== this.seq)
               return;
             this.results = [];
-            new Notice(`Reel: ${redact(e)}`);
+            reportFailure(e, {
+              context: "Search failed",
+              retry: () => {
+                this.lastQuery = "";
+                this.inputEl.dispatchEvent(new Event("input"));
+              }
+            });
           }
+          this.emptyStateText = this.results.length ? "" : "Nothing found. Check the spelling, or try the original title.";
           this.resolveResults?.(this.results);
           this.resolveResults = null;
         },
@@ -8896,18 +9183,29 @@ ${body}
         true
       );
       this.setPlaceholder(
-        opts.placeholder ?? (opts.watchlist ? "Add to watchlist \u2014 search TMDB\u2026" : "Search TMDB for a film or show\u2026")
+        opts.placeholder ?? (opts.watchlist ? "Add to your watchlist: type a film or series" : "Type a film or series to log")
       );
       this.limit = 20;
       this.modalEl.addClass("reel-modal", "reel-search");
-      this.setInstructions([
-        { command: "\u2191\u2193", purpose: "navigate" },
-        { command: "\u21B5", purpose: "select" },
-        { command: "esc", purpose: "dismiss" },
-        // Results are capped at 20; without saying so, a missing title
-        // looks like TMDB doesn't have it rather than like a cut-off list.
-        { command: "20 max", purpose: "add words to narrow" }
-      ]);
+      this.emptyStateText = "Type two letters or more.";
+      this.setInstructions(
+        opts.onPick ? [
+          { command: "\u2191\u2193", purpose: "to navigate" },
+          { command: "\u21B5", purpose: "to choose" },
+          { command: "esc", purpose: "to dismiss" }
+        ] : [
+          { command: "\u2191\u2193", purpose: "to navigate" },
+          { command: "\u21B5", purpose: opts.watchlist ? "to add" : "to log" },
+          { command: "shift \u21B5", purpose: "to add to watchlist now" },
+          { command: "esc", purpose: "to dismiss" }
+        ]
+      );
+      if (!opts.onPick) {
+        this.scope.register(["Shift"], "Enter", (evt) => {
+          this.chooser?.useSelectedItem(evt);
+          return false;
+        });
+      }
       this.startQuery = opts.query ?? "";
     }
     /** Obsidian's onOpen empties the box, so a carried-over query is set after it. */
@@ -8922,6 +9220,7 @@ ${body}
       const q = query.trim();
       if (q.length < 2) {
         this.results = [];
+        this.emptyStateText = "Type two letters or more.";
         return [];
       }
       if (q === this.lastQuery && this.results.length)
@@ -8957,12 +9256,15 @@ ${body}
       const meta = body.createDiv({ cls: "reel-suggestion-meta" });
       meta.createSpan({ cls: `reel-badge ${isTv ? "tv" : "film"}`, text: isTv ? "Series" : "Film" });
       const existing = this.plugin.library.byTmdbId(item.id, isTv ? "tv" : "film");
-      if (existing)
-        meta.createSpan({ cls: "reel-badge in-library", text: "In library" });
+      if (existing) {
+        meta.createSpan({ cls: "reel-badge in-library", text: libraryState(existing) });
+        if (existing.rating != null)
+          meta.createSpan({ cls: "reel-dim", text: `\u2605 ${existing.rating}` });
+      }
       if (item.vote_average)
-        meta.createSpan({ cls: "reel-dim", text: `\u2605 ${item.vote_average.toFixed(1)}` });
+        meta.createSpan({ cls: "reel-dim", text: `TMDB ${item.vote_average.toFixed(1)}` });
     }
-    async onChooseSuggestion(item) {
+    async onChooseSuggestion(item, evt) {
       if (this.opts.onPick) {
         this.opts.onPick(item);
         return;
@@ -8970,6 +9272,16 @@ ${body}
       const isTv = item.media_type === "tv";
       const type = isTv ? "tv" : "film";
       const existing = this.plugin.library.byTmdbId(item.id, type);
+      const title = (isTv ? item.name : item.title) ?? "";
+      if (evt.shiftKey && !existing) {
+        try {
+          await this.plugin.notes.createFromResult({ ...item, media_type: isTv ? "tv" : "movie" }, { date: todayISO(), watchlist: true });
+          this.plugin.undo.offer(`${title} added to your watchlist`);
+        } catch (e) {
+          new Notice(`Reel: ${redact(e)}`, 8e3);
+        }
+        return;
+      }
       if (existing) {
         const file = this.app.vault.getAbstractFileByPath(existing.path);
         if (file instanceof TFile) {
@@ -8978,7 +9290,7 @@ ${body}
         }
       }
       new LogSheet(this.app, this.plugin, {
-        pending: { id: item.id, type, title: isTv ? item.name ?? "" : item.title ?? "" },
+        pending: { id: item.id, type, title },
         watchlist: this.opts.watchlist
       }).open();
     }
@@ -9109,106 +9421,6 @@ ${body}
       });
     }
   };
-
-  // src/util/failure.ts
-  function diagnose(status, online) {
-    if (!online) {
-      return {
-        kind: "offline",
-        message: "You're offline. Your library, diary and stats all still work \u2014 only new lookups need a connection.",
-        retryable: true
-      };
-    }
-    if (status === 401 || status === 403) {
-      return {
-        kind: "auth",
-        message: "TMDB rejected the key. Check it in Settings \u2192 Reel.",
-        // Retrying an unchanged bad key fails identically every time, so
-        // offering it would be a button that cannot work.
-        retryable: false,
-        settings: true
-      };
-    }
-    if (status === 404) {
-      return {
-        kind: "missing",
-        message: "TMDB has no record of that. It may have been merged or removed.",
-        retryable: false
-      };
-    }
-    if (status === 429) {
-      return {
-        kind: "rate",
-        message: "TMDB is rate limiting. Wait a few seconds and try again.",
-        retryable: true
-      };
-    }
-    if (status != null && status >= 500) {
-      return {
-        kind: "server",
-        message: "TMDB is having trouble. Nothing wrong on your end.",
-        retryable: true
-      };
-    }
-    return {
-      kind: "unknown",
-      message: "That didn't work.",
-      retryable: true
-    };
-  }
-  function worthReporting(kind, background) {
-    if (!background)
-      return true;
-    return kind !== "offline";
-  }
-
-  // src/tmdb.ts
-  var TmdbError = class extends Error {
-    constructor(message, status) {
-      super(message);
-      this.status = status;
-      this.name = "TmdbError";
-    }
-  };
-
-  // src/ui/failure.ts
-  function diagnoseError(error) {
-    if (error instanceof MissingKeyError) {
-      return {
-        kind: "auth",
-        message: "No TMDB key is unlocked. Add or unlock one in Settings \u2192 Reel.",
-        retryable: false,
-        settings: true
-      };
-    }
-    const status = error instanceof TmdbError ? error.status : void 0;
-    return diagnose(status, navigator.onLine !== false);
-  }
-  function reportFailure(error, opts = {}) {
-    const d = diagnoseError(error);
-    if (!worthReporting(d.kind, opts.background === true)) {
-      console.warn("Reel: offline \u2014", opts.context ?? "background work", "skipped");
-      return d;
-    }
-    if (d.kind === "unknown")
-      console.warn("Reel:", opts.context ?? "failed", redact(error));
-    const notice = new Notice("", d.retryable ? 12e3 : 9e3);
-    const el = notice.noticeEl;
-    el.addClass("reel-undo-notice");
-    el.createSpan({ text: opts.context ? `${opts.context} \u2014 ${d.message}` : d.message });
-    if (d.settings)
-      return d;
-    if (d.retryable && opts.retry) {
-      const btn = el.createEl("button", { cls: "reel-undo-btn", text: "Retry", attr: { type: "button" } });
-      btn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        btn.setAttr("disabled", "true");
-        notice.hide();
-        opts.retry?.();
-      });
-    }
-    return d;
-  }
 
   // src/util/gesture.ts
   var HORIZONTAL_MIN = 60;
@@ -9873,12 +10085,12 @@ ${body}
       if (this.profile?.sparse) {
         head.createDiv({
           cls: "reel-discover-note",
-          text: "Rate a few films and these become personal \u2014 right now they're just what's popular."
+          text: "Rate a few films to make these personal. For now they show what's popular."
         });
       } else if (this.profile?.genreNames.length) {
         head.createDiv({
           cls: "reel-discover-note",
-          text: `Based on your library \u2014 mostly ${this.profile.genreNames.slice(0, 3).join(", ").toLowerCase()}.`
+          text: `Based on your library: mostly ${this.profile.genreNames.slice(0, 3).join(", ").toLowerCase()}.`
         });
       }
       if (this.tools) {
@@ -9980,12 +10192,19 @@ ${body}
       const live = this.feed.some((r) => r.items.some((i) => !this.handled.has(i.id)));
       if (!live && this.exhausted) {
         const empty = container.createDiv({ cls: "reel-empty" });
-        empty.createDiv({ text: "Nothing left to suggest \u2014 try a genre above." });
+        empty.createDiv({ text: "Nothing left to suggest. Try a genre above." });
         const dismissed = this.plugin.settings.dismissedIds.length;
         if (dismissed) {
-          empty.createDiv({
-            cls: "reel-dim",
-            text: `${dismissed} dismissed \u2014 clear them in Settings \u2192 Reel to see them again.`
+          const back = empty.createEl("button", {
+            cls: "reel-btn",
+            text: `Bring back ${dismissed} dismissed`,
+            attr: { type: "button" }
+          });
+          back.addEventListener("click", async () => {
+            this.plugin.settings.dismissedIds = [];
+            await this.plugin.saveSettings();
+            this.reset();
+            this.render(container);
           });
         }
         return;
@@ -10293,7 +10512,7 @@ ${body}
           cell.createDiv({ cls: "reel-caststrip-role", text: known });
         cell.setAttr("role", "button");
         cell.setAttr("tabindex", "0");
-        cell.setAttr("aria-label", `${name} \u2014 open their filmography`);
+        cell.setAttr("aria-label", `${name}. Open their filmography`);
         const open2 = () => {
           new PersonSheet(this.plugin, p.id, name).open();
         };
@@ -10495,7 +10714,7 @@ ${body}
       const posterEl = card.createDiv({ cls: "reel-dcard-poster" });
       posterEl.setAttr("role", "button");
       posterEl.setAttr("tabindex", "0");
-      posterEl.setAttr("aria-label", `${title} \u2014 details`);
+      posterEl.setAttr("aria-label", `Details for ${title}`);
       const src = this.plugin.tmdb.posterUrl(item.poster_path, "w342");
       if (src)
         this.plugin.posters.attach(posterEl, { posterUrl: src, title });
@@ -10642,7 +10861,7 @@ ${body}
         this.markHandled(item.id);
         this.retire(card);
       });
-      button("check", "Seen it \u2014 rate now", "seen", () => {
+      button("check", "Seen it, rate now", "seen", () => {
         new SeenSheet(this.plugin, item, () => {
           this.markHandled(item.id);
           this.retire(card);
@@ -10712,7 +10931,7 @@ ${body}
         onChange: (v) => {
           if (v == null)
             return;
-          readout.setText(`${v} \u2014 ${RATING_WORDS[Math.ceil(v) - 1] ?? ""}`);
+          readout.setText(`${v} \xB7 ${RATING_WORDS[Math.ceil(v) - 1] ?? ""}`);
           readout.addClass("is-set");
           void this.save(v);
         }
@@ -10729,7 +10948,7 @@ ${body}
       this.busy = true;
       try {
         await this.plugin.notes.createFromResult(this.item, { date: todayISO(), watchlist: false, rating });
-        this.plugin.undo.offer(rating != null ? `Added \u2014 rated ${rating}` : "Added as watched");
+        this.plugin.undo.offer(rating != null ? `Added, rated ${rating}` : "Added as watched");
         this.onDone();
         this.close();
       } catch (e) {
@@ -10896,7 +11115,7 @@ ${body}
           continue;
         cell.setAttr("role", "button");
         cell.setAttr("tabindex", "0");
-        cell.setAttr("aria-label", `${p.name} \u2014 open their filmography`);
+        cell.setAttr("aria-label", `${p.name}. Open their filmography`);
         cell.addEventListener("click", () => new PersonSheet(this.plugin, id, p.name).open());
       }
     }
@@ -11144,7 +11363,7 @@ ${body}
       el.createDiv({ cls: "reel-recipe-title", text: "What are you in the mood for?" });
       el.createDiv({
         cls: "reel-recipe-hint",
-        text: "Pick a few you loved. The more you pick, the more the results have to agree \u2014 which is what makes them good."
+        text: "Pick a few you loved. Results have to agree with all of them."
       });
       const pools = el.createDiv({ cls: "reel-chips" });
       for (const p of POOLS) {
@@ -11157,7 +11376,7 @@ ${body}
       }
       const pool2 = this.plugin.discover.seedPool(this.recipe.pool);
       if (!pool2.length) {
-        const why = this.recipe.pool === "rewatch" ? "Nothing is marked 'would rewatch' yet \u2014 long-press a poster and tap Again." : this.recipe.pool === "loved" ? "Nothing rated 4 or above yet. Try Everything, or rate a few first." : "Nothing logged yet.";
+        const why = this.recipe.pool === "rewatch" ? "Nothing is marked 'would rewatch' yet. Long-press a poster and tap Again." : this.recipe.pool === "loved" ? "Nothing rated 4 or above yet. Try Everything, or rate a few first." : "Nothing logged yet.";
         el.createDiv({ cls: "reel-empty", text: why });
         this.paintNav(el, { next: "Skip to mood", onNext: () => this.go("mood") });
         return;
@@ -11178,7 +11397,7 @@ ${body}
       const n2 = this.recipe.seeds.length;
       this.paintNav(el, {
         count: n2 ? `${n2} picked` : "None picked yet",
-        next: n2 ? "Next" : "Skip \u2014 just filter",
+        next: n2 ? "Next" : "Skip, just filter",
         onNext: () => this.go("mood")
       });
     }
@@ -11199,7 +11418,7 @@ ${body}
         cell.setAttr("role", "button");
         cell.setAttr("tabindex", "0");
         cell.setAttr("aria-pressed", on ? "true" : "false");
-        cell.setAttr("aria-label", `${entry.title}${on ? " \u2014 picked" : ""}`);
+        cell.setAttr("aria-label", `${entry.title}${on ? ", picked" : ""}`);
         const poster2 = cell.createDiv({ cls: "reel-recipe-seed-poster" });
         this.plugin.posters.attach(poster2, entry);
         if (on)
@@ -11248,7 +11467,7 @@ ${body}
         b.toggleClass("is-active", included);
         b.toggleClass("is-excluded", excluded);
         b.setAttr("aria-pressed", included || excluded ? "true" : "false");
-        b.setAttr("aria-label", `${g.name} \u2014 ${included ? "included" : excluded ? "excluded" : "off"}. Tap to change.`);
+        b.setAttr("aria-label", `${g.name}: ${included ? "included" : excluded ? "excluded" : "off"}. Tap to change.`);
         b.addEventListener("click", () => {
           haptic("tick");
           if (included) {
@@ -11340,7 +11559,7 @@ ${body}
       if (this.matches == null)
         return "Nothing narrowed yet";
       if (this.matches === 0)
-        return "Nothing matches \u2014 try loosening something";
+        return "Nothing matches. Try loosening a filter";
       return `${this.matches.toLocaleString()} film${this.matches === 1 ? "" : "s"} match`;
     }
     /* ---- step 3: results -------------------------------------------- */
@@ -11375,7 +11594,7 @@ ${body}
         }
         card.setAttr("role", "button");
         card.setAttr("tabindex", "0");
-        card.setAttr("aria-label", `${title} \u2014 ${row.because.length ? becauseText(row.because) : "see details"}`);
+        card.setAttr("aria-label", `${title}: ${row.because.length ? becauseText(row.because) : "see details"}`);
         card.addEventListener("click", () => this.preview(item));
       }
       const actions = el.createDiv({ cls: "reel-recipe-actions" });
@@ -11411,7 +11630,7 @@ ${body}
         show.remove();
         const dump = box.createDiv({ cls: "reel-recipe-query" });
         const queries = this.plugin.discover.describeQueries(this.recipe);
-        dump.createDiv({ text: queries.length ? `${queries.length} query to TMDB:` : "No query \u2014 nothing constrains it." });
+        dump.createDiv({ text: queries.length ? `${queries.length} query to TMDB:` : "No query. Nothing constrains it." });
         for (const q of queries)
           dump.createEl("code", { text: q });
         const cert = this.plugin.settings.maxCertification;
@@ -11424,7 +11643,7 @@ ${body}
       });
       if (!culprit) {
         body.setText(
-          "Even loosening one thing doesn't help. That usually means something outside these filters is cutting it \u2014 the query below will say what."
+          "Even loosening one thing doesn't help. That usually means something outside these filters is cutting it. The query below shows what."
         );
         return;
       }
@@ -12261,13 +12480,13 @@ ${body}
   function slugProblem(raw) {
     const slug = raw.trim();
     if (!slug)
-      return "Empty \u2014 Reel will use its default model";
+      return "Empty. Reel uses its default model";
     if (/\s/.test(slug))
       return "A model slug has no spaces in it";
     if (/^https?:/i.test(slug))
       return "That looks like a URL. A slug is just vendor/model";
     if (!slug.includes("/"))
-      return "Missing the vendor \u2014 slugs look like vendor/model";
+      return "Missing the vendor. Slugs look like vendor/model";
     if (slug !== slug.toLowerCase())
       return "Model slugs are lowercase";
     if (!SLUG.test(slug))
@@ -12344,7 +12563,7 @@ ${body}
     const tally2 = scan.get(clean);
     const where = clean || "your vault root";
     if (!tally2) {
-      return scan.size ? { text: `No notes named YYYY-MM-DD in ${where} \u2014 Reel will never find one`, tone: "warn" } : { text: "No dated notes anywhere in this vault yet", tone: "info" };
+      return scan.size ? { text: `No notes named YYYY-MM-DD in ${where}. Reel will never find one`, tone: "warn" } : { text: "No dated notes anywhere in this vault yet", tone: "info" };
     }
     const noun = `${tally2.count} dated note${tally2.count === 1 ? "" : "s"}`;
     if (tally2.latest === today)
@@ -12462,7 +12681,7 @@ ${body}
   };
   var MODE_LABELS = {
     encrypted: "Encrypted in vault (recommended)",
-    session: "Session only \u2014 never written to disk",
+    session: "Session only. Never written to disk",
     plain: "Plain text in vault (not recommended)"
   };
   var MODE_NOTES = {
@@ -12534,7 +12753,7 @@ ${body}
               return "Reel needs a TMDB key";
             const half = partialPhrase(st.partial);
             const on = `${st.done.length} of ${FEATURES.length - 1} on`;
-            return half ? `Ready \u2014 ${on} \xB7 ${half}` : `Ready \u2014 ${on}`;
+            return half ? `Ready: ${on} \xB7 ${half}` : `Ready: ${on}`;
           },
           render: (el) => this.renderSetup(el)
         },
@@ -12557,7 +12776,7 @@ ${body}
           id: "folders",
           title: "Folders",
           keywords: "path vault location posters people",
-          summary: () => `${s.filmFolder || "\u2014"} \xB7 ${s.seriesFolder || "\u2014"}`,
+          summary: () => `${s.filmFolder || "Vault root"} \xB7 ${s.seriesFolder || "Vault root"}`,
           render: (el) => this.renderFolders(el)
         },
         {
@@ -12580,7 +12799,7 @@ ${body}
           keywords: "trakt mastodon post public share spoiler hashtags",
           summary: () => {
             const on = [s.publishTrakt && "Trakt", s.publishMastodon && "Mastodon"].filter(Boolean);
-            return on.length ? on.join(", ") : "Off \u2014 nothing leaves your vault";
+            return on.length ? on.join(", ") : "Off. Nothing leaves your vault";
           },
           render: (el) => this.renderPublishing(el)
         },
@@ -12619,7 +12838,7 @@ ${body}
           title: "Maintenance",
           cls: "is-actions",
           keywords: "rebuild clear cache delete posters index repair",
-          summary: () => "Runs immediately \u2014 some of it deletes files",
+          summary: () => "Runs at once. Some of it deletes files",
           render: (el) => this.renderMaintenance(el)
         },
         {
@@ -13021,7 +13240,7 @@ ${body}
         } else if (s.keyBlob) {
           status.createSpan({
             cls: store.isUnlocked ? "reel-pill ok" : "reel-pill",
-            text: store.isUnlocked ? "Unlocked" : "Encrypted \u2014 locked"
+            text: store.isUnlocked ? "Unlocked" : "Encrypted and locked"
           });
         } else if (s.keysPlain && Object.keys(s.keysPlain).length) {
           status.createSpan({ cls: "reel-pill warn", text: "Plain text on disk" });
@@ -13077,7 +13296,7 @@ ${body}
       keyField2(
         "tmdb",
         "TMDB key or read access token",
-        "Required. A v4 read access token (starts with eyJ) is preferred \u2014 it travels in an Authorization header rather than the URL, so it can't end up in a log."
+        "Required. Use the v4 read access token (starts with eyJ). It goes in a header, not the URL."
       );
       keyField2(
         "omdb",
@@ -13087,7 +13306,7 @@ ${body}
       keyField2(
         "dtdd",
         "DoesTheDogDie key",
-        "Optional, and the best available answer to content filtering \u2014 community votes per topic, so you can tell one scene from constant. Request a free key at doesthedogdie.com/api."
+        "Optional. Adds community votes per content topic, so you can tell one scene from constant. Get a free key at doesthedogdie.com/api."
       );
       new Setting(el).setName("Enrich new notes automatically").setDesc("Fetch OMDb scores and DoesTheDogDie topics after adding a title. Runs after the note is written, so a slow service never delays it.").addToggle(
         (t) => t.setValue(this.plugin.settings.enrich).onChange(async (v) => {
@@ -13146,7 +13365,7 @@ ${body}
       }
       if (this.plugin.settings.keyMode === "encrypted" && this.plugin.settings.keyBlob) {
         new Setting(el).setName("Change passphrase").setDesc(
-          "Asks for your current passphrase, then seals the same keys with a new one. The keys themselves are unchanged, so nothing needs re-issuing. Forgotten the current one? Nothing here can recover it \u2014 remove every key below and enter them again."
+          "Asks for your current passphrase, then seals the same keys with a new one. The keys themselves are unchanged, so nothing needs re-issuing. Forgotten the current one? Nothing here can recover it. Remove every key below and enter them again."
         ).addButton(
           (b) => b.setButtonText("Change").onClick(async () => {
             b.setDisabled(true);
@@ -13413,7 +13632,7 @@ ${body}
         text: films + shows === 0 ? "No titles indexed yet." : `Indexing ${films} film${films === 1 ? "" : "s"} and ${shows} series.`
       });
       this.folderField(el, "filmFolder", "Films folder", "One note per film.");
-      this.folderField(el, "seriesFolder", "Series folder", "One note per show \u2014 not per season or episode.");
+      this.folderField(el, "seriesFolder", "Series folder", "One note per show, not per season or episode.");
       this.folderField(el, "posterFolder", "Poster folder", "Shared by films and series.");
       this.folderField(
         el,
@@ -13423,7 +13642,7 @@ ${body}
       );
       el.createDiv({
         cls: "reel-callout",
-        text: "Everything Reel writes lives under these four folders and its own plugin folder. It never creates notes anywhere else \u2014 the daily-note link, if you turn it on, only appends to a note you already have."
+        text: "Everything Reel writes lives under these four folders and its own plugin folder. The daily-note link, if on, only appends to a note you already have."
       });
     }
     /**
@@ -13695,7 +13914,7 @@ ${body}
         }
       };
       new Setting(wrap).setName("Daily note folder").setDesc(
-        "Where your daily notes live \u2014 leave empty for the vault root. Files must be named YYYY-MM-DD.md. Reel asks rather than reading the Daily Notes plugin's configuration, which is undocumented API."
+        "Where your daily notes live. Leave empty for the vault root. Files must be named YYYY-MM-DD.md. Reel asks rather than reading the Daily Notes plugin's configuration, which is undocumented API."
       ).addText((t) => {
         t.setPlaceholder("e.g. Journal/Daily").setValue(this.plugin.settings.dailyNoteFolder).onChange((v) => {
           refresh(v);
@@ -13767,7 +13986,7 @@ ${body}
         );
         t.setValue(this.plugin.settings.region).onChange((v) => apply(v));
       });
-      new Setting(el).setName("Track specials").setDesc("Include season 0 \u2014 Christmas episodes, OVAs, and the like.").addToggle(
+      new Setting(el).setName("Track specials").setDesc("Include season 0: specials, Christmas episodes and OVAs.").addToggle(
         (t) => t.setValue(this.plugin.settings.includeSpecials).onChange(async (v) => {
           this.plugin.settings.includeSpecials = v;
           await this.plugin.saveSettings();
@@ -13775,13 +13994,13 @@ ${body}
       );
     }
     renderReviews(el) {
-      new Setting(el).setName("Ask for a review when logging").setDesc("Adds a review box to the log sheet. Reviews are appended to the note body under a dated heading \u2014 never overwriting what's already there.").addToggle(
+      new Setting(el).setName("Ask for a review when logging").setDesc("Adds a review box to the log sheet. Reviews are appended to the note body under a dated heading.").addToggle(
         (t) => t.setValue(this.plugin.settings.askForReview).onChange(async (v) => {
           this.plugin.settings.askForReview = v;
           await this.plugin.saveSettings();
         })
       );
-      new Setting(el).setName("Link from today's daily note").setDesc("Appends a link when you log something. Only if today's daily note already exists \u2014 Reel will not create one.").addToggle(
+      new Setting(el).setName("Link from today's daily note").setDesc("Appends a link to today's daily note when you log something, if that note exists.").addToggle(
         (t) => t.setValue(this.plugin.settings.linkFromDailyNote).onChange(async (v) => {
           this.plugin.settings.linkFromDailyNote = v;
           await this.plugin.saveSettings();
@@ -13839,7 +14058,7 @@ ${body}
           this.plugin.library.refresh();
         });
       });
-      new Setting(el).setName("Also hide unrated titles").setDesc("Strict mode. An unrated title is unknown, not safe \u2014 turn this on if that distinction matters to you.").addToggle(
+      new Setting(el).setName("Also hide unrated titles").setDesc("Strict mode. Treats an unrated title as unknown, not safe.").addToggle(
         (t) => t.setValue(this.plugin.settings.hideUnrated).onChange(async (v) => {
           this.plugin.settings.hideUnrated = v;
           await this.plugin.saveSettings();
@@ -13848,7 +14067,7 @@ ${body}
       );
     }
     renderBehaviour(el) {
-      new Setting(el).setName("Rating scale").setDesc("Five stars with halves. Fixed \u2014 the stored numbers and the star widget assume it.").addText((t) => t.setValue("\u2605 0.5 \u2013 5.0").setDisabled(true));
+      new Setting(el).setName("Rating scale").setDesc("Five stars with halves. This can't be changed.").addText((t) => t.setValue("\u2605 0.5 \u2013 5.0").setDisabled(true));
       new Setting(el).setName("Download posters").setDesc("Saves a jpg per title into the poster folder, so the library works offline.").addToggle(
         (t) => t.setValue(this.plugin.settings.downloadPosters).onChange(async (v) => {
           this.plugin.settings.downloadPosters = v;
@@ -13897,7 +14116,7 @@ ${body}
         })
       );
       new Setting(el).setName("Poster size").setDesc("w342 is about 30 KB per title and is what the grid is tuned for.").addDropdown(
-        (d) => d.addOptions({ w185: "w185 \u2014 smallest", w342: "w342 \u2014 recommended", w500: "w500 \u2014 sharpest" }).setValue(this.plugin.settings.posterQuality).onChange(async (v) => {
+        (d) => d.addOptions({ w185: "w185 (smallest)", w342: "w342 (recommended)", w500: "w500 (sharpest)" }).setValue(this.plugin.settings.posterQuality).onChange(async (v) => {
           this.plugin.settings.posterQuality = v;
           await this.plugin.saveSettings();
         })
@@ -13975,7 +14194,7 @@ ${body}
           })
         );
       }
-      new Setting(maint).setName("Clear cached responses").setDesc("Metadata Reel has already fetched. Clearing costs requests, not data \u2014 everything refetches on demand.").addButton(
+      new Setting(maint).setName("Clear cached responses").setDesc("Metadata Reel has already fetched. Clearing it loses no data. It refetches when needed.").addButton(
         (b) => b.setButtonText("Clear").onClick(async () => {
           const n2 = await this.plugin.tmdb.clearCache();
           new Notice(`Reel: cleared ${n2} cached response${n2 === 1 ? "" : "s"}.`);
@@ -13986,10 +14205,10 @@ ${body}
 
   // src/publish/index.ts
   var BLOCKERS = {
-    traktApp: "No Trakt application yet \u2014 tap to set up.",
-    traktSignIn: "Not signed in to Trakt \u2014 tap to sign in.",
-    mastodonHost: "No Mastodon server set \u2014 tap to set up.",
-    mastodonToken: "No Mastodon access token \u2014 tap to set up."
+    traktApp: "No Trakt application yet. Tap to set up.",
+    traktSignIn: "Not signed in to Trakt. Tap to sign in.",
+    mastodonHost: "No Mastodon server set. Tap to set up.",
+    mastodonToken: "No Mastodon access token. Tap to set up."
   };
 
   // src/ai/find.ts
@@ -14418,7 +14637,7 @@ ${body}
       const hasKey = this.plugin.credentials.has("openrouter");
       el.createDiv({
         cls: "reel-ask-empty",
-        text: hasKey ? "Your OpenRouter key is saved, but Ask is switched off, so no question is ever sent. Turning it on is one toggle \u2014 and while it is on, a question sends a short list of titles from your library: names, years, genres, runtimes and your ratings. No review text, no dates, no file paths." : "Ask needs an OpenRouter key, and it stays off until you add one. When it is on, a question sends a short list of titles from your library \u2014 names, years, genres, runtimes and your ratings \u2014 to OpenRouter. No review text, no dates, no file paths."
+        text: hasKey ? "Your OpenRouter key is saved, but Ask is switched off, so no question is ever sent. Turning it on is one toggle. While it is on, a question sends a short list of titles from your library: names, years, genres, runtimes and your ratings. No review text, no dates, no file paths." : "Ask needs an OpenRouter key, and it stays off until you add one. When it is on, a question sends a short list of titles from your library (names, years, genres, runtimes and your ratings) to OpenRouter. No review text, no dates, no file paths."
       });
       const actions = el.createDiv({ cls: "reel-log-actions" });
       const spec = FEATURES.find((f) => f.id === "openrouter");
@@ -15901,7 +16120,7 @@ ${body}
     const head = root.createDiv({ cls: "reel-discover-head" });
     head.createDiv({
       cls: "reel-discover-note",
-      text: "Based on your library \u2014 mostly drama, science fiction, thriller."
+      text: "Based on your library: mostly drama, science fiction, thriller."
     });
     const refresh = head.createEl("button", { cls: "reel-chip reel-refresh" });
     refresh.createSpan({ cls: "reel-refresh-icon", text: "\u27F3" });
@@ -16041,7 +16260,7 @@ ${body}
       star.createSpan({ cls: "reel-star-bg", text: "\u2605" });
       star.createSpan({ cls: "reel-star-fg", text: "\u2605" });
     }
-    modal.createDiv({ cls: "reel-seen-readout is-set", text: "4 \u2014 Great" });
+    modal.createDiv({ cls: "reel-seen-readout is-set", text: "4 \xB7 Great" });
     const actions = modal.createDiv({ cls: "reel-log-actions" });
     actions.createEl("button", { cls: "reel-btn mod-cta", text: "Add without rating" });
     actions.createEl("button", { cls: "reel-btn", text: "Cancel" });
@@ -16157,7 +16376,7 @@ ${body}
   }
   function upnext(root) {
     root.addClass("reel-view-body");
-    heroBand(root, { label: "Tonight", title: "6 on the go", sub: "Severance \u2014 up to S2E4", art: true, compact: true });
+    heroBand(root, { label: "Tonight", title: "6 on the go", sub: "Severance, up to S2E4", art: true, compact: true });
     paintUpNext(plugin2, root, void 0, true);
     paintUpcoming(plugin2, root.createDiv({ cls: "reel-upcoming-section" }));
   }
@@ -16166,7 +16385,7 @@ ${body}
     renderEmpty(root, {
       icon: "tv",
       title: "No series yet",
-      body: "Add a series and this becomes the screen you open every night \u2014 one row per show, one tap to tick the next episode.",
+      body: "Add a series to see it here. One row per show, one tap ticks the next episode.",
       actions: [{ label: "Find a series", primary: true, onClick: () => {
       } }]
     });

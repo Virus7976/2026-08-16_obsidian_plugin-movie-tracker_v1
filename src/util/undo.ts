@@ -97,6 +97,11 @@ export interface UndoStep {
 	/** The note it would touch, so a step can be dropped when that note goes. */
 	path: string;
 	apply: () => Promise<void>;
+	/**
+	 * Kept when its note is deleted or moved. Only a removal sets it: the note
+	 * being gone is the state that step exists to reverse.
+	 */
+	keepOnDelete?: boolean;
 }
 
 /**
@@ -142,6 +147,6 @@ export class UndoStack {
 	 * either fail silently or write an old block into a new note.
 	 */
 	forget(path: string): void {
-		this.steps = this.steps.filter((s) => s.path !== path);
+		this.steps = this.steps.filter((s) => s.keepOnDelete === true || s.path !== path);
 	}
 }

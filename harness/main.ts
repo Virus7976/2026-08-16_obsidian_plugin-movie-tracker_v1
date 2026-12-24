@@ -1013,7 +1013,7 @@ function feed(root: HTMLElement): void {
 	const head = root.createDiv({ cls: "reel-discover-head" });
 	head.createDiv({
 		cls: "reel-discover-note",
-		text: "Based on your library — mostly drama, science fiction, thriller.",
+		text: "Based on your library: mostly drama, science fiction, thriller.",
 	});
 	const refresh = head.createEl("button", { cls: "reel-chip reel-refresh" });
 	refresh.createSpan({ cls: "reel-refresh-icon", text: "⟳" });
@@ -1243,7 +1243,7 @@ function seensheet(root: HTMLElement): void {
 		star.createSpan({ cls: "reel-star-bg", text: "★" });
 		star.createSpan({ cls: "reel-star-fg", text: "★" });
 	}
-	modal.createDiv({ cls: "reel-seen-readout is-set", text: "4 — Great" });
+	modal.createDiv({ cls: "reel-seen-readout is-set", text: "4 · Great" });
 
 	const actions = modal.createDiv({ cls: "reel-log-actions" });
 	actions.createEl("button", { cls: "reel-btn mod-cta", text: "Add without rating" });
@@ -1427,7 +1427,7 @@ function rate(root: HTMLElement): void {
 
 function upnext(root: HTMLElement): void {
 	root.addClass("reel-view-body");
-	heroBand(root, { label: "Tonight", title: "6 on the go", sub: "Severance — up to S2E4", art: true, compact: true });
+	heroBand(root, { label: "Tonight", title: "6 on the go", sub: "Severance, up to S2E4", art: true, compact: true });
 	paintUpNext(plugin, root, undefined, true);
 	// The upcoming rows, which the view draws directly under Up Next and the
 	// rig had never rendered. They are built by calendar.ts, not upnext.ts —
@@ -1441,7 +1441,7 @@ function empties(root: HTMLElement): void {
 	renderEmpty(root, {
 		icon: "tv",
 		title: "No series yet",
-		body: "Add a series and this becomes the screen you open every night — one row per show, one tap to tick the next episode.",
+		body: "Add a series to see it here. One row per show, one tap ticks the next episode.",
 		actions: [{ label: "Find a series", primary: true, onClick: () => {} }],
 	});
 	root.createDiv({ cls: "reel-block-title", text: "Loading states" });

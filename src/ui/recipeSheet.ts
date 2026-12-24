@@ -139,7 +139,7 @@ export class RecipeSheet extends Modal {
 		el.createDiv({ cls: "reel-recipe-title", text: "What are you in the mood for?" });
 		el.createDiv({
 			cls: "reel-recipe-hint",
-			text: "Pick a few you loved. The more you pick, the more the results have to agree — which is what makes them good.",
+			text: "Pick a few you loved. Results have to agree with all of them.",
 		});
 
 		// Which of your films to offer.
@@ -158,7 +158,7 @@ export class RecipeSheet extends Modal {
 		if (!pool.length) {
 			const why =
 				this.recipe.pool === "rewatch"
-					? "Nothing is marked 'would rewatch' yet — long-press a poster and tap Again."
+					? "Nothing is marked 'would rewatch' yet. Long-press a poster and tap Again."
 					: this.recipe.pool === "loved"
 						? "Nothing rated 4 or above yet. Try Everything, or rate a few first."
 						: "Nothing logged yet.";
@@ -187,7 +187,7 @@ export class RecipeSheet extends Modal {
 		const n = this.recipe.seeds.length;
 		this.paintNav(el, {
 			count: n ? `${n} picked` : "None picked yet",
-			next: n ? "Next" : "Skip — just filter",
+			next: n ? "Next" : "Skip, just filter",
 			onNext: () => this.go("mood"),
 		});
 	}
@@ -215,7 +215,7 @@ export class RecipeSheet extends Modal {
 			cell.setAttr("role", "button");
 			cell.setAttr("tabindex", "0");
 			cell.setAttr("aria-pressed", on ? "true" : "false");
-			cell.setAttr("aria-label", `${entry.title}${on ? " — picked" : ""}`);
+			cell.setAttr("aria-label", `${entry.title}${on ? ", picked" : ""}`);
 
 			const poster = cell.createDiv({ cls: "reel-recipe-seed-poster" });
 			this.plugin.posters.attach(poster, entry);
@@ -276,7 +276,7 @@ export class RecipeSheet extends Modal {
 			// Three states on one control: off → include → exclude → off.
 			// Half of choosing a film is ruling things out, and a separate
 			// "exclude" list would double the number of chips on screen.
-			b.setAttr("aria-label", `${g.name} — ${included ? "included" : excluded ? "excluded" : "off"}. Tap to change.`);
+			b.setAttr("aria-label", `${g.name}: ${included ? "included" : excluded ? "excluded" : "off"}. Tap to change.`);
 			b.addEventListener("click", () => {
 				haptic("tick");
 				if (included) {
@@ -407,7 +407,7 @@ export class RecipeSheet extends Modal {
 
 	private countText(): string {
 		if (this.matches == null) return "Nothing narrowed yet";
-		if (this.matches === 0) return "Nothing matches — try loosening something";
+		if (this.matches === 0) return "Nothing matches. Try loosening a filter";
 		return `${this.matches.toLocaleString()} film${this.matches === 1 ? "" : "s"} match`;
 	}
 
@@ -452,7 +452,7 @@ export class RecipeSheet extends Modal {
 
 			card.setAttr("role", "button");
 			card.setAttr("tabindex", "0");
-			card.setAttr("aria-label", `${title} — ${row.because.length ? becauseText(row.because) : "see details"}`);
+			card.setAttr("aria-label", `${title}: ${row.because.length ? becauseText(row.because) : "see details"}`);
 			card.addEventListener("click", () => this.preview(item));
 		}
 
@@ -501,7 +501,7 @@ export class RecipeSheet extends Modal {
 			show.remove();
 			const dump = box.createDiv({ cls: "reel-recipe-query" });
 			const queries = this.plugin.discover.describeQueries(this.recipe);
-			dump.createDiv({ text: queries.length ? `${queries.length} query to TMDB:` : "No query — nothing constrains it." });
+			dump.createDiv({ text: queries.length ? `${queries.length} query to TMDB:` : "No query. Nothing constrains it." });
 			for (const q of queries) dump.createEl("code", { text: q });
 			// The two things that narrow results without appearing in the
 			// recipe at all, and so never show up in the diagnosis above.
@@ -514,7 +514,7 @@ export class RecipeSheet extends Modal {
 
 		if (!culprit) {
 			body.setText(
-				"Even loosening one thing doesn't help. That usually means something outside these filters is cutting it — the query below will say what."
+				"Even loosening one thing doesn't help. That usually means something outside these filters is cutting it. The query below shows what."
 			);
 			return;
 		}

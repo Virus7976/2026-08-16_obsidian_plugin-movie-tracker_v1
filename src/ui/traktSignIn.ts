@@ -86,7 +86,7 @@ export class TraktSignIn extends Modal {
 				.then(() => new Notice("Reel: code copied."))
 				// A phone that refuses the clipboard still shows the code on
 				// screen, which is the thing that actually matters.
-				.catch(() => new Notice("Reel: couldn't copy — type it from the screen."));
+				.catch(() => new Notice("Reel: couldn't copy. Type it from the screen."));
 		});
 
 		const status = contentEl.createDiv({ cls: "reel-trakt-status" });
@@ -125,7 +125,7 @@ export class TraktSignIn extends Modal {
 			if (token) {
 				const saved = await this.plugin.publish.storeToken(JSON.stringify(token));
 				if (!saved) {
-					this.fail("Signed in, but the token wasn't saved — the passphrase prompt was cancelled.");
+					this.fail("Signed in, but the token wasn't saved. The passphrase prompt was cancelled.");
 					return;
 				}
 				this.succeed();

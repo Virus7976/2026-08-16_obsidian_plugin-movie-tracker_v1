@@ -370,7 +370,7 @@ export class SetupSheet extends Modal {
 
 		const label = (): void => {
 			const shown = !list.classList.contains("is-collapsed");
-			toggle.setText(shown ? "Hide the steps" : `All ${total} steps done — show them`);
+			toggle.setText(shown ? "Hide the steps" : `All ${total} steps done. Show them`);
 			toggle.setAttr("aria-expanded", String(shown));
 		};
 		toggle.addEventListener("click", () => {
@@ -463,7 +463,7 @@ export class SetupSheet extends Modal {
 				})
 				// It is on screen and selectable either way, which is the part
 				// that actually has to work.
-				.catch(() => new Notice("Reel: couldn't copy — type it from the screen."));
+				.catch(() => new Notice("Reel: couldn't copy. Type it from the screen."));
 		});
 	}
 

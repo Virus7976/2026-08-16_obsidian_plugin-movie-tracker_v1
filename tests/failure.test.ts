@@ -7,7 +7,9 @@
  * a bad key as a transient fault gives them a Retry button that can only fail.
  */
 
-import { diagnose, worthReporting } from "../src/util/failure";
+import { diagnose, failureText, worthReporting } from "../src/util/failure";
+import * as fs from "fs";
+import * as path from "path";
 
 let pass = 0;
 let fail = 0;
@@ -81,6 +83,56 @@ ok(!worthReporting("offline", true), "background work stays quiet when offline")
 ok(worthReporting("offline", false), "but an action you just took does not");
 ok(worthReporting("auth", true), "a bad key is worth saying even in the background");
 ok(worthReporting("server", true), "and so is a server fault");
+
+/* ---- the notice line reads as plain sentences ---- */
+
+// The notice used to join context and diagnosis with an em dash. It now reads
+// as two short sentences, whatever punctuation the caller ended on.
+const DASH = "\u2014";
+eq(
+	failureText("Could not look that title up", "TMDB is rate limiting."),
+	"Could not look that title up. TMDB is rate limiting.",
+	"context and message are two sentences"
+);
+eq(failureText("Couldn't run that.", "That didn't work."), "Couldn't run that. That didn't work.", "a trailing full stop is not doubled");
+eq(failureText("Couldn't load Discover:", "x"), "Couldn't load Discover. x", "a trailing colon is dropped");
+eq(failureText(undefined, "That didn't work."), "That didn't work.", "no context is just the message");
+eq(failureText("  ", "m"), "m", "blank context is no context");
+for (const [status, online] of [[undefined, false], [401, true], [404, true], [429, true], [500, true], [undefined, true]] as const) {
+	const d = diagnose(status, online);
+	ok(!d.message.includes(DASH), `no em dash in the ${d.kind} message`);
+}
+
+/* ---- no em dash in copy a person reads ---- */
+
+// Every string literal in src that holds an em dash inside a sentence. Code
+// comments, console lines, the changelog history, the debug snapshot and a
+// lone dash standing for an empty value are not copy.
+{
+	const root = path.join(__dirname, "..", "src");
+	const hits: string[] = [];
+	const literal = /"[^"]*"|`[^`]*`|'[^']*'/g;
+	const walk = (dir: string) => {
+		for (const name of fs.readdirSync(dir)) {
+			const p = path.join(dir, name);
+			if (fs.statSync(p).isDirectory()) walk(p);
+			else if (p.endsWith(".ts") && !/(changelog|snapshot)\.ts$/.test(p)) {
+				fs.readFileSync(p, "utf8")
+					.split(/\r?\n/)
+					.forEach((line, i) => {
+						if (!line.includes(DASH)) return;
+						const t = line.trim();
+						if (/^(\/\/|\*|\/\*)/.test(t) || /console\.(warn|error|log)/.test(t)) return;
+						const lits = line.match(literal) ?? [];
+						const prose = lits.some((l) => l.includes(DASH) && l.replace(/[\s"'`]/g, "") !== DASH);
+						if (prose) hits.push(`${path.relative(root, p)}:${i + 1}`);
+					});
+			}
+		}
+	};
+	walk(root);
+	eq(hits, [], "no user-facing string in src holds an em dash");
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

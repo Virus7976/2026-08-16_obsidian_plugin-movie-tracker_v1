@@ -85,7 +85,7 @@ eq("absent is absent", traktRating(undefined), undefined);
 
 const short = { entry: entry(), text: "Loved it.", spoiler: false };
 eq("two words is a complaint, not a 422", traktComplaint(short)?.includes("at least 5 words"), true);
-eq("and it says how many there were", traktComplaint(short)?.includes("is 2"), true);
+eq("and it says how many there were", traktComplaint(short)?.includes("has 2"), true);
 eq(
 	"exactly five words is allowed",
 	traktComplaint({ entry: entry(), text: "One two three four five", spoiler: false }),

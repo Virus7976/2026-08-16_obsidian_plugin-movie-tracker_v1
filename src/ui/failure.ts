@@ -12,7 +12,7 @@
  */
 
 import { Notice } from "obsidian";
-import { diagnose, worthReporting, type Diagnosis } from "../util/failure";
+import { diagnose, failureText, worthReporting, type Diagnosis } from "../util/failure";
 import { TmdbError } from "../tmdb";
 import { MissingKeyError } from "../credentials";
 import { redact } from "../secrets";
@@ -59,7 +59,7 @@ export function reportFailure(error: unknown, opts: FailureOptions = {}): Diagno
 	const d = diagnoseError(error);
 
 	if (!worthReporting(d.kind, opts.background === true)) {
-		console.warn("Reel: offline —", opts.context ?? "background work", "skipped");
+		console.warn("Reel: offline:", opts.context ?? "background work", "skipped");
 		return d;
 	}
 
@@ -70,7 +70,7 @@ export function reportFailure(error: unknown, opts: FailureOptions = {}): Diagno
 	const notice = new Notice("", d.retryable ? 12000 : 9000);
 	const el = notice.noticeEl;
 	el.addClass("reel-undo-notice");
-	el.createSpan({ text: opts.context ? `${opts.context} — ${d.message}` : d.message });
+	el.createSpan({ text: failureText(opts.context, d.message) });
 
 	// No Settings button, despite it being the obvious affordance: opening a
 	// plugin's own settings tab needs `app.setting`, which is undocumented

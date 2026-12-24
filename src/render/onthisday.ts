@@ -58,7 +58,7 @@ function card(plugin: ReelPlugin, hit: Anniversary): HTMLElement {
 	if (!entry) return el;
 	el.setAttr("role", "button");
 	el.setAttr("tabindex", "0");
-	el.setAttr("aria-label", `${hit.viewing.title}, watched ${prettyDate(hit.viewing.date)} — open it`);
+	el.setAttr("aria-label", `${hit.viewing.title}, watched ${prettyDate(hit.viewing.date)}. Open it`);
 	const open = () => void plugin.openDetail(entry);
 	el.addEventListener("click", open);
 	el.addEventListener("keydown", (ev: KeyboardEvent) => {

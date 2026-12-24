@@ -260,6 +260,13 @@ export class Library extends Events {
 		return [...set].sort();
 	}
 
+	/** How many titles carry each list name, for the picker's counts and order. */
+	listCounts(): Map<string, number> {
+		const counts = new Map<string, number>();
+		for (const e of this.entries.values()) e.lists.forEach((l) => counts.set(l, (counts.get(l) ?? 0) + 1));
+		return counts;
+	}
+
 	/** Distinct genres across the library, for the filter chips. */
 	genres(): string[] {
 		const set = new Set<string>();

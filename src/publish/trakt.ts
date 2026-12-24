@@ -321,7 +321,7 @@ export class TraktClient {
 		if (res.status === 409) throw new TraktError("You've already posted a review for this one on Trakt.", 409);
 		if (res.status === 420) throw new TraktError("Trakt account limit reached.", 420);
 		if (res.status === 422) {
-			throw new TraktError("Trakt wouldn't accept that review — comments need at least five words.", 422);
+			throw new TraktError("Trakt wouldn't accept that review. Comments need at least five words.", 422);
 		}
 		if (res.status >= 400) throw new TraktError(redact(`Trakt error ${res.status}.`), res.status);
 

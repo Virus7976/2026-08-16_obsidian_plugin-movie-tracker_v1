@@ -671,7 +671,7 @@ export class DetailScreen {
 			// Unnamed before this: the photo has an empty alt (it is
 			// decorative) and the name is a child span, so there was nothing
 			// for the row itself to announce.
-			row.setAttr("aria-label", `${p.name} — open their filmography`);
+			row.setAttr("aria-label", `${p.name}. Open their filmography`);
 
 			const shot = row.createDiv({ cls: "reel-person-shot" });
 			const src = this.plugin.tmdb.posterUrl(p.profile_path, "w185");
@@ -1029,7 +1029,7 @@ export class DetailScreen {
 			// majority of voters, above a minimum sample, said it happens.
 			box.createDiv({
 				cls: "reel-dim",
-				text: "Topics a majority of DoesTheDogDie voters confirmed. Not severity-rated — IMDb's guide below grades them.",
+				text: "Topics a majority of DoesTheDogDie voters confirmed. Not severity-rated. IMDb's guide below grades them.",
 			});
 			for (const topic of e.contentTopics.slice(0, 40)) {
 				const row = box.createDiv({ cls: "reel-content-row" });
@@ -1267,7 +1267,7 @@ export class DetailScreen {
 		if (isTv && epAvg != null) {
 			ratingBox.createDiv({
 				cls: "reel-hint",
-				text: `Episode average ${epAvg.toFixed(1)} — set automatically until you rate the series yourself.`,
+				text: `Episode average ${epAvg.toFixed(1)}. Used until you rate the series yourself.`,
 			});
 		}
 
@@ -1378,7 +1378,7 @@ export class DetailScreen {
 				const file = this.file;
 				if (!file) return;
 				await this.plugin.notes.restartSeries(file, e.rating);
-				this.plugin.undo.offer("Progress reset — previous run recorded");
+				this.plugin.undo.offer("Progress reset. Previous run kept");
 			});
 		}
 
@@ -1421,8 +1421,11 @@ export class DetailScreen {
 				const file = this.file;
 				if (!file) return;
 				try {
+					const path = file.path;
+					const content = await this.plugin.app.vault.read(file);
 					await this.plugin.app.fileManager.trashFile(file);
-					new Notice(`${e.title} moved to trash`);
+					this.plugin.undo.recordRemoval(path, content, `removing ${e.title}`);
+					this.plugin.undo.offer(`${e.title} moved to trash`);
 					this.onBack();
 				} catch (err) {
 					new Notice(`Reel: ${redact(err)}`);
@@ -1816,7 +1819,7 @@ export class DetailScreen {
 			return;
 		}
 		const wrap = slot.createDiv({ cls: "reel-panel reel-written" });
-		wrap.createDiv({ cls: "reel-panel-title", text: `What you wrote — ${pieces.length}` });
+		wrap.createDiv({ cls: "reel-panel-title", text: `What you wrote · ${pieces.length}` });
 		const holder = new Component();
 		holder.load();
 		for (const p of pieces) {
@@ -1845,7 +1848,7 @@ export class DetailScreen {
 		const e = this.entry;
 		if (!e.watched.length) return;
 		const wrap = main.createDiv({ cls: "reel-panel" });
-		wrap.createDiv({ cls: "reel-panel-title", text: `Watch history — ${e.watched.length}` });
+		wrap.createDiv({ cls: "reel-panel-title", text: `Watch history · ${e.watched.length}` });
 		const list = wrap.createDiv({ cls: "reel-history" });
 		for (const w of [...e.watched].reverse()) {
 			const row = list.createDiv({ cls: "reel-history-row" });

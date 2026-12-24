@@ -211,7 +211,7 @@ export function paintStats(plugin: ReelPlugin, el: HTMLElement, opts: StatsOptio
 			title: `${watched.length} ${watched.length === 1 ? "film" : "films"}${
 				shows.length ? ` · ${shows.length} series` : ""
 			}`,
-			sub: `Most recently — ${heroFor.title}`,
+			sub: `Most recently: ${heroFor.title}`,
 			subject: heroFor,
 		});
 	}
@@ -266,7 +266,7 @@ export function paintStats(plugin: ReelPlugin, el: HTMLElement, opts: StatsOptio
 		if (all.length > CAP) {
 			found.createDiv({
 				cls: "reel-found-more",
-				text: `and ${all.length - CAP} more — the numbers below count all ${all.length}.`,
+				text: `and ${all.length - CAP} more. The numbers below count all ${all.length}.`,
 			});
 		}
 	}
@@ -324,7 +324,7 @@ export function paintStats(plugin: ReelPlugin, el: HTMLElement, opts: StatsOptio
 		if (wash) {
 			t.addClass("has-wash");
 			t.createDiv({ cls: "reel-tile-wash" }).setCssProps({ "--reel-wash": `url("${wash}")` });
-			t.setAttr("title", `${label} — ${art?.title ?? ""}`.trim());
+			t.setAttr("title", `${label}: ${art?.title ?? ""}`.trim());
 		}
 		t.createDiv({ cls: "reel-tile-value", text: value });
 		t.createDiv({ cls: "reel-tile-label", text: label });
@@ -355,7 +355,7 @@ export function paintStats(plugin: ReelPlugin, el: HTMLElement, opts: StatsOptio
 		t.addClass("is-clickable");
 		t.setAttr("role", "button");
 		t.setAttr("tabindex", "0");
-		t.setAttr("aria-label", `${label} — ${value}. Show them.`);
+		t.setAttr("aria-label", `${label}: ${value}. Show them.`);
 		t.addEventListener("click", go);
 		t.addEventListener("keydown", (ev: KeyboardEvent) => {
 			if (ev.key === "Enter" || ev.key === " ") {
@@ -518,19 +518,19 @@ export function paintStats(plugin: ReelPlugin, el: HTMLElement, opts: StatsOptio
 
 	const facts: { label: string; value: string; entry?: Entry }[] = [];
 	if (topRated.length) {
-		facts.push({ label: "Highest rated", value: `${topRated[0].title} — ${topRated[0].rating}★`, entry: topRated[0] });
+		facts.push({ label: "Highest rated", value: `${topRated[0].title} · ${topRated[0].rating}★`, entry: topRated[0] });
 	}
 	if (topRated.length > 1) {
 		const worst = topRated[topRated.length - 1];
-		facts.push({ label: "Lowest rated", value: `${worst.title} — ${worst.rating}★`, entry: worst });
+		facts.push({ label: "Lowest rated", value: `${worst.title} · ${worst.rating}★`, entry: worst });
 	}
 	if (longest) {
-		facts.push({ label: "Longest", value: `${longest.title} — ${formatMinutes(longest.runtime ?? 0)}`, entry: longest });
+		facts.push({ label: "Longest", value: `${longest.title} · ${formatMinutes(longest.runtime ?? 0)}`, entry: longest });
 	}
 	if (mostRewatched) {
 		facts.push({
 			label: "Most rewatched",
-			value: `${mostRewatched.title} — ${mostRewatched.watched.length}×`,
+			value: `${mostRewatched.title} · ${mostRewatched.watched.length}×`,
 			entry: mostRewatched,
 		});
 	}
@@ -762,7 +762,7 @@ export function paintStats(plugin: ReelPlugin, el: HTMLElement, opts: StatsOptio
 	}
 	if (seenShows.length) {
 		tally(charts, "Top creators", seenShows, (e) => e.creators.map(unlink), undefined, undefined, plugin);
-		tally(charts, "Top actors — TV", seenShows, (e) => e.cast.map(unlink), undefined, undefined, plugin, true);
+		tally(charts, "Top actors in TV", seenShows, (e) => e.cast.map(unlink), undefined, undefined, plugin, true);
 	}
 
 	tally(charts, "Genres", seenAll, (e) => e.genres, 10, undefined, plugin);
@@ -949,7 +949,7 @@ function providerSplit(el: HTMLElement, rows: Entry[], plugin?: ReelPlugin): voi
 		}))
 		.sort((a, b) => b.n - a.n || a.label.localeCompare(b.label))
 		.slice(0, 12);
-	bars(el, "Streaming on — whole library", data, "", plugin);
+	bars(el, "Streaming on, whole library", data, "", plugin);
 }
 
 function bars(el: HTMLElement, title: string, data: Bar[], suffix = "", plugin?: ReelPlugin): void {
@@ -1115,7 +1115,7 @@ function bars(el: HTMLElement, title: string, data: Bar[], suffix = "", plugin?:
 		}
 
 		const label = head.createDiv({ cls: "reel-chart-label", text: d.label });
-		label.setAttr("title", d.note ? `${d.label} — ${d.note}` : d.label);
+		label.setAttr("title", d.note ? `${d.label}: ${d.note}` : d.label);
 		if (d.note) label.createDiv({ cls: "reel-chart-sub", text: d.note });
 		head.createDiv({ cls: "reel-chart-value", text: `${d.n}${suffix}` });
 
@@ -1205,7 +1205,7 @@ function bars(el: HTMLElement, title: string, data: Bar[], suffix = "", plugin?:
 			const open =
 				d.go ??
 				(matches.length
-					? () => new TitlesSheet(plugin, d.label, matches, `${title} — ${d.n}`).open()
+					? () => new TitlesSheet(plugin, d.label, matches, `${title} · ${d.n}`).open()
 					: () => void plugin.openViewWithSearch(d.search ?? d.label, "stats"));
 			row.addEventListener("click", open);
 			row.addEventListener("keydown", (ev: KeyboardEvent) => {
@@ -1467,7 +1467,7 @@ function paintHeatmap(
 			// shades, and every one of these is a small square.
 			const level = Math.min(4, Math.ceil((hits.length / peak) * 4));
 			cell.addClass(`is-l${level}`);
-			cell.setAttr("title", `${prettyDate(key)} — ${hits.length} ${hits.length === 1 ? "film" : "films"}`);
+			cell.setAttr("title", `${prettyDate(key)}: ${hits.length} ${hits.length === 1 ? "film" : "films"}`);
 			cell.setAttr("role", "button");
 			cell.setAttr("tabindex", "0");
 			cell.setAttr("aria-label", `${prettyDate(key)}, ${hits.length} watched`);

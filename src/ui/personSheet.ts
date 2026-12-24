@@ -163,7 +163,7 @@ export class PersonSheet extends Modal {
 			const liked = !!this.plugin.settings.people[key]?.liked;
 			heart.toggleClass("is-on", liked);
 			heart.setAttr("aria-pressed", String(liked));
-			heart.setAttr("aria-label", liked ? `${person.name} — liked` : `Like ${person.name}`);
+			heart.setAttr("aria-label", liked ? `${person.name}, liked` : `Like ${person.name}`);
 			glyph.setText(liked ? "♥" : "♡");
 			word.setText(liked ? "Liked" : "Like");
 		};
@@ -217,12 +217,12 @@ export class PersonSheet extends Modal {
 		const appearances = credits.filter(isAppearance);
 		const lead = roles.length ? roles : appearances;
 
-		this.renderGrid(person, lead, `Known for — ${lead.length} titles`);
+		this.renderGrid(person, lead, `Known for · ${lead.length} titles`);
 
 		if (roles.length && appearances.length) {
 			const fold = this.contentEl.createEl("button", {
 				cls: "reel-person-fold",
-				text: `As themselves — ${appearances.length} appearances`,
+				text: `As themselves · ${appearances.length} appearances`,
 			});
 			fold.addEventListener("click", () => {
 				fold.remove();

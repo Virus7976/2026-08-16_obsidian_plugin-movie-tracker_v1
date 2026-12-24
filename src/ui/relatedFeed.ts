@@ -52,7 +52,7 @@ export function paintRelatedFeed(plugin: ReelPlugin, el: HTMLElement, opts: Rela
 		const c = list.createDiv({ cls: "reel-related-card" });
 		c.setAttr("role", "button");
 		c.setAttr("tabindex", "0");
-		c.setAttr("aria-label", `${title} — see details`);
+		c.setAttr("aria-label", `Details for ${title}`);
 		const poster = c.createDiv({ cls: "reel-related-poster" });
 		plugin.posters.attach(poster, { posterUrl: plugin.tmdb.posterUrl(r.poster_path, "w342") ?? undefined, title });
 		c.createDiv({ cls: "reel-related-title", text: title });

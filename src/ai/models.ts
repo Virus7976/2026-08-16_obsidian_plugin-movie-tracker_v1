@@ -38,10 +38,10 @@ const SLUG = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(:[a-z0-9][a-z0-9._-]*)
  */
 export function slugProblem(raw: string): string | null {
 	const slug = raw.trim();
-	if (!slug) return "Empty — Reel will use its default model";
+	if (!slug) return "Empty. Reel uses its default model";
 	if (/\s/.test(slug)) return "A model slug has no spaces in it";
 	if (/^https?:/i.test(slug)) return "That looks like a URL. A slug is just vendor/model";
-	if (!slug.includes("/")) return "Missing the vendor — slugs look like vendor/model";
+	if (!slug.includes("/")) return "Missing the vendor. Slugs look like vendor/model";
 	if (slug !== slug.toLowerCase()) return "Model slugs are lowercase";
 	if (!SLUG.test(slug)) return "That is not the shape of a model slug";
 	return null;

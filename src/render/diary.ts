@@ -124,7 +124,7 @@ class DiaryBlock extends MarkdownRenderChild {
 				icon: "calendar-days",
 				title: "No viewings logged yet",
 				body: hasFilms
-					? "You have watched titles, but none carry a date. The Diary reads dates, so anything without one stays out of it — log a viewing to place it."
+					? "You have watched titles, but none carry a date. The Diary reads dates, so anything without one stays out of it. Log a viewing to place it."
 					: "Log something you have seen and it appears here, newest first.",
 				actions: [{ label: "Log a viewing", primary: true, onClick: () => this.plugin.openSearch() }],
 			});

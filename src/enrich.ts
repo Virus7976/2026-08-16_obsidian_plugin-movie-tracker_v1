@@ -198,7 +198,7 @@ export class DtddClient {
 			// A wrong key returns an error status rather than an empty result,
 			// which findId turns into null — so null here is inconclusive
 			// rather than proof the key is bad.
-			return id == null ? { ok: false, error: "No response — check the key." } : { ok: true };
+			return id == null ? { ok: false, error: "No response. Check the key." } : { ok: true };
 		} catch (e) {
 			return { ok: false, error: redact(e) };
 		}

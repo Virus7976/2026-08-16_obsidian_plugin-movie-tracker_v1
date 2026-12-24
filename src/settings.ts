@@ -315,7 +315,7 @@ export const DEFAULT_SETTINGS: ReelSettings = {
 
 const MODE_LABELS: Record<KeyMode, string> = {
 	encrypted: "Encrypted in vault (recommended)",
-	session: "Session only — never written to disk",
+	session: "Session only. Never written to disk",
 	plain: "Plain text in vault (not recommended)",
 };
 
@@ -451,7 +451,7 @@ export class ReelSettingTab extends PluginSettingTab {
 					// The unfinished one first when there is one: it is the only
 					// part of this line anybody can act on.
 					const on = `${st.done.length} of ${FEATURES.length - 1} on`;
-					return half ? `Ready — ${on} · ${half}` : `Ready — ${on}`;
+					return half ? `Ready: ${on} · ${half}` : `Ready: ${on}`;
 				},
 				render: (el) => this.renderSetup(el),
 			},
@@ -475,7 +475,7 @@ export class ReelSettingTab extends PluginSettingTab {
 				id: "folders",
 				title: "Folders",
 				keywords: "path vault location posters people",
-				summary: () => `${s.filmFolder || "—"} · ${s.seriesFolder || "—"}`,
+				summary: () => `${s.filmFolder || "Vault root"} · ${s.seriesFolder || "Vault root"}`,
 				render: (el) => this.renderFolders(el),
 			},
 			{
@@ -501,7 +501,7 @@ export class ReelSettingTab extends PluginSettingTab {
 				keywords: "trakt mastodon post public share spoiler hashtags",
 				summary: () => {
 					const on = [s.publishTrakt && "Trakt", s.publishMastodon && "Mastodon"].filter(Boolean);
-					return on.length ? on.join(", ") : "Off — nothing leaves your vault";
+					return on.length ? on.join(", ") : "Off. Nothing leaves your vault";
 				},
 				render: (el) => this.renderPublishing(el),
 			},
@@ -539,7 +539,7 @@ export class ReelSettingTab extends PluginSettingTab {
 				title: "Maintenance",
 				cls: "is-actions",
 				keywords: "rebuild clear cache delete posters index repair",
-				summary: () => "Runs immediately — some of it deletes files",
+				summary: () => "Runs at once. Some of it deletes files",
 				render: (el) => this.renderMaintenance(el),
 			},
 			{
@@ -1189,7 +1189,7 @@ export class ReelSettingTab extends PluginSettingTab {
 			} else if (s.keyBlob) {
 				status.createSpan({
 					cls: store.isUnlocked ? "reel-pill ok" : "reel-pill",
-					text: store.isUnlocked ? "Unlocked" : "Encrypted — locked",
+					text: store.isUnlocked ? "Unlocked" : "Encrypted and locked",
 				});
 			} else if (s.keysPlain && Object.keys(s.keysPlain).length) {
 				/*
@@ -1328,7 +1328,7 @@ export class ReelSettingTab extends PluginSettingTab {
 		keyField(
 			"tmdb",
 			"TMDB key or read access token",
-			"Required. A v4 read access token (starts with eyJ) is preferred — it travels in an Authorization header rather than the URL, so it can't end up in a log."
+			"Required. Use the v4 read access token (starts with eyJ). It goes in a header, not the URL."
 		);
 		keyField(
 			"omdb",
@@ -1338,7 +1338,7 @@ export class ReelSettingTab extends PluginSettingTab {
 		keyField(
 			"dtdd",
 			"DoesTheDogDie key",
-			"Optional, and the best available answer to content filtering — community votes per topic, so you can tell one scene from constant. Request a free key at doesthedogdie.com/api."
+			"Optional. Adds community votes per content topic, so you can tell one scene from constant. Get a free key at doesthedogdie.com/api."
 		);
 
 		new Setting(el)
@@ -1475,8 +1475,8 @@ export class ReelSettingTab extends PluginSettingTab {
 				.setName("Change passphrase")
 				.setDesc(
 					"Asks for your current passphrase, then seals the same keys with a new one. The keys themselves are " +
-						"unchanged, so nothing needs re-issuing. Forgotten the current one? Nothing here can recover it — " +
-						"remove every key below and enter them again."
+						"unchanged, so nothing needs re-issuing. Forgotten the current one? Nothing here can recover it. " +
+						"Remove every key below and enter them again."
 				)
 				.addButton((b) =>
 					b.setButtonText("Change").onClick(async () => {
@@ -1889,7 +1889,7 @@ export class ReelSettingTab extends PluginSettingTab {
 		});
 
 		this.folderField(el, "filmFolder", "Films folder", "One note per film.");
-		this.folderField(el, "seriesFolder", "Series folder", "One note per show — not per season or episode.");
+		this.folderField(el, "seriesFolder", "Series folder", "One note per show, not per season or episode.");
 		this.folderField(el, "posterFolder", "Poster folder", "Shared by films and series.");
 		this.folderField(
 			el,
@@ -1902,7 +1902,7 @@ export class ReelSettingTab extends PluginSettingTab {
 			cls: "reel-callout",
 			text:
 				"Everything Reel writes lives under these four folders and its own plugin folder. " +
-				"It never creates notes anywhere else — the daily-note link, if you turn it on, only appends to a note you already have.",
+				"The daily-note link, if on, only appends to a note you already have.",
 		});
 	}
 
@@ -2327,7 +2327,7 @@ export class ReelSettingTab extends PluginSettingTab {
 		new Setting(wrap)
 			.setName("Daily note folder")
 			.setDesc(
-				"Where your daily notes live — leave empty for the vault root. Files must be named YYYY-MM-DD.md. " +
+				"Where your daily notes live. Leave empty for the vault root. Files must be named YYYY-MM-DD.md. " +
 					"Reel asks rather than reading the Daily Notes plugin's configuration, which is undocumented API."
 			)
 			.addText((t) => {
@@ -2436,7 +2436,7 @@ export class ReelSettingTab extends PluginSettingTab {
 
 		new Setting(el)
 			.setName("Track specials")
-			.setDesc("Include season 0 — Christmas episodes, OVAs, and the like.")
+			.setDesc("Include season 0: specials, Christmas episodes and OVAs.")
 			.addToggle((t) =>
 				t.setValue(this.plugin.settings.includeSpecials).onChange(async (v) => {
 					this.plugin.settings.includeSpecials = v;
@@ -2448,7 +2448,7 @@ export class ReelSettingTab extends PluginSettingTab {
 	private renderReviews(el: HTMLElement): void {
 		new Setting(el)
 			.setName("Ask for a review when logging")
-			.setDesc("Adds a review box to the log sheet. Reviews are appended to the note body under a dated heading — never overwriting what's already there.")
+			.setDesc("Adds a review box to the log sheet. Reviews are appended to the note body under a dated heading.")
 			.addToggle((t) =>
 				t.setValue(this.plugin.settings.askForReview).onChange(async (v) => {
 					this.plugin.settings.askForReview = v;
@@ -2458,7 +2458,7 @@ export class ReelSettingTab extends PluginSettingTab {
 
 		new Setting(el)
 			.setName("Link from today's daily note")
-			.setDesc("Appends a link when you log something. Only if today's daily note already exists — Reel will not create one.")
+			.setDesc("Appends a link to today's daily note when you log something, if that note exists.")
 			.addToggle((t) =>
 				t.setValue(this.plugin.settings.linkFromDailyNote).onChange(async (v) => {
 					this.plugin.settings.linkFromDailyNote = v;
@@ -2537,7 +2537,7 @@ export class ReelSettingTab extends PluginSettingTab {
 
 		new Setting(el)
 			.setName("Also hide unrated titles")
-			.setDesc("Strict mode. An unrated title is unknown, not safe — turn this on if that distinction matters to you.")
+			.setDesc("Strict mode. Treats an unrated title as unknown, not safe.")
 			.addToggle((t) =>
 				t.setValue(this.plugin.settings.hideUnrated).onChange(async (v) => {
 					this.plugin.settings.hideUnrated = v;
@@ -2550,7 +2550,7 @@ export class ReelSettingTab extends PluginSettingTab {
 	private renderBehaviour(el: HTMLElement): void {
 		new Setting(el)
 			.setName("Rating scale")
-			.setDesc("Five stars with halves. Fixed — the stored numbers and the star widget assume it.")
+			.setDesc("Five stars with halves. This can't be changed.")
 			.addText((t) => t.setValue("★ 0.5 – 5.0").setDisabled(true));
 
 		new Setting(el)
@@ -2632,7 +2632,7 @@ export class ReelSettingTab extends PluginSettingTab {
 			.setDesc("w342 is about 30 KB per title and is what the grid is tuned for.")
 			.addDropdown((d) =>
 				d
-					.addOptions({ w185: "w185 — smallest", w342: "w342 — recommended", w500: "w500 — sharpest" })
+					.addOptions({ w185: "w185 (smallest)", w342: "w342 (recommended)", w500: "w500 (sharpest)" })
 					.setValue(this.plugin.settings.posterQuality)
 					.onChange(async (v) => {
 						this.plugin.settings.posterQuality = v as ReelSettings["posterQuality"];
@@ -2769,7 +2769,7 @@ export class ReelSettingTab extends PluginSettingTab {
 
 		new Setting(maint)
 			.setName("Clear cached responses")
-			.setDesc("Metadata Reel has already fetched. Clearing costs requests, not data — everything refetches on demand.")
+			.setDesc("Metadata Reel has already fetched. Clearing it loses no data. It refetches when needed.")
 			.addButton((b) =>
 				b.setButtonText("Clear").onClick(async () => {
 					const n = await this.plugin.tmdb.clearCache();

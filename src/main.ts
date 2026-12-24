@@ -474,7 +474,7 @@ export default class ReelPlugin extends Plugin {
 		// A backfill in flight is writing posters this would judge unreferenced,
 		// because the frontmatter that will point at them is not written yet.
 		if (this.posters.busy) {
-			new Notice("Reel: posters are still downloading — try again once that finishes.");
+			new Notice("Reel: posters are still downloading. Try again when they finish.");
 			return;
 		}
 		const orphans = this.posters.findOrphans();
@@ -542,7 +542,7 @@ export default class ReelPlugin extends Plugin {
 		const stats = this.people.cacheStats();
 		const kb = Math.round(stats.bytes / 1024);
 		return [
-			`Images live in ${folder}, not your attachments folder${clash ? " — WARNING: that folder is inside it. Pick another." : ""}.`,
+			`Images live in ${folder}, not your attachments folder${clash ? ". That folder is inside it, so pick another" : ""}.`,
 			hidden ? "Hidden from the phone gallery." : "NOT hidden from the gallery: could not write .nomedia.",
 			`${stats.count} cast photos saved (${kb} KB).`,
 		].join(" ");
@@ -564,7 +564,7 @@ export default class ReelPlugin extends Plugin {
 		// sentence saying so.
 		if (offline()) {
 			new Notice(
-				"Reel: you're offline — searching TMDB needs a connection. Everything already in your library still works.",
+				"Reel: you're offline. Searching TMDB needs a connection. Everything already in your library still works.",
 				7000
 			);
 			return;
@@ -731,7 +731,7 @@ export default class ReelPlugin extends Plugin {
 					void uiSnapshot().then((text) =>
 						navigator.clipboard
 							.writeText(text)
-							.then(() => new Notice(`Snapshot copied — ${text.length.toLocaleString()} characters.`, 5000))
+							.then(() => new Notice(`Snapshot copied (${text.length.toLocaleString()} characters).`, 5000))
 							.catch(() => void this.writeSnapshotFile(text))
 					);
 				}, 10000);
@@ -809,7 +809,7 @@ export default class ReelPlugin extends Plugin {
 					new Notice(
 						n
 							? `Reel: cached ${n} headshot${n === 1 ? "" : "s"}.`
-							: "Reel: nothing to fetch — add or refresh a title first, since only notes written since 0.7.45 carry the cast ids a photo is found by."
+							: "Reel: nothing to fetch. Add or refresh a title first so its note has cast ids."
 					);
 				} catch (e) {
 					new Notice(`Reel: ${redact(e)}`);
@@ -838,7 +838,7 @@ export default class ReelPlugin extends Plugin {
 							(plan.scaleHalved
 								? "Ratings look like they are out of 10, so they will be halved."
 								: "Ratings look like they are already out of 5, so they will be kept as they are.") +
-							" Only frontmatter is rewritten — your prose is untouched.",
+							" Only frontmatter is rewritten.",
 						confirmText: `Convert ${plan.scanned}`,
 					});
 					if (!ok) return;
@@ -933,7 +933,7 @@ export default class ReelPlugin extends Plugin {
 					new Notice(
 						written
 							? `Reel: created ${written} Bases view${written === 1 ? "" : "s"} in ${folder}.`
-							: "Reel: those Bases views already exist — nothing overwritten."
+							: "Reel: those Bases views already exist. Nothing was changed."
 					);
 				} catch (e) {
 					new Notice(`Reel: ${redact(e)}`);
@@ -1028,9 +1028,9 @@ export default class ReelPlugin extends Plugin {
 			const body = `\`\`\`\n${text}\n\`\`\`\n`;
 			if (existing instanceof TFile) await this.app.vault.modify(existing, body);
 			else await this.app.vault.create(path, body);
-			new Notice(`Clipboard unavailable — snapshot written to "${path}".`, 8000);
+			new Notice(`Clipboard unavailable. Snapshot saved to "${path}".`, 8000);
 		} catch (e) {
-			new Notice(`Reel: could not save the snapshot — ${redact(e)}`, 8000);
+			new Notice(`Reel: could not save the snapshot. ${redact(e)}`, 8000);
 		}
 	}
 

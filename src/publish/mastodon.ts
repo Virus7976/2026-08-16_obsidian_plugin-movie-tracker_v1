@@ -185,7 +185,7 @@ export class MastodonClient {
 		 * text. That is what the field is for, and it is the difference between
 		 * warning someone and spoiling them while saying the word "spoiler".
 		 */
-		if (payload.spoiler) body.spoiler_text = `Spoilers — ${payload.entry.title}`;
+		if (payload.spoiler) body.spoiler_text = `Spoilers: ${payload.entry.title}`;
 
 		let res;
 		try {

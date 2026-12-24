@@ -214,7 +214,7 @@ function draw(
 					cls: `reel-yours-publish clickable-icon${gone ? " is-published" : ""}`,
 					attr: {
 						type: "button",
-						"aria-label": gone ? "Published — publish again" : "Publish this review",
+						"aria-label": gone ? "Published. Publish again" : "Publish this review",
 					},
 				});
 				setIcon(send, gone ? "check-circle-2" : "send");
@@ -457,7 +457,7 @@ export class ReviewEditor extends Modal {
 			// Redacted for the same reason every other error in Reel is: a
 			// message can carry a path, and a path can carry more than you meant
 			// to paste into a bug report.
-			new Notice(`Reel could not save that review — ${redact(e)}`);
+			new Notice(`Reel could not save that review. ${redact(e)}`);
 			button.disabled = false;
 			button.setText("Save");
 			this.saving = false;

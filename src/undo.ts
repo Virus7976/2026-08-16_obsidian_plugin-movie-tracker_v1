@@ -111,6 +111,29 @@ export class UndoService {
 		});
 	}
 
+	/**
+	 * Reverse removing a title by writing its note back where it was.
+	 *
+	 * The note itself went to the trash, so it is recoverable either way; this
+	 * makes the common case (wrong title, tapped twice) one tap instead of a
+	 * trip to the trash folder. The text is written back verbatim. If a note
+	 * already sits at that path, nothing is overwritten.
+	 */
+	recordRemoval(path: string, content: string, label: string): void {
+		this.stack.push({
+			label,
+			path,
+			keepOnDelete: true,
+			apply: async () => {
+				const vault = this.plugin.app.vault;
+				if (vault.getAbstractFileByPath(path)) throw new Error("a note is already at that path");
+				const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+				if (folder && !vault.getAbstractFileByPath(folder)) await vault.createFolder(folder);
+				await vault.create(path, content);
+			},
+		});
+	}
+
 	/* ------------------------------------------------------------------ */
 	/* Offering                                                            */
 	/* ------------------------------------------------------------------ */
@@ -179,7 +202,7 @@ export class UndoService {
 			// busy should still be there to try again, and one that failed
 			// because the note is gone will be dropped by the delete handler.
 			this.stack.push(step);
-			new Notice(`Reel: could not undo — ${redact(e)}`);
+			new Notice(`Reel: could not undo. ${redact(e)}`);
 			return null;
 		}
 	}

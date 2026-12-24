@@ -68,8 +68,8 @@ export class LogSheet extends Modal {
 		contentEl.createEl("h3", { cls: "reel-log-title", text: title });
 
 		const sub = contentEl.createDiv({ cls: "reel-log-sub" });
-		if (isTv) sub.setText(isNew ? "Adding a series — track episodes from its note." : "Series");
-		else if (rewatchCount > 0) sub.setText(`Rewatch — ${rewatchCount} previous viewing${rewatchCount === 1 ? "" : "s"}`);
+		if (isTv) sub.setText(isNew ? "Adding a series. Track episodes from its note." : "Series");
+		else if (rewatchCount > 0) sub.setText(`Rewatch · ${rewatchCount} previous viewing${rewatchCount === 1 ? "" : "s"}`);
 		else sub.setText("First viewing");
 
 		/* ---- watched / watchlist ------------------------------------- */
@@ -157,7 +157,7 @@ export class LogSheet extends Modal {
 		const paintHeart = () => {
 			heart.toggleClass("is-on", this.liked);
 			heart.setAttr("aria-pressed", String(this.liked));
-			heart.setAttr("aria-label", this.liked ? "Liked — tap to unlike" : "Not liked — tap to like");
+			heart.setAttr("aria-label", this.liked ? "Liked. Tap to unlike" : "Not liked. Tap to like");
 			glyph.setText(this.liked ? "♥" : "♡");
 			word.setText(this.liked ? "Liked" : "Like");
 		};

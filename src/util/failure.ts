@@ -53,7 +53,7 @@ export function diagnose(status: number | undefined, online: boolean): Diagnosis
 	if (!online) {
 		return {
 			kind: "offline",
-			message: "You're offline. Your library, diary and stats all still work — only new lookups need a connection.",
+			message: "You're offline. Your library, diary and stats still work. New lookups need a connection.",
 			retryable: true,
 		};
 	}
@@ -110,4 +110,13 @@ export function diagnose(status: number | undefined, online: boolean): Diagnosis
 export function worthReporting(kind: FailureKind, background: boolean): boolean {
 	if (!background) return true;
 	return kind !== "offline";
+}
+
+/**
+ * The line a failure notice shows: the context, then the diagnosis, as two
+ * short sentences. Never joined with a dash.
+ */
+export function failureText(context: string | undefined, message: string): string {
+	const c = (context ?? "").trim().replace(/[.:\s]+$/, "");
+	return c ? `${c}. ${message}` : message;
 }

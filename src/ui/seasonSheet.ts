@@ -50,7 +50,7 @@ export class SeasonSheet extends Modal {
 		paintWash(contentEl, this.plugin.posters.displayUrl(this.entry));
 
 		const head = contentEl.createDiv({ cls: "reel-season-head" });
-		head.createEl("h3", { text: `${this.entry.title} — Season ${this.season}` });
+		head.createEl("h3", { text: `${this.entry.title} · Season ${this.season}` });
 		const counter = head.createDiv({ cls: "reel-season-count" });
 
 		/* Season rating sits above the list, so it reads as being about the

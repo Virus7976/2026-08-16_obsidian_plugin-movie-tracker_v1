@@ -87,7 +87,7 @@ export function dailyStatus(folder: string, scan: Map<string, FolderTally>, toda
 
 	if (!tally) {
 		return scan.size
-			? { text: `No notes named YYYY-MM-DD in ${where} — Reel will never find one`, tone: "warn" }
+			? { text: `No notes named YYYY-MM-DD in ${where}. Reel will never find one`, tone: "warn" }
 			: { text: "No dated notes anywhere in this vault yet", tone: "info" };
 	}
 

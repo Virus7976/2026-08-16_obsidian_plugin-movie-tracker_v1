@@ -183,7 +183,7 @@ export class CredentialStore {
 				placeholder: "Paste your TMDB key or read access token",
 				cta: "Use key",
 			});
-			if (!entered) throw new MissingKeyError("tmdb", "Cancelled — no key entered.");
+			if (!entered) throw new MissingKeyError("tmdb", "Cancelled. No key entered.");
 			return this.adopt({ tmdb: entered.trim() });
 		}
 
@@ -199,7 +199,7 @@ export class CredentialStore {
 				cta: "Unlock",
 				password: true,
 			});
-			if (!pass) throw new MissingKeyError("tmdb", "Cancelled — keys stay locked.");
+			if (!pass) throw new MissingKeyError("tmdb", "Cancelled. Keys stay locked.");
 			try {
 				const decrypted = await decryptSecret(s.keyBlob, pass);
 				return this.adopt(parseBundle(decrypted));
@@ -280,7 +280,7 @@ export class CredentialStore {
 				title: this.hasStoredKey ? "Confirm passphrase" : "Set a passphrase",
 				body:
 					"This encrypts your keys inside the vault with AES-256-GCM. You'll enter it once per session. " +
-					"There is no recovery — if you forget it, you re-enter the keys instead.",
+					"There is no recovery. If you forget it, enter the keys again.",
 				placeholder: this.hasStoredKey ? "Passphrase" : "Choose a passphrase",
 				cta: "Encrypt and save",
 				password: true,
@@ -334,7 +334,7 @@ export class CredentialStore {
 				s.keysPlain = prevPlain;
 				s.keyBlob = prevBlob;
 				await this.plugin.saveSettings();
-				new Notice("Reel: storage mode unchanged — your keys were left as they were.");
+				new Notice("Reel: storage mode unchanged. Your keys are as they were.");
 				return;
 			}
 			return;
@@ -395,7 +395,7 @@ export class CredentialStore {
 			title: "New passphrase",
 			body:
 				"Everything Reel has stored is re-encrypted with this, and you'll enter it once per session from now on. " +
-				"There is still no recovery — if you forget it, you re-enter the keys instead.",
+				"There is still no recovery. If you forget it, enter the keys again.",
 			placeholder: "New passphrase",
 			cta: "Change passphrase",
 			password: true,
