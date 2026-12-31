@@ -53,6 +53,15 @@ export interface Release {
 export const RELEASES: Release[] = [
 	// Not released yet: bump manifest.json, package.json and versions.json to this version when it ships.
 	{
+		version: "0.9.95",
+		date: "2026-12-31",
+		headline: "A shorter command list.",
+		changes: [
+			{ kind: "better", text: "Reel has 6 commands now. Undo and Retry are buttons on the notice. Quotes are in Search everything. Add to watchlist is Shift+Enter in Log." },
+			{ kind: "better", text: "Copy Reel link is in the title's menu. A hotkey you set on a removed command stops working." },
+		],
+	},
+	{
 		version: "0.9.94",
 		date: "2026-12-31",
 		headline: "Reel works with the keyboard alone.",

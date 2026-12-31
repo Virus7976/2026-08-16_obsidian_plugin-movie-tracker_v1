@@ -287,25 +287,14 @@ Filterable fields: `status` `type` `title` `year` `decade` `rating`
 
 | Command | Notes |
 |---|---|
-| Open library / discover / rate / up next / diary / stats | one per tab |
-| Undo the last change | hidden from the palette when there is nothing to undo |
-| Log a film or series | |
-| Add to watchlist | |
-| Log the film or series in this note | only on a Reel note |
+| Open library | |
+| Log a film or series | a title already in the library opens its log sheet; Shift+Enter adds to the watchlist in one step |
+| Search everything | titles, people, lists and your film quotes |
+| Find something to watch | |
+| Insert a quote | only once you have quotes |
 | Mark next episode watched | only on a series note |
-| Open season checklist | |
-| Toggle liked | |
-| Refresh metadata from TMDB | your ratings and history are never touched |
-| Download missing posters | throttled 250 ms/request; run again to stop |
-| Remove posters for deleted titles | asks first; moves unreferenced posters to the trash |
-| Lock the TMDB key | |
-| Rebuild the library index | |
-| Fetch ratings and content notes for this title | OMDb + DoesTheDogDie |
-| Fetch ratings and content notes for the whole library | throttled; run again to stop |
-| Create starter Bases views | five `.base` files |
-| Import notes from another tracker | shows the count and rating scale, then asks before writing |
-| Start a rewatch of this series | records the completed run |
-| Ask for something to watch | needs an OpenRouter key; off by default |
+
+Everything else is a button or a menu, so the keyboard reaches it without a command: Undo and Retry are buttons on their notice (Sidebar Jump walks to them), a title's actions (copy link, log a viewing, quotes) are in its menu (the Menu key opens it), and the Quotes tab lists every quote. Upkeep (refresh metadata, posters, diagnostics) is a button in Settings.
 
 ## Setup
 

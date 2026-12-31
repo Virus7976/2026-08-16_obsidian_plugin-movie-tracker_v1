@@ -15,7 +15,7 @@ import { DtddClient, OmdbClient } from "./enrich";
 import { DiscoverEngine } from "./discover";
 import { UndoService } from "./undo";
 import { SwatchStore } from "./swatches";
-import { reportFailure, offline, pendingRetry } from "./ui/failure";
+import { reportFailure, offline } from "./ui/failure";
 import { PeopleStore } from "./people";
 import { PublishService } from "./publish";
 import { OpenRouterClient } from "./ai/openrouter";
@@ -24,7 +24,6 @@ import { STARTER_BASES } from "./bases";
 import { SearchModal } from "./ui/searchModal";
 import { RecipeSheet } from "./ui/recipeSheet";
 import type { Recipe } from "./util/recipe";
-import { LogSheet } from "./ui/logSheet";
 import { SeasonSheet } from "./ui/seasonSheet";
 import { ListPicker } from "./ui/listPicker";
 import { registerHeaderProcessor } from "./render/header";
@@ -43,7 +42,7 @@ import { todayISO } from "./util/dates";
 import type { Entry, TmdbSearchResult } from "./types";
 import { TitlePage } from "./ui/titlePage";
 import { readReelLink, reelLinkFor } from "./reelLink";
-import { readObsiEpisode, readObsiMovie, sameFilm } from "./obsitube";
+import { sameFilm } from "./obsitube";
 import { ImdbRatings } from "./imdbRatings";
 import { GuideFiller } from "./imdbGuide";
 import { QuotePicker } from "./ui/quotePicker";
@@ -448,29 +447,6 @@ export default class ReelPlugin extends Plugin {
 		return sel && sel.length <= 160 && !sel.includes("\n") ? sel.replace(/^[>\s"\u201C]+|["\u201D\s]+$/g, "") : "";
 	}
 
-	/**
-	 * How to show the quotes of the film this note is about: a film or series note in the library opens its
-	 * page at the quotes; an ObsiTube note opens its film's page, or the Quotes screen on that film when the
-	 * film is not in the library. Null when the note is about no film with quotes.
-	 */
-	private quotesTargetFor(file: TFile): (() => Promise<void>) | null {
-		const entry = this.library.byPath(file.path);
-		if (entry && this.obsitube.quoteCount(entry) > 0) return () => this.openDetail(entry, "quotes");
-		// Only this note's own properties are read: the palette asks on every open.
-		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
-		const movie = fm ? readObsiMovie(fm) : null;
-		if (movie) {
-			const film =
-				(movie.tmdbId ? this.library.byTmdbId(movie.tmdbId, "film") : undefined) ??
-				this.library.films().find((e) => sameFilm(movie, { tmdbId: e.tmdbId, title: e.title, year: e.year, imdbId: e.imdbId }));
-			if (film) return () => this.openDetail(film, "quotes");
-			return () => this.openQuotesSearch(`film:"${movie.title}"`);
-		}
-		const ep = fm ? readObsiEpisode(fm) : null;
-		if (ep) return () => this.openQuotesSearch(`film:"${ep.title}"`);
-		return null;
-	}
-
 	/** The Quotes screen with a search in its box. */
 	async openQuotesSearch(query: string): Promise<void> {
 		await this.openTab("quotes");
@@ -614,23 +590,14 @@ export default class ReelPlugin extends Plugin {
 		return file ? this.library.byPath(file.path) : undefined;
 	}
 
-	private withEntry(checking: boolean, fn: (entry: Entry, file: TFile) => void, needTv = false): boolean {
-		const entry = this.currentEntry();
-		if (!entry) return false;
-		if (needTv && entry.type !== "tv") return false;
-		if (!checking) {
-			const file = this.app.vault.getAbstractFileByPath(entry.path);
-			if (file instanceof TFile) fn(entry, file);
-		}
-		return true;
-	}
-
 	/** Occasional actions, run from Settings rather than the command palette. */
 	readonly tools: Command[] = [];
 
 	private registerCommands(): void {
 		// The palette holds only what you do often. Upkeep goes in `tools`,
-		// which Settings lists as buttons.
+		// which Settings lists as buttons. Undo and Retry are buttons on their notice,
+		// quotes are in Search everything and the Quotes tab, and a title's own actions
+		// are in its menu: Sidebar Jump and the Menu key reach all of them.
 		this.addCommand({ id: "open-view", name: "Open library", icon: "reel", callback: () => void this.openView() });
 
 		// Reopenable on purpose. The dialog shows once per update, and "what was
@@ -642,31 +609,6 @@ export default class ReelPlugin extends Plugin {
 			callback: () => showChangelog(this),
 		});
 
-		// Named after what it would actually do, so the palette tells you
-		// whether pressing it is safe before you press it.
-		this.addCommand({
-			id: "undo",
-			name: "Undo the last change",
-			checkCallback: (checking) => {
-				const last = this.undo.last;
-				if (!last) return false;
-				if (!checking) void this.undo.undo();
-				return true;
-			},
-		});
-
-		// The Retry button on a failure notice, for a keyboard: a notice cannot be reached with keys.
-		this.addCommand({
-			id: "retry",
-			name: "Retry what just failed",
-			checkCallback: (checking) => {
-				const retry = pendingRetry();
-				if (!retry) return false;
-				if (!checking) retry();
-				return true;
-			},
-		});
-
 		this.addCommand({
 			id: "find-something",
 			name: "Find something to watch",
@@ -675,17 +617,6 @@ export default class ReelPlugin extends Plugin {
 		});
 
 		this.addCommand({ id: "search-all", name: "Search everything", icon: "search", callback: () => this.openOmni() });
-		// Only offered once there are quotes: a command for an empty screen is noise in the palette.
-		this.addCommand({
-			id: "open-quotes",
-			name: "Open all quotes",
-			icon: "quote",
-			checkCallback: (checking) => {
-				if (!this.obsitube.hasQuotes()) return false;
-				if (!checking) void this.openTab("quotes");
-				return true;
-			},
-		});
 		this.addCommand({
 			id: "insert-quote",
 			name: "Insert a quote",
@@ -693,41 +624,6 @@ export default class ReelPlugin extends Plugin {
 			editorCheckCallback: (checking, editor, ctx) => {
 				if (!this.obsitube.hasQuotes()) return false;
 				if (!checking) new QuotePicker(this, "cite", editor, ctx.file ?? null, this.quoteQuery(editor)).open();
-				return true;
-			},
-		});
-		this.addCommand({
-			id: "find-quote",
-			name: "Find a quote",
-			icon: "quote",
-			checkCallback: (checking) => {
-				if (!this.obsitube.hasQuotes()) return false;
-				if (!checking) new QuotePicker(this, "find", null, null).open();
-				return true;
-			},
-		});
-		this.addCommand({
-			id: "film-quotes",
-			name: "Show this film's quotes",
-			icon: "quote",
-			checkCallback: (checking) => {
-				const file = this.app.workspace.getActiveFile();
-				if (!file) return false;
-				const target = this.quotesTargetFor(file);
-				if (!target) return false;
-				if (!checking) void target();
-				return true;
-			},
-		});
-		this.addCommand({
-			id: "copy-link",
-			name: "Copy link to this title",
-			icon: "link",
-			checkCallback: (checking) => {
-				const file = this.app.workspace.getActiveFile();
-				const entry = this.activeTitle() ?? (file ? this.library.byPath(file.path) : undefined);
-				if (!entry) return false;
-				if (!checking) this.copyLink(entry);
 				return true;
 			},
 		});
@@ -806,15 +702,6 @@ export default class ReelPlugin extends Plugin {
 				}
 				return true;
 			},
-		});
-
-		this.addCommand({ id: "add-watchlist", name: "Add to watchlist", callback: () => this.openSearch({ watchlist: true }) });
-
-		this.addCommand({
-			id: "log-current",
-			name: "Log the film or series in this note",
-			checkCallback: (checking) =>
-				this.withEntry(checking, (entry, file) => new LogSheet(this.app, this, { file, entry }).open()),
 		});
 
 		this.addCommand({
