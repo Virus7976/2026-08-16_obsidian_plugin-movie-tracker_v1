@@ -39,6 +39,16 @@ import { moveJumpCurrent } from "./util/jump";
 
 export const REEL_VIEW = "reel-view";
 
+/** Things over the page that take Escape for themselves: a menu, a pop-up, a suggestion list. */
+const OVERLAYS = ".menu, .modal-container, .suggestion-container";
+
+/** What a control is called, to find it again after a redraw. */
+function spotName(el: HTMLElement): string {
+	// The first class only: the rest come and go with focus and state (is-active).
+	const first = String(el.className).split(/\s+/)[0] ?? "";
+	return `${el.tagName}.${first}|${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 80) ?? ""}`;
+}
+
 type Tab = "library" | "discover" | "rate" | "upnext" | "diary" | "quotes" | "stats";
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -271,7 +281,51 @@ export class ReelView extends ItemView {
 		// Where the keyboard cursor was, so coming back to Reel puts it there again.
 		this.registerDomEvent(this.contentEl, "focusin", (ev) => {
 			this.lastSpot = ev.target as HTMLElement;
+			this.lastSpotName = spotName(this.lastSpot);
 		});
+		/*
+		 * Escape that closes a menu or a pop-up must not also leave Reel.
+		 *
+		 * Obsidian sends any Escape it did not see used to the last note, when the
+		 * active tab is not a note. A menu closes on the same key without marking
+		 * it used, so closing a poster's menu also threw the cursor into a note,
+		 * even from inside a Reel pop-up. For this one key, Reel says it is a
+		 * page you can go back from, which is the case Obsidian leaves alone.
+		 */
+		this.registerDomEvent(
+			window,
+			"keydown",
+			(ev) => {
+				if (ev.key !== "Escape" || ev.defaultPrevented || this.app.workspace.getActiveViewOfType(ReelView) !== this) return;
+				if (!this.overlayTookEscape()) return;
+				this.navigation = true;
+				window.setTimeout(() => (this.navigation = false), 0);
+			},
+			{ capture: true }
+		);
+		/*
+		 * A menu or pop-up that redrew the screen it came from (a filter, a sort,
+		 * a rating) gave the cursor back to a button that no longer exists, and it
+		 * fell to the page body, where no key does anything. When the last one
+		 * closes and the cursor is nowhere, it comes back to Reel.
+		 */
+		const doc = this.contentEl.ownerDocument;
+		const watch = new MutationObserver((records) => {
+			const closed = records.some((r) =>
+				Array.from(r.removedNodes).some((n) => n instanceof HTMLElement && n.matches(".modal-container, .menu"))
+			);
+			if (!closed) return;
+			this.overlayClosedAt = performance.now();
+			window.setTimeout(() => {
+				const now = doc.activeElement;
+				if (now && now !== doc.body) return;
+				if (doc.querySelector(".modal-container, .menu")) return;
+				if (this.app.workspace.getActiveViewOfType(ReelView) !== this) return;
+				this.takeFocus();
+			}, 0);
+		});
+		watch.observe(doc.body, { childList: true });
+		this.register(() => watch.disconnect());
 		// Reached by a command, a hotkey or another tab: the cursor comes too.
 		this.registerEvent(
 			this.app.workspace.on("active-leaf-change", (leaf) => {
@@ -1420,6 +1474,19 @@ export class ReelView extends ItemView {
 	}
 
 	private lastSpot: HTMLElement | null = null;
+	/** The last spot's name and class, to find it again after a redraw replaced it. */
+	private lastSpotName = "";
+	/** When a menu or pop-up last left the page (performance.now()). */
+	private overlayClosedAt = -Infinity;
+
+	/**
+	 * Whether the Escape being handled belongs to a menu or pop-up. Obsidian
+	 * closes a menu on this same key before any plugin hears it, so "one is
+	 * open" also has to mean "one closed a moment ago".
+	 */
+	private overlayTookEscape(): boolean {
+		return performance.now() - this.overlayClosedAt < 80 || !!this.contentEl.ownerDocument.querySelector(OVERLAYS);
+	}
 
 	/**
 	 * Put the keyboard cursor in Reel when Reel becomes the active tab and the
@@ -1432,13 +1499,22 @@ export class ReelView extends ItemView {
 		const doc = this.contentEl.ownerDocument;
 		const now = doc.activeElement as HTMLElement | null;
 		if (now && now !== doc.body && !this.containerEl.contains(now) || now && this.contentEl.contains(now)) return;
-		const spot =
-			this.lastSpot?.isConnected &&
-			this.contentEl.contains(this.lastSpot) &&
-			this.lastSpot.getClientRects().length &&
-			!this.lastSpot.closest("[data-sidebar-jump-ignore]:not([data-sidebar-jump-ignore='reel'])")
-				? this.lastSpot
-				: this.bodyEl.querySelector<HTMLElement>("[tabindex='0'], button, a[href]");
+		const usable = (el: HTMLElement | null | undefined): el is HTMLElement =>
+			!!el &&
+			el.isConnected &&
+			this.contentEl.contains(el) &&
+			el.getClientRects().length > 0 &&
+			!el.closest("[data-sidebar-jump-ignore]:not([data-sidebar-jump-ignore='reel'])");
+		// A redraw replaced the element: the one with the same name and class is it.
+		const again =
+			usable(this.lastSpot) || !this.lastSpotName
+				? null
+				: Array.from(this.contentEl.querySelectorAll<HTMLElement>("[tabindex='0'], button, a[href]")).find(
+						(el) => usable(el) && spotName(el) === this.lastSpotName
+					);
+		const spot = usable(this.lastSpot)
+			? this.lastSpot
+			: (again ?? this.bodyEl.querySelector<HTMLElement>("[tabindex='0'], button, a[href]"));
 		spot?.focus({ preventScroll: true });
 		spot?.scrollIntoView({ block: "nearest" });
 	}
@@ -1644,6 +1720,8 @@ export class ReelView extends ItemView {
 	/** Escape backs out of the detail screen, as it does from every modal. */
 	private onKey = (ev: KeyboardEvent): void => {
 		if (ev.key !== "Escape" || !this.detail) return;
+		// A menu open on this page takes the Escape: it closes, the page stays.
+		if (this.overlayTookEscape()) return;
 		ev.preventDefault();
 		this.closeDetail();
 	};

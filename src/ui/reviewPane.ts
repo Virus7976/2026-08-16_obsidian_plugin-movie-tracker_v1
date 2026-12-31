@@ -412,6 +412,12 @@ export class ReviewEditor extends Modal {
 		cancel.addEventListener("click", () => this.close());
 		const save = actions.createEl("button", { cls: "reel-btn mod-cta", text: "Save", attr: { type: "button" } });
 		save.addEventListener("click", () => void this.save(save));
+		// Ctrl+Enter saves while still typing.
+		save.setAttr("aria-keyshortcuts", "Control+Enter");
+		this.scope.register(["Mod"], "Enter", () => {
+			void this.save(save);
+			return false;
+		});
 
 		// Focused everywhere now, phones included. Opening the keyboard used to
 		// bury the box; it is the first thing in the sheet, so the keyboard now

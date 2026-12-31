@@ -10,7 +10,7 @@
  * The filter chips narrow what is shown without leaving the box.
  */
 
-import { App, Notice, SuggestModal, debounce, setIcon } from "obsidian";
+import { App, Notice, Platform, SuggestModal, debounce, setIcon } from "obsidian";
 import { pickerHints } from "../util/jump";
 import type ReelPlugin from "../main";
 import type { Entry, TmdbSearchResult } from "../types";
@@ -60,6 +60,8 @@ export class OmniSearch extends SuggestModal<Item> {
 	private chipEls: HTMLElement[] = [];
 	private remote: TmdbSearchResult[] = [];
 	private remoteFor = "";
+	/** The last failure said, so the same one is not said again for every letter typed. */
+	private lastFailure = "";
 	private seq = 0;
 	private startQuery = "";
 	/** Your ObsiTube quotes, read once the box opens, so a line you remember finds its film. */
@@ -81,7 +83,15 @@ export class OmniSearch extends SuggestModal<Item> {
 		this.setPlaceholder("Search your library and TMDB…");
 		this.limit = 40;
 		this.modalEl.addClass("reel-modal", "reel-search", "reel-omni");
-		this.setInstructions(pickerHints("open", { extra: [{ command: "shift ↵", purpose: "add to watchlist now" }] }));
+		const mod = Platform.isMacOS ? "cmd" : "ctrl";
+		this.setInstructions(
+			pickerHints("open", {
+				extra: [
+					{ command: "shift ↵", purpose: "add to watchlist now" },
+					{ command: `${mod} 1–7`, purpose: "filter" },
+				],
+			})
+		);
 		// Shift+Enter picks the row too; onChooseSuggestion reads the key.
 		this.scope.register(["Shift"], "Enter", (evt) => {
 			(this as unknown as { chooser?: { useSelectedItem(e: KeyboardEvent): void } }).chooser?.useSelectedItem(evt);
@@ -120,6 +130,15 @@ export class OmniSearch extends SuggestModal<Item> {
 			}, () => this.status === id);
 		}
 		this.paintChips();
+		// The chips from the keyboard: Ctrl+1 is the first, Ctrl+7 the last. The
+		// cursor stays in the box, so typing carries on.
+		this.chipEls.forEach((b, i) => {
+			b.setAttr("aria-keyshortcuts", `${Platform.isMacOS ? "Meta" : "Control"}+${i + 1}`);
+			this.scope.register(["Mod"], String(i + 1), () => {
+				b.click();
+				return false;
+			});
+		});
 		// Next to the field's own row, never inside it. On a phone Obsidian draws the
 		// field at the bottom, above the keyboard, and this lands right above it.
 		// Under the field, on a row of their own. Beside it they shared the
@@ -234,7 +253,14 @@ export class OmniSearch extends SuggestModal<Item> {
 				this.remoteFor = q;
 			} catch (e) {
 				if (ticket !== this.seq) return;
-				new Notice(`Reel: ${redact(e)}`);
+				// Settled for these words, so redrawing the list below does not ask
+				// again. It did: every answer redrew, the redraw asked, and with no key
+				// the same notice came back three times a second, forever.
+				this.remote = [];
+				this.remoteFor = q;
+				const said = redact(e);
+				if (said !== this.lastFailure) new Notice(`Reel: ${said}`);
+				this.lastFailure = said;
 			}
 			// Re-run the suggestions now that there is more to show.
 			if (ticket === this.seq) this.inputEl.dispatchEvent(new Event("input"));

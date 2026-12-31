@@ -210,6 +210,12 @@ export class LogSheet extends Modal {
 		cancel.addEventListener("click", () => this.close());
 		const save = actions.createEl("button", { cls: "reel-btn mod-cta", text: isNew ? "Add" : "Save" });
 		save.addEventListener("click", () => this.submit(save));
+		// Ctrl+Enter saves from anywhere in the sheet, the review box included.
+		save.setAttr("aria-keyshortcuts", "Control+Enter");
+		this.scope.register(["Mod"], "Enter", () => {
+			void this.submit(save);
+			return false;
+		});
 	}
 
 	private async submit(button: HTMLButtonElement): Promise<void> {

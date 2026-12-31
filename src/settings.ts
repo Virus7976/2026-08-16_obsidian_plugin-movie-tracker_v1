@@ -400,6 +400,23 @@ const TOOL_HELP: Record<string, string> = {
 export class ReelSettingTab extends PluginSettingTab {
 	constructor(app: App, private plugin: ReelPlugin) {
 		super(app, plugin);
+		// Escape on a page goes back to the list, one step, as the back arrow does.
+		// In a text box it is left alone: there it leaves the box first.
+		// Not stopped by defaultPrevented: the Settings window hands every key to
+		// the main window first, where its own Escape marks the key as handled
+		// (and, on a page, then does nothing).
+		this.containerEl.addEventListener("keydown", (ev) => {
+			if (ev.key !== "Escape" || !this.openPage || Platform.isMobile) return;
+			const t = ev.target as HTMLElement;
+			if (t.isContentEditable || (t.matches("input, textarea, select") && !t.matches("[type='checkbox'], [type='radio'], [type='range']"))) return;
+			// Settings is a pop-up itself: only a menu or a pop-up on top of it counts.
+			const own = this.containerEl.closest(".modal-container");
+			const above = Array.from(t.ownerDocument.querySelectorAll(".menu, .modal-container")).some((el) => el !== own);
+			if (above) return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			this.go(null);
+		});
 	}
 
 	/**
@@ -575,9 +592,22 @@ export class ReelSettingTab extends PluginSettingTab {
 	private openPage: string | null = null;
 
 	private go(id: string | null): void {
+		const from = this.openPage;
 		this.openPage = id;
 		this.display();
 		this.containerEl.closest(".vertical-tab-content")?.scrollTo({ top: 0 });
+		// The cursor follows: into the page at its back arrow, and back out onto
+		// the row you opened. Without this it fell to the page and the next key
+		// did nothing.
+		if (Platform.isMobile) return;
+		const title = this.sections().find((x) => x.id === from)?.title;
+		const target = id
+			? this.containerEl.querySelector<HTMLElement>(".reel-page-head [data-sidebar-jump-back]")
+			: Array.from(this.containerEl.querySelectorAll<HTMLElement>(".reel-nav-row")).find(
+					(row) => row.querySelector(".setting-item-name")?.textContent === title
+				);
+		target?.focus({ preventScroll: true });
+		target?.scrollIntoView({ block: "nearest" });
 	}
 
 	/** The list: one row per section, with what it holds underneath. */

@@ -82,14 +82,29 @@ export function reportFailure(error: unknown, opts: FailureOptions = {}): Diagno
 
 	if (d.retryable && opts.retry) {
 		const btn = el.createEl("button", { cls: "reel-undo-btn", text: "Retry", attr: { type: "button" } });
-		btn.addEventListener("click", (ev) => {
-			ev.stopPropagation();
+		const run = (): void => {
+			lastRetry = null;
 			btn.setAttr("disabled", "true");
 			notice.hide();
 			opts.retry?.();
+		};
+		btn.addEventListener("click", (ev) => {
+			ev.stopPropagation();
+			run();
 		});
+		// The same Retry from the keyboard: the "Retry what just failed" command.
+		lastRetry = { run, at: Date.now() };
 	}
 	return d;
+}
+
+/** The Retry of the last failure notice, while that notice could still be on screen. */
+let lastRetry: { run: () => void; at: number } | null = null;
+
+/** The Retry button of the last failure, for the command. Null once it is stale or used. */
+export function pendingRetry(): (() => void) | null {
+	if (!lastRetry || Date.now() - lastRetry.at > 60_000) return null;
+	return lastRetry.run;
 }
 
 /**

@@ -31,6 +31,7 @@ import { haptic } from "../util/haptics";
 import { setSelected } from "./a11y";
 import { switcher, type SetScreenTools } from "./screenTools";
 import { diagnoseError } from "./failure";
+import { MissingKeyError } from "../credentials";
 import { gestureIntent } from "../util/gesture";
 import { paintExtras, paintLinks as paintLinksShared, paintTrailer as paintTrailerShared, paintWash } from "./titleExtras";
 import { markJumpRow } from "../util/jump";
@@ -292,6 +293,14 @@ export class DiscoverScreen {
 		}
 
 		this.paintFilters(container);
+
+		// With no key every row comes back empty, and the feed said "Loading
+		// moreâ€¦" and then "Nothing left to suggest", which sends you looking for
+		// a problem with your taste instead of a missing key.
+		if (!this.error && !this.plugin.credentials.has("tmdb")) {
+			container.createDiv({ cls: "reel-error", text: diagnoseError(new MissingKeyError()).message });
+			return;
+		}
 
 		if (this.error) {
 			container.createDiv({ cls: "reel-error", text: this.error });

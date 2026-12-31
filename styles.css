@@ -22217,3 +22217,26 @@ a.reel-qcard-time { text-decoration: none; }
 .reel-chart-label .reel-chart-sub {
 	font-size: max(12px, var(--reel-text-caption));
 }
+
+/* ---- Where the keyboard is, on every control -------------------------- */
+/* The flat buttons (hearts, chips, row ticks and menus, links, the back
+   arrow) are drawn with `box-shadow: none` at high weight, and Sidebar Jump
+   turns the outline off on the controls it stops on. Between the two, those
+   controls showed no ring at all, so with no mouse you could not tell where
+   you were. This ring is drawn last and wins. */
+.reel-view :is(.reel-tick, .reel-more, .reel-drow-arrow, .reel-heart, .reel-dcard-btn, .reel-chip, .reel-season-pill, .reel-facet-tab, .reel-link, .reel-credit-name, .reel-tab, .reel-trailer-play, .reel-yours-more, .reel-yours-add, .reel-back, .reel-detail-more, .reel-seg-btn):focus-visible,
+.reel-modal :is(.reel-tick, .reel-more, .reel-heart, .reel-chip, .reel-season-pill, .reel-facet-tab, .reel-link, .reel-credit-name, .reel-tab, .reel-seg-btn):focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 2px var(--interactive-accent) !important;
+}
+
+/* Watched / Watchlist in the log sheet are words, not icons: the icon
+   toggle's 34px width cut them in half and laid one over the other. */
+.reel-modal .reel-seg:not(.reel-layout-seg) {
+	display: flex;
+}
+.reel-modal .reel-seg:not(.reel-layout-seg) .reel-seg-btn {
+	flex: 1 1 auto;
+	width: auto;
+	padding: 0 var(--size-4-3);
+}

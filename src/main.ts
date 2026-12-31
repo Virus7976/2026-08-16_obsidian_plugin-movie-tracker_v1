@@ -15,7 +15,7 @@ import { DtddClient, OmdbClient } from "./enrich";
 import { DiscoverEngine } from "./discover";
 import { UndoService } from "./undo";
 import { SwatchStore } from "./swatches";
-import { reportFailure, offline } from "./ui/failure";
+import { reportFailure, offline, pendingRetry } from "./ui/failure";
 import { PeopleStore } from "./people";
 import { PublishService } from "./publish";
 import { OpenRouterClient } from "./ai/openrouter";
@@ -104,6 +104,35 @@ export default class ReelPlugin extends Plugin {
 
 	private listenForKeys(doc: Document): void {
 		this.registerDomEvent(doc, "keydown", (e) => handleKey(e, () => this.keyScreen()));
+		/*
+		 * One menu per Menu key.
+		 *
+		 * The Menu key and Shift+F10 open a right-click menu twice: the browser
+		 * sends its own right-click, and Sidebar Jump sends one for the same key.
+		 * Two menus opened on top of each other, Escape closed only the top one,
+		 * and the one left behind swallowed every key after it. A second
+		 * right-click on the same Reel control within a moment is the same press.
+		 */
+		let last: { el: EventTarget | null; at: number } = { el: null, at: -Infinity };
+		// On the window, and first: an open menu closes itself on any right-click
+		// it sees, so the repeat has to be stopped before it reaches the menu.
+		const win = doc.defaultView;
+		if (!win) return;
+		this.registerDomEvent(
+			win,
+			"contextmenu",
+			(e) => {
+				const el = e.target as HTMLElement;
+				if (typeof el?.closest !== "function" || !el.closest(".reel-view, .reel-modal, .reel-block")) return;
+				if (last.el === el && e.timeStamp - last.at < 400) {
+					e.preventDefault();
+					e.stopImmediatePropagation();
+					return;
+				}
+				last = { el, at: e.timeStamp };
+			},
+			{ capture: true }
+		);
 	}
 
 	async onload(): Promise<void> {
@@ -622,6 +651,18 @@ export default class ReelPlugin extends Plugin {
 				const last = this.undo.last;
 				if (!last) return false;
 				if (!checking) void this.undo.undo();
+				return true;
+			},
+		});
+
+		// The Retry button on a failure notice, for a keyboard: a notice cannot be reached with keys.
+		this.addCommand({
+			id: "retry",
+			name: "Retry what just failed",
+			checkCallback: (checking) => {
+				const retry = pendingRetry();
+				if (!retry) return false;
+				if (!checking) retry();
 				return true;
 			},
 		});

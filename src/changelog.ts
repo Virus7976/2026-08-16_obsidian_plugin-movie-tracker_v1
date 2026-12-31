@@ -53,6 +53,23 @@ export interface Release {
 export const RELEASES: Release[] = [
 	// Not released yet: bump manifest.json, package.json and versions.json to this version when it ships.
 	{
+		version: "0.9.94",
+		date: "2026-12-31",
+		headline: "Reel works with the keyboard alone.",
+		changes: [
+			{ kind: "fixed", text: "Escape that closes a menu stays in Reel. It used to jump to your last note, and the next Enter typed into it." },
+			{ kind: "fixed", text: "Every heart, chip, tick and link shows a ring when it has the keyboard." },
+			{ kind: "new", text: "In search, Ctrl+1 to Ctrl+7 turn the filter chips on and off." },
+			{ kind: "fixed", text: "Searching with no key shows one note asking for a key, not one per key you press." },
+			{ kind: "fixed", text: "In Settings, Escape goes back from a page to the row you opened, and Enter on a row puts you on its first setting." },
+			{ kind: "new", text: "New command: Retry what just failed." },
+			{ kind: "fixed", text: "After a sheet or menu closes, the keyboard goes back to the button you used." },
+			{ kind: "fixed", text: "In Quotes, k on the first quote goes up to the bar." },
+			{ kind: "fixed", text: "Discover with no key says a key is needed, not \"Nothing left to suggest\"." },
+			{ kind: "fixed", text: "In the log sheet, Watched and Watchlist no longer sit on top of each other. Ctrl+Enter saves there and in a review." },
+		],
+	},
+	{
 		version: "0.9.93",
 		date: "2026-12-31",
 		headline: "Discover keeps loading as you scroll, with a filter on.",

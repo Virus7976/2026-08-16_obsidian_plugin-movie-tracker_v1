@@ -293,6 +293,11 @@ export class QuotesScreen {
 			};
 			const key = ev.key;
 			let done = true;
+			// Up from the first quote goes on to the bar above (and down from the
+			// last to what is below), instead of standing still: the list is not a
+			// box you have to Tab out of.
+			if ((key === "ArrowUp" || key === "k") && i === 0) return;
+			if ((key === "ArrowDown" || key === "j") && i === cards.length - 1) return;
 			if (key === "ArrowDown" || key === "j") go(i + 1);
 			else if (key === "ArrowUp" || key === "k") go(i - 1);
 			else if (key === "Home") go(0);
