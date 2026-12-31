@@ -122,6 +122,8 @@ export class DiscoverScreen {
 	private handled = new Set<number>();
 	private page = 1;
 	private exhausted = false;
+	/** A results page is on its way, so the sentinel must not ask twice. */
+	private resultsPaging = false;
 	/** "Something like this one" — a title to draw recommendations from. */
 	private seed: { id: number; type: "movie" | "tv"; title: string } | null = null;
 	/** One-at-a-time browsing, for when you want to move fast rather than skim. */
@@ -1629,10 +1631,12 @@ export class DiscoverScreen {
 
 		// Titled, because it is no longer the only thing on the screen.
 		if (hadRows) container.createDiv({ cls: "reel-drow-title", text: "More matches" });
-		container.createDiv({ cls: "reel-block-count", text: `${items.length} ${label}` });
+		const count = container.createDiv({ cls: "reel-block-count", text: `${items.length} ${label}` });
 
 
-		if (!items.length) {
+		// A seed's list is one answer, not pages, so it has nothing more to give.
+		const more = !this.exhausted && !this.seed;
+		if (!items.length && !more) {
 			// Narrow filters are easy to stack and hard to remember; undoing
 			// them by hand means finding which chip is still lit.
 			const none = container.createDiv({ cls: "reel-empty" });
@@ -1654,29 +1658,71 @@ export class DiscoverScreen {
 		const grid = container.createDiv({ cls: "reel-dgrid", attr: { "data-sidebar-jump-grid": "" } });
 		for (const item of items) grid.appendChild(this.card(item, container));
 
-		// One page is twenty titles, which runs out quickly once you've
-		// filtered. Pages accumulate rather than replacing, so scrolling back
-		// up still shows what you already looked at.
-		if (!this.exhausted) {
-			const more = container.createDiv({ cls: "reel-dgrid-more" });
-			const btn = more.createEl("button", { cls: "reel-btn", text: "Load more" });
-			btn.addEventListener("click", () => {
-				btn.setText("Loading…");
-				btn.disabled = true;
-				void this.plugin.discover
-					.search(this.searchFilters(), this.page + 1)
-					.then((next) => {
-						this.page += 1;
-						const fresh = next.filter((n) => !this.results?.some((r) => r.id === n.id));
-						if (!fresh.length) this.exhausted = true;
-						this.results = [...(this.results ?? []), ...fresh];
-					})
-					.catch(() => {
-						this.exhausted = true;
-					})
-					.finally(() => this.render(container));
-			});
+		// One page is twenty titles, and a filter can keep none of them. So the
+		// end of the grid asks for more as you reach it, the same as the feed,
+		// and keeps asking past pages that bring nothing you would see.
+		if (more) this.paintResultsSentinel(container, grid, count, label);
+	}
+
+	private paintResultsSentinel(container: HTMLElement, grid: HTMLElement, count: HTMLElement, label: string): void {
+		const sentinel = container.createDiv({ cls: "reel-feed-end" });
+		sentinel.createDiv({ cls: "reel-loading", text: "Loading more…" });
+		const scroller = container.closest(".reel-view-body") ?? null;
+		const io = new IntersectionObserver(
+			(entries) => {
+				if (!entries.some((e) => e.isIntersecting)) return;
+				void this.moreResults(container, grid, count, label).then(() => {
+					if (!sentinel.isConnected) return;
+					if (this.exhausted) {
+						io.disconnect();
+						sentinel.remove();
+						// Every page read and none fit: say so, with the way out.
+						if (!grid.childElementCount) this.render(container);
+						return;
+					}
+					// Asked afresh, because a short page can leave it in view.
+					io.unobserve(sentinel);
+					io.observe(sentinel);
+				});
+			},
+			{ root: scroller as Element | null, rootMargin: "600px 0px" }
+		);
+		io.observe(sentinel);
+		this.watchers.push(io);
+	}
+
+	/** Fetch pages until a few new titles fit the filter, or the list runs out. */
+	private async moreResults(container: HTMLElement, grid: HTMLElement, count: HTMLElement, label: string): Promise<void> {
+		if (this.resultsPaging || this.exhausted) return;
+		this.resultsPaging = true;
+		let start = this.results;
+		try {
+			let added = 0;
+			for (let tries = 0; tries < 5 && added < 8 && !this.exhausted; tries++) {
+				const next = await this.plugin.discover.search(this.searchFilters(), this.page + 1);
+				// The filter changed while this page was on its way: it is the old list's page.
+				if (this.results !== start || !grid.isConnected) return;
+				this.page += 1;
+				const known = new Set((this.results ?? []).map((r) => r.id));
+				const fresh = next.filter((n) => !known.has(n.id));
+				if (!fresh.length) {
+					this.exhausted = true;
+					break;
+				}
+				this.results = [...(this.results ?? []), ...fresh];
+				start = this.results;
+				for (const item of fresh) {
+					if (this.handled.has(item.id) || !this.matchesFilters(item)) continue;
+					grid.appendChild(this.card(item, container));
+					added++;
+				}
+			}
+		} catch {
+			if (this.results === start) this.exhausted = true;
+		} finally {
+			this.resultsPaging = false;
 		}
+		if (grid.isConnected) count.setText(`${grid.childElementCount} ${label}`);
 	}
 
 	/* ------------------------------------------------------------------ */

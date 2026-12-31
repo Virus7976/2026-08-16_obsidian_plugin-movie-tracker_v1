@@ -1580,6 +1580,16 @@ function discover(root: HTMLElement): void {
 	screen.render(root);
 }
 
+/** Discover under a filter: the grid must keep loading pages as you scroll, not stop at one. */
+function discoverFiltered(root: HTMLElement): void {
+	root.addClass("reel-view-body");
+	const d = (plugin as unknown as { discover: { search: (f: unknown, page?: number) => Promise<unknown> } }).discover;
+	d.search = async (_f: unknown, page = 1) => (page <= 12 ? feedPage(9, page).map((r) => ({ ...r, id: (r.id as number) + page * 1000 })) : []);
+	const screen = new DiscoverScreen(plugin);
+	screen.shared.imdbMin = 9;
+	screen.render(root);
+}
+
 /**
  * Discover, with a person's name typed into it.
  *
@@ -2514,6 +2524,7 @@ const SCREENS: Record<string, (root: HTMLElement) => void> = {
 	quotes,
 	quotesSearch,
 	discover,
+	discoverFiltered,
 	discoverPerson,
 	recipe,
 	quickrate,

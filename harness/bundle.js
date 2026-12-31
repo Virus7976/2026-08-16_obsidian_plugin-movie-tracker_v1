@@ -10044,6 +10044,8 @@ ${body}
       this.handled = /* @__PURE__ */ new Set();
       this.page = 1;
       this.exhausted = false;
+      /** A results page is on its way, so the sentinel must not ask twice. */
+      this.resultsPaging = false;
       /** "Something like this one" — a title to draw recommendations from. */
       this.seed = null;
       /** One-at-a-time browsing, for when you want to move fast rather than skim. */
@@ -11309,8 +11311,9 @@ ${body}
       ].filter(Boolean).join(" ");
       if (hadRows)
         container.createDiv({ cls: "reel-drow-title", text: "More matches" });
-      container.createDiv({ cls: "reel-block-count", text: `${items.length} ${label}` });
-      if (!items.length) {
+      const count = container.createDiv({ cls: "reel-block-count", text: `${items.length} ${label}` });
+      const more = !this.exhausted && !this.seed;
+      if (!items.length && !more) {
         const none = container.createDiv({ cls: "reel-empty" });
         none.createDiv({
           text: hadRows ? "Nothing more beyond what's above." : "Nothing matches those filters."
@@ -11327,23 +11330,72 @@ ${body}
       const grid = container.createDiv({ cls: "reel-dgrid", attr: { "data-sidebar-jump-grid": "" } });
       for (const item of items)
         grid.appendChild(this.card(item, container));
-      if (!this.exhausted) {
-        const more = container.createDiv({ cls: "reel-dgrid-more" });
-        const btn = more.createEl("button", { cls: "reel-btn", text: "Load more" });
-        btn.addEventListener("click", () => {
-          btn.setText("Loading\u2026");
-          btn.disabled = true;
-          void this.plugin.discover.search(this.searchFilters(), this.page + 1).then((next) => {
-            this.page += 1;
-            const fresh = next.filter((n2) => !this.results?.some((r) => r.id === n2.id));
-            if (!fresh.length)
-              this.exhausted = true;
-            this.results = [...this.results ?? [], ...fresh];
-          }).catch(() => {
+      if (more)
+        this.paintResultsSentinel(container, grid, count, label);
+    }
+    paintResultsSentinel(container, grid, count, label) {
+      const sentinel = container.createDiv({ cls: "reel-feed-end" });
+      sentinel.createDiv({ cls: "reel-loading", text: "Loading more\u2026" });
+      const scroller = container.closest(".reel-view-body") ?? null;
+      const io = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((e) => e.isIntersecting))
+            return;
+          void this.moreResults(container, grid, count, label).then(() => {
+            if (!sentinel.isConnected)
+              return;
+            if (this.exhausted) {
+              io.disconnect();
+              sentinel.remove();
+              if (!grid.childElementCount)
+                this.render(container);
+              return;
+            }
+            io.unobserve(sentinel);
+            io.observe(sentinel);
+          });
+        },
+        { root: scroller, rootMargin: "600px 0px" }
+      );
+      io.observe(sentinel);
+      this.watchers.push(io);
+    }
+    /** Fetch pages until a few new titles fit the filter, or the list runs out. */
+    async moreResults(container, grid, count, label) {
+      if (this.resultsPaging || this.exhausted)
+        return;
+      this.resultsPaging = true;
+      let start = this.results;
+      try {
+        let added = 0;
+        for (let tries = 0; tries < 5 && added < 8 && !this.exhausted; tries++) {
+          const next = await this.plugin.discover.search(this.searchFilters(), this.page + 1);
+          if (this.results !== start || !grid.isConnected)
+            return;
+          this.page += 1;
+          const known = new Set((this.results ?? []).map((r) => r.id));
+          const fresh = next.filter((n2) => !known.has(n2.id));
+          if (!fresh.length) {
             this.exhausted = true;
-          }).finally(() => this.render(container));
-        });
+            break;
+          }
+          this.results = [...this.results ?? [], ...fresh];
+          start = this.results;
+          for (const item of fresh) {
+            if (this.handled.has(item.id) || !this.matchesFilters(item))
+              continue;
+            grid.appendChild(this.card(item, container));
+            added++;
+          }
+        }
+      } catch {
+        if (this.results === start)
+          this.exhausted = true;
+      } finally {
+        this.resultsPaging = false;
       }
+      if (grid.isConnected)
+        count.setText(`${grid.childElementCount} ${label}`);
     }
     /* ------------------------------------------------------------------ */
     /* Cards                                                               */
@@ -16901,6 +16953,14 @@ ${body}
     const screen = new DiscoverScreen(plugin2);
     screen.render(root);
   }
+  function discoverFiltered(root) {
+    root.addClass("reel-view-body");
+    const d = plugin2.discover;
+    d.search = async (_f, page = 1) => page <= 12 ? feedPage(9, page).map((r) => ({ ...r, id: r.id + page * 1e3 })) : [];
+    const screen = new DiscoverScreen(plugin2);
+    screen.shared.imdbMin = 9;
+    screen.render(root);
+  }
   function discoverPerson(root) {
     root.addClass("reel-view-body");
     const screen = new DiscoverScreen(plugin2);
@@ -17476,6 +17536,7 @@ ${body}
     quotes,
     quotesSearch,
     discover,
+    discoverFiltered,
     discoverPerson,
     recipe,
     quickrate,

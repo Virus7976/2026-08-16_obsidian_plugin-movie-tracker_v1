@@ -53,6 +53,14 @@ export interface Release {
 export const RELEASES: Release[] = [
 	// Not released yet: bump manifest.json, package.json and versions.json to this version when it ships.
 	{
+		version: "0.9.93",
+		date: "2026-12-31",
+		headline: "Discover keeps loading as you scroll, with a filter on.",
+		changes: [
+			{ kind: "fixed", text: "With a filter on, Discover loads more titles as you reach the bottom, the same as without one. It used to stop after one page behind a Load more button, and said nothing matched when the first page had no fit." },
+		],
+	},
+	{
 		version: "0.9.92",
 		date: "2026-12-31",
 		headline: "One filter for every tab, IMDb ratings on every card, and a parents guide filter.",
