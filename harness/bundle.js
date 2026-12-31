@@ -2494,6 +2494,46 @@ ${body}
     }
   }
 
+  // src/util/jump.ts
+  var JUMP_CURRENT = "data-sidebar-jump-current";
+  function jumpRowAttrs(o = {}) {
+    const a = { "data-sidebar-jump-row": "" };
+    const label = o.label?.replace(/\s+/g, " ").trim();
+    if (label)
+      a["data-sidebar-jump-label"] = label;
+    if (o.open)
+      a["data-sidebar-jump-open"] = "";
+    if (o.group)
+      a["data-sidebar-jump-group"] = "";
+    if (o.current)
+      a[JUMP_CURRENT] = "";
+    return a;
+  }
+  function markJumpRow(el, o = {}) {
+    for (const [k, v] of Object.entries(jumpRowAttrs(o)))
+      el.setAttr(k, v);
+    return el;
+  }
+  function hintPurpose(words) {
+    let s = words.replace(/\s+/g, " ").trim();
+    if (!s)
+      return "";
+    s = s.charAt(0).toLowerCase() + s.slice(1);
+    return /^to /.test(s) ? s : `to ${s}`;
+  }
+  function pickerHints(verb, opts = {}) {
+    const out = [
+      { command: "\u2191\u2193", purpose: "to navigate" },
+      { command: "\u21B5", purpose: hintPurpose(verb) }
+    ];
+    for (const h of opts.extra ?? [])
+      out.push({ command: h.command, purpose: hintPurpose(h.purpose) });
+    if (opts.newTab)
+      out.push({ command: `${opts.mod ?? "ctrl"} \u21B5`, purpose: "to open in a new tab" });
+    out.push({ command: "esc", purpose: "to dismiss" });
+    return out;
+  }
+
   // src/ui/reviewPane.ts
   var EXCERPT = 220;
   function fileFor(plugin3, entry) {
@@ -2578,7 +2618,7 @@ ${body}
     if (opts.heading !== "")
       pane.createDiv({ cls: "reel-yours-label", text: opts.heading ?? "Your review" });
     for (const review of shown2) {
-      const box = pane.createDiv({ cls: "reel-yours-item" });
+      const box = markJumpRow(pane.createDiv({ cls: "reel-yours-item" }));
       const head = box.createDiv({ cls: "reel-yours-head" });
       const epLabel = episodeLabelOf(review.heading);
       head.createSpan({
@@ -2612,7 +2652,7 @@ ${body}
         }
         const edit = head.createEl("button", {
           cls: "reel-yours-edit clickable-icon",
-          attr: { type: "button", "aria-label": "Edit this review" }
+          attr: { type: "button", "aria-label": "Edit this review", "data-sidebar-jump-open": "" }
         });
         setIcon(edit, "pencil-line");
         edit.addEventListener("click", () => new ReviewEditor(plugin3, entry, review, repaint).open());
@@ -2621,7 +2661,7 @@ ${body}
       const body = box.createDiv({ cls: "reel-yours-body" });
       body.setText(long && !opts.editable ? `${review.text.slice(0, EXCERPT).trimEnd()}\u2026` : review.text);
       if (long && !opts.editable) {
-        const more = box.createEl("button", { cls: "reel-yours-more", text: "Read the rest", attr: { type: "button" } });
+        const more = box.createEl("button", { cls: "reel-yours-more", text: "Read the rest", attr: { type: "button", "data-sidebar-jump-open": "" } });
         more.addEventListener("click", (ev) => {
           ev.stopPropagation();
           const file = fileFor(plugin3, entry);
@@ -3348,8 +3388,7 @@ ${body}
         }
       }
       const row = list2.createDiv({ cls: "reel-diary-row" });
-      if (newMonth)
-        row.setAttr("data-sidebar-jump-group", "");
+      markJumpRow(row, { label: v.entry.title, open: true, group: newMonth });
       row.setAttr("role", "button");
       row.setAttr("tabindex", "0");
       row.setAttr(
@@ -3439,7 +3478,11 @@ ${body}
       certification: "PG-13",
       imdbRating: 8.9,
       imdbVotes: 195e4,
+      imdbId: "tt0120737",
       metacritic: 92,
+      providers: ["Max", "Prime Video"],
+      // The phone app's shape, which Reel now writes too when the guide is read.
+      parentsGuide: ["Sex: None", "Violence: Moderate", "Language: Mild", "Drugs: Mild", "Scary: Moderate"],
       watched: [{ date: "2025-08-16", rating: 5 }],
       overview: "A meek Hobbit and eight companions set out on a journey to destroy the One Ring and the Dark Lord Sauron.",
       liked: true,
@@ -3457,14 +3500,17 @@ ${body}
       directorIds: [1704],
       certification: "R",
       imdbRating: 8.3,
+      imdbId: "tt0113277",
+      providers: ["Netflix"],
+      parentsGuide: ["Sex: Mild", "Violence: Severe", "Language: Severe", "Drugs: Mild", "Scary: Moderate"],
       watched: [{ date: "2024-08-16", rating: 4.5 }]
     }),
-    film({ title: "Inside Man", year: 2006, rating: 4, genres: ["Crime", "Thriller"], director: ["Spike Lee"], runtime: 129 }),
-    film({ title: "Sicario", year: 2015, rating: 4.5, genres: ["Action", "Crime"], director: ["Denis Villeneuve"], runtime: 121 }),
-    film({ title: "Dune", year: 2021, rating: 4.5, genres: ["Science Fiction"], director: ["Denis Villeneuve"], runtime: 155 }),
-    film({ title: "Hot Fuzz", year: 2007, rating: 5, genres: ["Action", "Comedy"], director: ["Edgar Wright"], runtime: 121 }),
+    film({ title: "Inside Man", year: 2006, rating: 4, genres: ["Crime", "Thriller"], director: ["Spike Lee"], runtime: 129, imdbRating: 7.6, certification: "R", providers: ["Netflix"] }),
+    film({ title: "Sicario", year: 2015, rating: 4.5, genres: ["Action", "Crime"], director: ["Denis Villeneuve"], runtime: 121, imdbRating: 7.6, imdbId: "tt3397884" }),
+    film({ title: "Dune", year: 2021, rating: 4.5, genres: ["Science Fiction"], director: ["Denis Villeneuve"], runtime: 155, imdbRating: 8, certification: "PG-13", providers: ["Max"] }),
+    film({ title: "Hot Fuzz", year: 2007, rating: 5, genres: ["Action", "Comedy"], director: ["Edgar Wright"], runtime: 121, imdbRating: 7.8 }),
     film({ title: "Shaun of the Dead", year: 2004, rating: 4, genres: ["Comedy", "Horror"], director: ["Edgar Wright"] }),
-    film({ title: "The Dark Knight", year: 2008, rating: 5, genres: ["Action", "Crime"], director: ["Christopher Nolan"], runtime: 152 }),
+    film({ title: "The Dark Knight", year: 2008, rating: 5, genres: ["Action", "Crime"], director: ["Christopher Nolan"], runtime: 152, imdbRating: 9, certification: "PG-13" }),
     film({ title: "Inception", year: 2010, rating: 4.5, genres: ["Action", "Science Fiction"], director: ["Christopher Nolan"] }),
     film({ title: "Interstellar", year: 2014, rating: 4.5, genres: ["Adventure", "Drama"], director: ["Christopher Nolan"] }),
     film({ title: "Training Day", year: 2001, rating: 4, genres: ["Crime", "Drama"], director: ["Antoine Fuqua"] }),
@@ -3714,6 +3760,16 @@ ${body}
     return String(Math.round(n2));
   }
 
+  // src/ui/imdbMark.ts
+  function imdbMark(line, score2) {
+    if (line.childNodes.length)
+      line.append(" \u2022 ");
+    const mark = line.createSpan({ cls: "reel-imdb" });
+    mark.createSpan({ cls: "reel-imdb-star", text: "\u2605", attr: { "aria-hidden": "true" } });
+    mark.createSpan({ cls: "reel-imdb-score", text: score2.toFixed(1) });
+    return mark;
+  }
+
   // src/render/grid.ts
   function wireCell(plugin3, cell, entry, onSelect) {
     let timer = null;
@@ -3780,11 +3836,13 @@ ${body}
       }
     });
   }
-  function describe(el, entry, quotes2 = 0) {
+  function describe(el, entry, quotes2 = 0, imdb) {
     const bits = [entry.title];
     const year2 = entry.year ?? entry.firstAirYear;
     if (year2)
       bits.push(String(year2));
+    if (imdb != null)
+      bits.push(`IMDb ${imdb.toFixed(1)}`);
     if (entry.rating != null)
       bits.push(`rated ${entry.rating} out of 5`);
     if (entry.status === "watchlist")
@@ -3794,6 +3852,10 @@ ${body}
     el.setAttr("role", "button");
     el.setAttr("tabindex", "0");
     el.setAttr("aria-label", bits.join(", "));
+    markJumpRow(el, { label: entry.title, open: true });
+  }
+  function imdbOf(plugin3, entry) {
+    return entry.imdbRating ?? plugin3.imdbRatings?.peek?.(entry.imdbId)?.score;
   }
   function quotesOf(plugin3, entry) {
     return plugin3.obsitube?.quoteCount?.(entry) ?? 0;
@@ -3804,7 +3866,8 @@ ${body}
       const cell = grid.createDiv({ cls: "reel-cell" });
       cell.dataset.reelPath = entry.path;
       const quotes2 = quotesOf(plugin3, entry);
-      describe(cell, entry, quotes2);
+      const imdb = imdbOf(plugin3, entry);
+      describe(cell, entry, quotes2, imdb);
       const posterEl = cell.createDiv({ cls: "reel-cell-poster" });
       plugin3.posters.attach(posterEl, entry);
       if (entry.certification)
@@ -3840,13 +3903,15 @@ ${body}
       else if (entry.type === "tv" && entry.seasons.length) {
         facts.push(`${entry.seasons.length} season${entry.seasons.length === 1 ? "" : "s"}`);
       }
-      if (facts.length || quotes2) {
+      if (facts.length || quotes2 || imdb != null) {
         const line = caption.createDiv({ cls: "reel-cell-year" });
         const [first, ...rest] = facts;
         if (first)
           line.append(first);
+        if (imdb != null)
+          imdbMark(line, imdb);
         if (quotes2) {
-          if (first)
+          if (first || imdb != null)
             line.append(" \u2022 ");
           line.createSpan({ cls: "reel-cell-quotes", text: `\u201C${quotes2}`, attr: { "aria-hidden": "true" } });
         }
@@ -3956,6 +4021,7 @@ ${body}
       modalEl.addClass("reel-modal", "reel-titles-sheet");
       if (Platform.isPhone)
         modalEl.addClass("reel-sheet");
+      modalEl.setAttr("data-sidebar-jump-scroll", "");
       contentEl.addClass("reel-titles");
       const head = contentEl.createDiv({ cls: "reel-titles-head" });
       head.createDiv({ cls: "reel-titles-title", text: this.heading });
@@ -3971,7 +4037,7 @@ ${body}
       }
       const list2 = contentEl.createDiv({ cls: "reel-titles-list" });
       for (const entry of this.entries) {
-        const row = list2.createDiv({ cls: "reel-titles-row" });
+        const row = markJumpRow(list2.createDiv({ cls: "reel-titles-row" }), { open: true });
         onHold(this.plugin, row, entry);
         const poster2 = row.createDiv({ cls: "reel-titles-poster" });
         this.plugin.posters.attach(poster2, entry);
@@ -4122,6 +4188,7 @@ ${body}
         cell.setAttr("role", "button");
         cell.setAttr("tabindex", "0");
         cell.setAttr("aria-label", e.title);
+        markJumpRow(cell, { open: true });
         const open2 = () => void plugin3.openDetail(e);
         cell.addEventListener("click", open2);
         cell.addEventListener("keydown", (ev) => {
@@ -4178,6 +4245,7 @@ ${body}
       t.setAttr("role", "button");
       t.setAttr("tabindex", "0");
       t.setAttr("aria-label", `${label}: ${value}. Show them.`);
+      markJumpRow(t, { label, open: true });
       t.addEventListener("click", go);
       t.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") {
@@ -4333,6 +4401,7 @@ ${body}
         row.setAttr("role", "button");
         row.setAttr("tabindex", "0");
         row.setAttr("aria-label", `${f.label}: ${entry.title}. Open it.`);
+        markJumpRow(row, { open: true });
         const open2 = () => void plugin3.openDetail(entry);
         row.addEventListener("click", open2);
         row.addEventListener("keydown", (ev) => {
@@ -4555,7 +4624,9 @@ ${body}
     const max = Math.max(...data.map((d) => d.n), 1);
     const faces = data.some((d) => d.face) ? plugin3?.library.peopleIds() : void 0;
     const box = el.createDiv({ cls: "reel-chart reel-fold" });
+    box.setAttr("data-sidebar-jump-group-box", "");
     const toggle2 = box.createDiv({ cls: "reel-fold-toggle" });
+    markJumpRow(toggle2, { label: title, group: true });
     toggle2.setAttr("role", "button");
     toggle2.setAttr("tabindex", "0");
     toggle2.addEventListener("keydown", (ev) => {
@@ -4629,6 +4700,7 @@ ${body}
         row.setAttr("role", "button");
         row.setAttr("tabindex", "0");
         row.setAttr("aria-label", d.go ? `Show ${d.label} only` : `Show titles matching ${d.label}`);
+        markJumpRow(row, { label: d.label, open: true });
         const term = (d.search ?? d.label).toLowerCase();
         const matches = plugin3.visible(plugin3.library.all()).filter(
           (e) => [e.title, ...e.genres ?? [], ...e.director ?? [], ...e.cast ?? [], ...e.creators ?? []].filter(Boolean).some((v) => String(v).toLowerCase().includes(term))
@@ -5073,7 +5145,7 @@ ${body}
         }
       });
       const bulk = contentEl.createDiv({ cls: "reel-season-bulk" });
-      const listEl = contentEl.createDiv({ cls: "reel-episodes" });
+      const listEl = contentEl.createDiv({ cls: "reel-episodes", attr: { "data-sidebar-jump-scroll": "" } });
       listEl.createDiv({ cls: "reel-loading", text: "Loading episodes\u2026", attr: { role: "status" } });
       const ended = this.entry.showStatus === "Ended" || this.entry.showStatus === "Canceled";
       try {
@@ -5090,7 +5162,7 @@ ${body}
       listEl.empty();
       for (const ep of this.episodes) {
         const n2 = ep.episode_number;
-        const row = listEl.createDiv({ cls: "reel-episode", attr: { "data-sidebar-jump-row": "" } });
+        const row = markJumpRow(listEl.createDiv({ cls: "reel-episode" }), { label: ep.name ?? `Episode ${n2}` });
         rows2.set(n2, row);
         const tick = row.createDiv({ cls: "reel-episode-tick" });
         tick.createSpan({ text: "\u2713" });
@@ -5565,7 +5637,8 @@ ${body}
     watchRow(entry) {
       const row = createDiv({ cls: "reel-upnext-row reel-watch-row" });
       row.dataset.reelPath = entry.path;
-      const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}` } });
+      markJumpRow(row, { label: entry.title });
+      const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}`, "data-sidebar-jump-open": "" } });
       this.plugin.posters.attach(thumb, entry);
       const open2 = () => void this.plugin.openDetail(entry);
       thumb.addEventListener("click", open2);
@@ -5609,7 +5682,8 @@ ${body}
       const row = createDiv({ cls: "reel-upnext-row" });
       row.dataset.reelPath = entry.path;
       onHold(this.plugin, row, entry);
-      const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}` } });
+      markJumpRow(row, { label: entry.title });
+      const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}`, "data-sidebar-jump-open": "" } });
       this.plugin.posters.attach(thumb, entry);
       thumb.addEventListener("click", () => void this.plugin.openDetail(entry));
       const body = row.createDiv({ cls: "reel-upnext-body" });
@@ -5701,6 +5775,7 @@ ${body}
     }
     row(entry, today) {
       const row = createDiv({ cls: "reel-upnext-row" });
+      markJumpRow(row, { label: entry.title, open: true });
       onHold(this.plugin, row, entry);
       const thumb = row.createDiv({ cls: "reel-upnext-thumb", attr: { role: "button", tabindex: "0", "aria-label": `Open ${entry.title}` } });
       this.plugin.posters.attach(thumb, entry);
@@ -6238,7 +6313,7 @@ ${body}
   }
   function quoteCard(parent, q, ctx) {
     const { plugin: plugin3, file } = ctx;
-    const card = parent.createDiv({ cls: `reel-qcard is-${q.kind ?? "quote"}` });
+    const card = markJumpRow(parent.createDiv({ cls: `reel-qcard is-${q.kind ?? "quote"}` }));
     if (q.colour)
       card.dataset.colour = q.colour;
     for (const link2 of (q.pictures ?? []).slice(0, 1)) {
@@ -6258,7 +6333,7 @@ ${body}
         const a = meta.createEl("a", { cls: "reel-qcard-time", text: q.time, href: q.link, attr: { "aria-label": `Play from ${q.time} in ObsiTube` } });
         setIcon(a.createSpan({ cls: "reel-qcard-time-icon" }), "play");
       } else {
-        const a = meta.createEl("a", { cls: "reel-qcard-time", text: q.time, href: "#", attr: { "aria-label": `Open the note at ${q.time}` } });
+        const a = meta.createEl("a", { cls: "reel-qcard-time", text: q.time, href: "#", attr: { "aria-label": `Open the note at ${q.time}`, "data-sidebar-jump-open": "" } });
         a.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
@@ -6371,6 +6446,12 @@ ${body}
       this.rows = null;
       this.loading = null;
       this.stale = true;
+      /**
+       * The titles the view's filter keeps, by note path. Null when no filter is
+       * set. A quote shows only when its title is kept; a quote from a film that
+       * is not in the library has no facts to judge, so a filter hides it.
+       */
+      this.scope = null;
       /** The row behind each card on screen, for the keys. */
       this.byCard = /* @__PURE__ */ new WeakMap();
     }
@@ -6479,7 +6560,8 @@ ${body}
       });
     }
     paintList(list2, summary, chips, viewQuery) {
-      const rows2 = this.rows ?? [];
+      const scope = this.scope;
+      const rows2 = scope ? (this.rows ?? []).filter((r) => !!r.src.entry && scope.has(r.src.entry.path)) : this.rows ?? [];
       const query = (this.own || viewQuery).trim();
       let pick = this.tags.size ? rows2.filter((r) => [...this.tags].every((t) => r.q.tags?.includes(t))) : rows2;
       let ranked = null;
@@ -6488,7 +6570,7 @@ ${body}
         ranked = readQuery(query).words.trim() ? pick : null;
       }
       summary.empty();
-      summary.createSpan({ cls: "reel-summary-label", text: query || this.tags.size ? "Found" : "Quotes" });
+      summary.createSpan({ cls: "reel-summary-label", text: query || this.tags.size || scope ? "Found" : "Quotes" });
       summary.createSpan({ text: `${pick.length} quote${pick.length === 1 ? "" : "s"}` });
       const films = new Set(pick.map((r) => r.src.file.path)).size;
       summary.createSpan({ text: `${films} ${films === 1 ? "film" : "films"}` });
@@ -6503,7 +6585,7 @@ ${body}
       if (!pick.length) {
         renderEmpty(list2, {
           icon: "search-x",
-          title: query ? `No quote matches "${query}"` : "No quote has all those tags",
+          title: query ? `No quote matches "${query}"` : this.tags.size ? "No quote has all those tags" : "No quotes from the titles this filter keeps",
           actions: [
             {
               label: "Show every quote",
@@ -6555,7 +6637,7 @@ ${body}
       for (const r of rows2) {
         if (r.src.file.path !== at) {
           at = r.src.file.path;
-          group = list2.createDiv({ cls: "reel-quotes-film" });
+          group = list2.createDiv({ cls: "reel-quotes-film", attr: { "data-sidebar-jump-group-box": "" } });
           const total = (this.rows ?? []).filter((x) => x.src.file.path === at).length;
           this.filmHead(group, r.src, total);
         }
@@ -6589,6 +6671,7 @@ ${body}
       if (src.watched)
         facts.push(prettyDate(src.watched));
       words.createDiv({ cls: "reel-quotes-film-facts", text: facts.join(" \xB7 ") });
+      markJumpRow(head, { label: src.entry?.title ?? src.title, open: true, group: true });
       head.addEventListener("click", (ev) => {
         if (src.entry)
           this.openFilm(src.entry);
@@ -6674,6 +6757,7 @@ ${body}
       modalEl.addClass("reel-modal", "reel-person-sheet");
       if (Platform.isPhone)
         modalEl.addClass("reel-sheet");
+      modalEl.setAttr("data-sidebar-jump-scroll", "");
       contentEl.createEl("h3", { cls: "reel-log-title", text: this.fallbackName });
       contentEl.createDiv({ cls: "reel-loading", text: "Loading\u2026", attr: { role: "status" } });
       void this.load();
@@ -6834,7 +6918,10 @@ ${body}
       for (const c of credits.slice(0, 60)) {
         const type = c.media_type === "tv" ? "tv" : "film";
         const mine = this.plugin.library.byTmdbId(c.id, type);
-        const card = grid.createDiv({ cls: "reel-person-credit" });
+        const card = markJumpRow(grid.createDiv({ cls: "reel-person-credit" }), {
+          label: c.title ?? c.name ?? "Untitled",
+          open: true
+        });
         card.setAttr("role", "button");
         card.setAttr("tabindex", "0");
         card.toggleClass("is-mine", !!mine);
@@ -7125,6 +7212,7 @@ ${body}
       c.setAttr("role", "button");
       c.setAttr("tabindex", "0");
       c.setAttr("aria-label", `Details for ${title}`);
+      markJumpRow(c, { label: title, open: true });
       const poster2 = c.createDiv({ cls: "reel-related-poster" });
       plugin3.posters.attach(poster2, { posterUrl: plugin3.tmdb.posterUrl(r.poster_path, "w342") ?? void 0, title });
       c.createDiv({ cls: "reel-related-title", text: title });
@@ -7219,6 +7307,68 @@ ${body}
       { root, rootMargin: opts.layout === "strip" ? "0px 400px 0px 0px" : "600px 0px" }
     );
     io.observe(sentinel);
+  }
+
+  // src/parentsGuide.ts
+  var GUIDE_TOPICS = ["Sex", "Violence", "Language", "Drugs", "Scary"];
+  var GUIDE_LEVELS2 = ["None", "Mild", "Moderate", "Severe"];
+  function guideRank(level) {
+    switch (String(level ?? "").trim().toLowerCase()) {
+      case "none":
+        return 0;
+      case "mild":
+        return 1;
+      case "moderate":
+        return 2;
+      case "severe":
+        return 3;
+      default:
+        return -1;
+    }
+  }
+  function guideShort(title) {
+    const t = title.toLowerCase();
+    if (t.includes("sex") || t.includes("nudity"))
+      return "Sex";
+    if (t.includes("violence"))
+      return "Violence";
+    if (t.includes("profan") || t.includes("language"))
+      return "Language";
+    if (t.includes("alcohol") || t.includes("drug"))
+      return "Drugs";
+    if (t.includes("frighten") || t.includes("intense") || t.includes("scary"))
+      return "Scary";
+    return title.split(/[\s_]/)[0] ?? title;
+  }
+  function guideLines(cats) {
+    const out = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const c of cats) {
+      const rank2 = guideRank(c.severity);
+      if (rank2 < 0)
+        continue;
+      const short = guideShort(c.title);
+      if (seen.has(short))
+        continue;
+      seen.add(short);
+      out.push(`${short}: ${GUIDE_LEVELS2[rank2]}`);
+    }
+    return out;
+  }
+  function readGuide(lines) {
+    const out = /* @__PURE__ */ new Map();
+    const list2 = Array.isArray(lines) ? lines : typeof lines === "string" ? lines.split(",") : [];
+    for (const raw of list2) {
+      const line = String(raw ?? "");
+      const at = line.indexOf(":");
+      if (at <= 0)
+        continue;
+      const topic = guideShort(line.slice(0, at).trim());
+      const rank2 = guideRank(line.slice(at + 1));
+      if (rank2 >= 0 && !out.has(topic))
+        out.set(topic, rank2);
+    }
+    return out;
   }
 
   // src/imdbGuide.ts
@@ -7339,6 +7489,23 @@ ${body}
       }
     }
     return { cats: null, reason: notes.join(", ") };
+  }
+  async function saveGuide(plugin3, path, cats) {
+    const lines = guideLines(cats);
+    if (!lines.length || !path)
+      return false;
+    const file = plugin3.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile))
+      return false;
+    let changed = false;
+    await plugin3.app.fileManager.processFrontMatter(file, (fm) => {
+      const had = Array.isArray(fm.parents_guide) ? fm.parents_guide.map(String) : [];
+      if (had.join("|") === lines.join("|"))
+        return;
+      fm.parents_guide = lines;
+      changed = true;
+    });
+    return changed;
   }
 
   // src/ui/sources.ts
@@ -7754,7 +7921,7 @@ ${body}
       const body = wrap.createDiv({ cls: "reel-facet-body" });
       const buttons = [];
       const show = (i) => {
-        buttons.forEach((b, n2) => b.toggleClass("is-active", n2 === i));
+        buttons.forEach((b, n2) => setSelected(b, n2 === i, "tab"));
         this.activeTab = tabs[i].id;
         body.empty();
         tabs[i].render(body);
@@ -7846,6 +8013,7 @@ ${body}
         cell.setAttr("role", "button");
         cell.setAttr("tabindex", "0");
         cell.setAttr("aria-label", `Find ${p.name} in your library`);
+        markJumpRow(cell, { open: true });
         const shot = cell.createDiv({ cls: "reel-caststrip-shot" });
         badgePerson(this.plugin, shot, p.id);
         const src = this.plugin.tmdb.posterUrl(p.profile_path, "w185");
@@ -7903,6 +8071,7 @@ ${body}
         row.setAttr("role", "button");
         row.setAttr("tabindex", "0");
         row.setAttr("aria-label", `${p.name}. Open their filmography`);
+        markJumpRow(row, { open: true });
         const shot = row.createDiv({ cls: "reel-person-shot" });
         const src = this.plugin.tmdb.posterUrl(p.profile_path, "w185");
         if (src) {
@@ -8202,6 +8371,9 @@ ${body}
           }
           this.guideMemo = cats;
           paint(cats);
+          if (this.entry.path)
+            void saveGuide(this.plugin, this.entry.path, cats).catch(() => {
+            });
         });
       };
       load();
@@ -8749,7 +8921,7 @@ ${body}
     }
     async renderEpisodes(wrap, season) {
       const e = this.entry;
-      const listEl = wrap.createDiv({ cls: "reel-episodes" });
+      const listEl = wrap.createDiv({ cls: "reel-episodes", attr: { "data-sidebar-jump-scroll": "" } });
       listEl.createDiv({ cls: "reel-loading", text: `Loading season ${season}\u2026`, attr: { role: "status" } });
       let episodes = this.episodeCache.get(season);
       if (!episodes) {
@@ -8796,7 +8968,7 @@ ${body}
       });
       for (const ep of episodes) {
         const n2 = ep.episode_number;
-        const epRow = listEl.createDiv({ cls: "reel-episode", attr: { "data-sidebar-jump-row": "" } });
+        const epRow = markJumpRow(listEl.createDiv({ cls: "reel-episode" }), { label: ep.name ?? `Episode ${n2}` });
         epRow.toggleClass("is-watched", watched.has(n2));
         const tick = epRow.createDiv({ cls: "reel-episode-tick" });
         tick.createSpan({ text: "\u2713" });
@@ -8878,6 +9050,7 @@ ${body}
         });
         if (!firstUnwatched && !watched.has(n2)) {
           firstUnwatched = epRow;
+          epRow.setAttr("data-sidebar-jump-current", "");
         }
       }
       if (firstUnwatched && this.scrolledSeason !== season) {
@@ -8919,12 +9092,12 @@ ${body}
         });
       }
       for (const note of notes) {
-        const group = wrap.createDiv({ cls: "reel-quotes-group" });
+        const group = wrap.createDiv({ cls: "reel-quotes-group", attr: { "data-sidebar-jump-group-box": "" } });
         if (note.label) {
           const day = note.watched ? `${note.label} \xB7 ${prettyDate(note.watched)}` : note.label;
-          group.createDiv({ cls: "reel-quotes-day", text: day });
+          group.createDiv({ cls: "reel-quotes-day", text: day, attr: { "data-sidebar-jump-group": "" } });
         } else if (notes.length > 1 && note.watched) {
-          group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.watched) });
+          group.createDiv({ cls: "reel-quotes-day", text: prettyDate(note.watched), attr: { "data-sidebar-jump-group": "" } });
         }
         const line = note.label ? `${this.entry.title} ${note.label}` : filmLine;
         const e = this.entry;
@@ -8962,8 +9135,8 @@ ${body}
       const holder = new Component();
       holder.load();
       for (const p of pieces) {
-        const group = wrap.createDiv({ cls: "reel-quotes-group" });
-        group.createDiv({ cls: "reel-quotes-day", text: p.file.basename });
+        const group = wrap.createDiv({ cls: "reel-quotes-group", attr: { "data-sidebar-jump-group-box": "" } });
+        group.createDiv({ cls: "reel-quotes-day", text: p.file.basename, attr: { "data-sidebar-jump-group": "" } });
         const body = group.createDiv({ cls: "reel-written-text markdown-rendered" });
         await MarkdownRenderer.render(app3, p.text, body, p.file.path, holder);
         body.addEventListener("click", (ev) => {
@@ -9189,16 +9362,7 @@ ${body}
       this.modalEl.addClass("reel-modal", "reel-search");
       this.emptyStateText = "Type two letters or more.";
       this.setInstructions(
-        opts.onPick ? [
-          { command: "\u2191\u2193", purpose: "to navigate" },
-          { command: "\u21B5", purpose: "to choose" },
-          { command: "esc", purpose: "to dismiss" }
-        ] : [
-          { command: "\u2191\u2193", purpose: "to navigate" },
-          { command: "\u21B5", purpose: opts.watchlist ? "to add" : "to log" },
-          { command: "shift \u21B5", purpose: "to add to watchlist now" },
-          { command: "esc", purpose: "to dismiss" }
-        ]
+        opts.onPick ? pickerHints("pick") : pickerHints(opts.watchlist ? "add" : "log", { extra: [{ command: "shift \u21B5", purpose: "add to watchlist now" }] })
       );
       if (!opts.onPick) {
         this.scope.register(["Shift"], "Enter", (evt) => {
@@ -9296,12 +9460,146 @@ ${body}
     }
   };
 
-  // src/ui/discoverFilterSheet.ts
-  var DiscoverFilterSheet = class extends Modal {
-    constructor(app3, filters, hooks) {
+  // src/ui/filterSheet.ts
+  var DECADES = [
+    { label: "2020s", from: 2020, to: 2029 },
+    { label: "2010s", from: 2010, to: 2019 },
+    { label: "2000s", from: 2e3, to: 2009 },
+    { label: "1990s", from: 1990, to: 1999 },
+    { label: "Before 1990", from: null, to: 1989 }
+  ];
+  var IMDB_MINS = [6, 6.5, 7, 7.5, 8];
+  var MY_MINS = [3, 3.5, 4, 4.5, 5];
+  var RUNTIMES = [
+    [90, "Under 1h 30"],
+    [120, "Under 2h"],
+    [150, "Under 2h 30"]
+  ];
+  var CERT_ORDER = ["G", "PG", "PG-13", "R", "NC-17", "TV-Y", "TV-Y7", "TV-G", "TV-PG", "TV-14", "TV-MA"];
+  function decadeOf(f) {
+    if (f.yearFrom == null && f.yearTo == null)
+      return void 0;
+    return DECADES.find((d) => d.from === f.yearFrom && d.to === f.yearTo);
+  }
+  function yearOf2(e) {
+    return e.year ?? e.firstAirYear;
+  }
+  function runtimeOf(e) {
+    return e.type === "tv" ? e.episodeRuntime ?? e.runtime : e.runtime;
+  }
+  var certKey = (c) => c.trim().toUpperCase().replace(/\s+/g, "");
+  function emptyFilters() {
+    return {
+      type: "all",
+      genres: [],
+      statuses: [],
+      lists: [],
+      sort: "watched",
+      sortFlip: false,
+      sort2: "",
+      layout: "grid",
+      yearFrom: null,
+      yearTo: null,
+      imdbMin: null,
+      myMin: null,
+      maxRuntime: null,
+      certs: [],
+      providers: [],
+      likedOnly: false,
+      guideMax: {},
+      guideKnownOnly: false
+    };
+  }
+  function clearAllFilters(f, keepType = false) {
+    const { sort, sortFlip, sort2, layout, type } = f;
+    Object.assign(f, emptyFilters(), { sort, sortFlip, sort2, layout }, keepType ? { type } : {});
+  }
+  function toggle(set, value) {
+    const at = set.indexOf(value);
+    if (at >= 0)
+      set.splice(at, 1);
+    else
+      set.push(value);
+  }
+  function narrow(rows2, f) {
+    let out = rows2;
+    if (f.type !== "all")
+      out = out.filter((e) => e.type === f.type);
+    if (f.statuses.length) {
+      out = out.filter((e) => f.statuses.some((s) => matchesStatus(e, s)));
+    }
+    if (f.genres.length)
+      out = out.filter((e) => f.genres.some((g) => e.genres.includes(g)));
+    if (f.lists.length)
+      out = out.filter((e) => f.lists.some((l) => e.lists.includes(l)));
+    const from = f.yearFrom ?? null;
+    const to = f.yearTo ?? null;
+    if (from != null || to != null) {
+      out = out.filter((e) => {
+        const y = yearOf2(e);
+        return !y || (from == null || y >= from) && (to == null || y <= to);
+      });
+    }
+    const imdbMin = f.imdbMin ?? null;
+    if (imdbMin != null)
+      out = out.filter((e) => e.imdbRating == null || e.imdbRating >= imdbMin);
+    const myMin = f.myMin ?? null;
+    if (myMin != null)
+      out = out.filter((e) => e.rating != null && e.rating >= myMin);
+    const maxRuntime = f.maxRuntime ?? null;
+    if (maxRuntime != null) {
+      out = out.filter((e) => {
+        const m = runtimeOf(e);
+        return !m || m <= maxRuntime;
+      });
+    }
+    if (f.certs?.length) {
+      const want = new Set(f.certs.map(certKey));
+      out = out.filter((e) => !e.certification || want.has(certKey(e.certification)));
+    }
+    if (f.providers?.length)
+      out = out.filter((e) => !e.providers?.length || f.providers.some((p) => e.providers.includes(p)));
+    if (f.likedOnly)
+      out = out.filter((e) => e.liked === true);
+    const caps = Object.entries(f.guideMax ?? {});
+    if (caps.length || f.guideKnownOnly) {
+      out = out.filter((e) => {
+        const guide2 = readGuide(e.parentsGuide);
+        if (f.guideKnownOnly && !guide2.size)
+          return false;
+        for (const [topic, max] of caps) {
+          const level = guide2.get(topic);
+          if (level != null && level > max)
+            return false;
+        }
+        return true;
+      });
+    }
+    return out;
+  }
+  function wantsGuides(f) {
+    return f.guideKnownOnly || Object.keys(f.guideMax ?? {}).length > 0;
+  }
+  var SORT_OPTIONS = [
+    ["watched", "Recently watched"],
+    ["added", "Recently added"],
+    ["rating", "My rating"],
+    ["imdb_rating", "IMDb rating"],
+    ["metacritic", "Metacritic"],
+    ["tmdb_rating", "TMDB rating"],
+    ["title", "Title"],
+    ["year", "Year"],
+    ["runtime", "Runtime"],
+    ["popularity", "Popularity"],
+    ["certification", "Certification"],
+    ["random", "Shuffle"]
+  ];
+  var FilterSheet = class extends Modal {
+    constructor(app3, filters, opts) {
       super(app3);
       this.filters = filters;
-      this.hooks = hooks;
+      this.opts = opts;
+      this.countEl = null;
     }
     onOpen() {
       const { contentEl, modalEl } = this;
@@ -9317,108 +9615,356 @@ ${body}
       const foot = contentEl.createDiv({ cls: "reel-log-actions reel-filter-actions" });
       const clear = foot.createEl("button", { cls: "reel-btn reel-filter-clear", text: "Clear all", attr: { type: "button" } });
       clear.addEventListener("click", () => {
-        this.hooks.clearAll();
+        if (this.opts.discover)
+          this.opts.discover.clearAll();
+        else {
+          clearAllFilters(this.filters);
+          this.opts.onChange();
+        }
         this.redraw();
       });
-      const done = foot.createEl("button", { cls: "reel-btn mod-cta reel-filter-done", attr: { type: "button" } });
-      done.createSpan({ text: "Show results" });
+      const done = foot.createEl("button", { cls: "reel-btn mod-cta reel-filter-done" });
+      this.countEl = done.createSpan();
       done.addEventListener("click", () => this.close());
+      this.paintCount();
     }
-    /** Called when the genre list arrives after the sheet is already open. */
+    /** Called when Discover's genre list arrives after the sheet is already open. */
     refresh() {
       if (this.body?.isConnected)
         this.redraw();
     }
+    /** How many titles the current set would show. */
+    paintCount() {
+      if (!this.countEl)
+        return;
+      if (this.opts.discover) {
+        this.countEl.setText("Show results");
+        return;
+      }
+      const n2 = narrow(this.opts.pool, this.filters).length;
+      this.countEl.setText(n2 === 1 ? "Show 1 title" : `Show ${n2} titles`);
+    }
+    /**
+     * Rebuild the body, keeping your place in it.
+     *
+     * Called only when the offered chips could actually have changed — Type,
+     * and Clear all. Everything else toggles in place.
+     */
     redraw() {
       const el = this.body;
-      const keep = el.scrollTop;
+      const keepScroll = el.scrollTop;
       el.empty();
       const section = (label, asOptions = false) => {
         const box = el.createDiv({ cls: "reel-filter-section" });
         box.createDiv({ cls: "reel-filter-label", text: label });
         return box.createDiv({ cls: asOptions ? "reel-opts" : "reel-chips reel-filter-chips" });
       };
-      const pick = (into, label, active, onClick) => {
-        const b = into.createEl("button", { cls: into.hasClass("reel-opts") ? "reel-opt" : "reel-chip", attr: { type: "button" } });
+      const fold2 = (group, limit) => {
+        const all2 = Array.from(group.children);
+        const hidden = all2.slice(limit).filter((c) => !c.hasClass("is-active"));
+        if (!hidden.length)
+          return;
+        hidden.forEach((c) => c.addClass("is-folded"));
+        const more = group.parentElement?.createEl("button", {
+          cls: "reel-filter-more",
+          text: `Show ${hidden.length} more`,
+          attr: { type: "button", "aria-expanded": "false" }
+        });
+        more?.addEventListener("click", () => {
+          const open2 = more.getAttr("aria-expanded") !== "true";
+          hidden.forEach((c) => c.toggleClass("is-folded", !open2));
+          more.setAttr("aria-expanded", String(open2));
+          more.setText(open2 ? "Show less" : `Show ${hidden.length} more`);
+        });
+      };
+      const withCount = (b, label, n2) => {
         if (b.hasClass("reel-opt")) {
           b.createSpan({ cls: "reel-opt-mark" });
           b.createSpan({ cls: "reel-opt-label", text: label });
         } else
           b.setText(label);
+        if (n2 == null)
+          return;
+        b.createSpan({ cls: "reel-chip-count", text: String(n2) });
+        b.setAttr("aria-label", `${label}, ${n2} title${n2 === 1 ? "" : "s"}`);
+      };
+      const one = (into, label, active, onClick, count) => {
+        const b = into.createEl("button", { cls: into.hasClass("reel-opts") ? "reel-opt" : "reel-chip", attr: { type: "button" } });
+        withCount(b, label, count);
         setSelected(b, active);
         b.addEventListener("click", () => {
           onClick();
-          this.hooks.onChange();
+          this.opts.onChange();
           this.redraw();
         });
-        return b;
       };
-      const kinds = section("Type");
-      pick(kinds, "Films", this.filters.type === "movie", () => this.hooks.setType("movie"));
-      pick(kinds, "Series", this.filters.type === "tv", () => this.hooks.setType("tv"));
-      const like = section("Similar to");
-      const seed = this.hooks.seedTitle();
-      if (seed)
-        pick(like, `${seed}  \u2715`, true, () => this.hooks.clearSeed());
-      else {
-        const b = like.createEl("button", { cls: "reel-chip", text: "Pick a title\u2026", attr: { type: "button" } });
+      const many = (into, label, set, value, count) => {
+        const b = into.createEl("button", { cls: into.hasClass("reel-opts") ? "reel-opt" : "reel-chip", attr: { type: "button" } });
+        withCount(b, label, count);
+        setSelected(b, set.includes(value));
         b.addEventListener("click", () => {
-          this.hooks.pickSeed(() => {
-            this.hooks.onChange();
-            this.redraw();
-          });
-        });
-      }
-      const genres = this.hooks.genres();
-      const gbox = section("Genre");
-      if (!genres.length)
-        gbox.createSpan({ cls: "reel-dim", text: "Loading\u2026" });
-      for (const g of genres) {
-        pick(gbox, g.name, this.filters.genreIds.includes(g.id), () => {
-          const at = this.filters.genreIds.indexOf(g.id);
-          if (at >= 0) {
-            this.filters.genreIds.splice(at, 1);
-            this.filters.genreNames.splice(at, 1);
-          } else {
-            this.filters.genreIds.push(g.id);
-            this.filters.genreNames.push(g.name);
+          toggle(set, value);
+          if (set === this.filters.statuses && set.includes(value)) {
+            const clash = value === "watchlist" ? "watched" : value === "watched" ? "watchlist" : "";
+            const at = clash ? set.indexOf(clash) : -1;
+            if (at >= 0) {
+              set.splice(at, 1);
+              this.opts.onChange();
+              this.redraw();
+              return;
+            }
           }
+          setSelected(b, set.includes(value));
+          this.opts.onChange();
+          this.paintCount();
         });
-      }
-      this.fold(gbox, Platform.isPhone ? 8 : 99);
-      const decades = section("Decade");
-      const nowDecade = Math.floor((/* @__PURE__ */ new Date()).getFullYear() / 10) * 10;
-      for (let d = nowDecade; d >= 1950; d -= 10) {
-        pick(decades, `${d}s`, this.filters.decade === d, () => {
-          this.filters.decade = this.filters.decade === d ? null : d;
+      };
+      const flag = (into, label, get, set, count) => {
+        const b = into.createEl("button", { cls: "reel-chip", attr: { type: "button" } });
+        withCount(b, label, count);
+        setSelected(b, get());
+        b.addEventListener("click", () => {
+          set(!get());
+          setSelected(b, get());
+          this.opts.onChange();
+          this.paintCount();
         });
-      }
-      const score2 = section("Minimum score");
-      for (const r of [6, 7, 8]) {
-        pick(score2, `${r}+`, this.filters.minRating === r, () => {
-          this.filters.minRating = this.filters.minRating === r ? null : r;
+      };
+      const choice = (label, values, current, setTo) => {
+        const row = section(label);
+        one(row, "Any", current == null, () => setTo(null));
+        for (const [v, text2, n2] of values)
+          one(row, text2, current === v, () => setTo(current === v ? null : v), n2);
+      };
+      const decadeSection = (pool3) => {
+        const current = decadeOf(this.filters);
+        const offered = DECADES.map((d) => {
+          const n2 = pool3 ? pool3.filter((e) => {
+            const y = yearOf2(e);
+            return !!y && (d.from == null || y >= d.from) && (d.to == null || y <= d.to);
+          }).length : void 0;
+          return { d, n: n2 };
+        }).filter(({ d, n: n2 }) => n2 == null || n2 > 0 || d === current);
+        if (!offered.length)
+          return;
+        const row = section("Decade");
+        one(row, "Any", !current && this.filters.yearFrom == null && this.filters.yearTo == null, () => {
+          this.filters.yearFrom = null;
+          this.filters.yearTo = null;
         });
-      }
-      el.scrollTop = keep;
-    }
-    /** Long groups show their first few, the rest behind one button. */
-    fold(group, limit) {
-      const all2 = Array.from(group.children);
-      const hidden = all2.slice(limit).filter((c) => !c.hasClass("is-active"));
-      if (!hidden.length)
+        for (const { d, n: n2 } of offered) {
+          one(
+            row,
+            d.label,
+            current === d,
+            () => {
+              const off = current === d;
+              this.filters.yearFrom = off ? null : d.from;
+              this.filters.yearTo = off ? null : d.to;
+            },
+            n2
+          );
+        }
+      };
+      const imdbSection = () => choice(
+        "IMDb rating",
+        IMDB_MINS.map((m) => [m, `${m}+`]),
+        this.filters.imdbMin ?? null,
+        (v) => this.filters.imdbMin = v
+      );
+      if (this.opts.discover) {
+        const hooks = this.opts.discover;
+        const kindsRow = section("Type", true);
+        for (const [value, label] of [
+          ["film", "Films"],
+          ["tv", "Series"]
+        ]) {
+          one(kindsRow, label, hooks.currentType() === value, () => hooks.setType(value));
+        }
+        const like = section("Similar to");
+        const seed = hooks.seedTitle();
+        if (seed)
+          one(like, `${seed}  \u2715`, true, () => hooks.clearSeed());
+        else {
+          const b = like.createEl("button", { cls: "reel-chip", text: "Pick a title\u2026", attr: { type: "button" } });
+          b.addEventListener(
+            "click",
+            () => hooks.pickSeed(() => {
+              this.opts.onChange();
+              this.redraw();
+            })
+          );
+        }
+        const genres2 = hooks.genres();
+        const gbox = section("Genre");
+        if (!genres2.length)
+          gbox.createSpan({ cls: "reel-dim", text: "Loading\u2026" });
+        for (const g of genres2)
+          many(gbox, g.name, this.filters.genres, g.name);
+        fold2(gbox, Platform.isPhone ? 8 : 99);
+        decadeSection(null);
+        imdbSection();
+        el.scrollTop = keepScroll;
+        this.paintCount();
         return;
-      hidden.forEach((c) => c.addClass("is-folded"));
-      const more = group.parentElement?.createEl("button", {
-        cls: "reel-filter-more",
-        text: `Show ${hidden.length} more`,
-        attr: { type: "button", "aria-expanded": "false" }
-      });
-      more?.addEventListener("click", () => {
-        const open2 = more.getAttr("aria-expanded") !== "true";
-        hidden.forEach((c) => c.toggleClass("is-folded", !open2));
-        more.setAttr("aria-expanded", String(open2));
-        more.setText(open2 ? "Show less" : `Show ${hidden.length} more`);
-      });
+      }
+      const kinds = section("Type", true);
+      for (const [value, label] of [
+        ["all", "Everything"],
+        ["film", "Films"],
+        ["tv", "Series"]
+      ]) {
+        one(
+          kinds,
+          label,
+          this.filters.type === value,
+          () => this.filters.type = value,
+          value === "all" ? this.opts.pool.length : this.opts.pool.filter((e) => e.type === value).length
+        );
+      }
+      const pool2 = narrow(this.opts.pool, { ...emptyFilters(), type: this.filters.type });
+      const statuses = [...new Set(pool2.map((e) => e.status))].filter(Boolean).sort();
+      if (statuses.length > 1) {
+        const row = section("Status", true);
+        for (const s of statuses) {
+          many(row, s, this.filters.statuses, s, pool2.filter((e) => matchesStatus(e, s)).length);
+        }
+      }
+      const genres = [...new Set(pool2.flatMap((e) => e.genres))].filter(Boolean).sort();
+      if (genres.length > 1) {
+        const row = section("Genre");
+        for (const g of genres)
+          many(row, g, this.filters.genres, g);
+        fold2(row, 8);
+      }
+      if (this.opts.lists.length) {
+        const row = section("Lists");
+        for (const name of this.opts.lists)
+          many(row, name, this.filters.lists, name);
+        fold2(row, 6);
+      }
+      decadeSection(pool2);
+      if (pool2.some((e) => e.imdbRating != null))
+        imdbSection();
+      if (pool2.some((e) => e.rating != null)) {
+        choice(
+          "Your rating",
+          MY_MINS.map((m) => [m, m >= 5 ? "5 \u2605" : `${m}+ \u2605`]),
+          this.filters.myMin ?? null,
+          (v) => this.filters.myMin = v
+        );
+      }
+      if (pool2.some((e) => runtimeOf(e))) {
+        choice(
+          "Runtime",
+          RUNTIMES.map(([m, text2]) => [m, text2]),
+          this.filters.maxRuntime ?? null,
+          (v) => this.filters.maxRuntime = v
+        );
+      }
+      const certCounts = /* @__PURE__ */ new Map();
+      for (const e of pool2)
+        if (e.certification)
+          certCounts.set(e.certification, (certCounts.get(e.certification) ?? 0) + 1);
+      for (const c of this.filters.certs)
+        if (!certCounts.has(c))
+          certCounts.set(c, 0);
+      if (certCounts.size) {
+        const rank2 = (c) => {
+          const at = CERT_ORDER.indexOf(certKey(c));
+          return at < 0 ? CERT_ORDER.length : at;
+        };
+        const certs = [...certCounts.keys()].sort((a, b) => rank2(a) - rank2(b) || a.localeCompare(b));
+        const row = section("Age rating");
+        for (const c of certs)
+          many(row, c, this.filters.certs, c, certCounts.get(c));
+        fold2(row, 8);
+      }
+      const provCounts = /* @__PURE__ */ new Map();
+      for (const e of pool2)
+        for (const p of e.providers ?? [])
+          provCounts.set(p, (provCounts.get(p) ?? 0) + 1);
+      for (const p of this.filters.providers)
+        if (!provCounts.has(p))
+          provCounts.set(p, 0);
+      if (provCounts.size) {
+        const row = section("Streaming on");
+        const names = [...provCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([p]) => p);
+        for (const p of names)
+          many(row, p, this.filters.providers, p, provCounts.get(p));
+        fold2(row, 6);
+      }
+      const liked = pool2.filter((e) => e.liked).length;
+      if (liked || this.filters.likedOnly) {
+        const row = section("Show only");
+        flag(row, "Liked", () => this.filters.likedOnly, (on) => this.filters.likedOnly = on, liked);
+      }
+      const guidable = pool2.filter((e) => e.parentsGuide?.length || e.imdbId).length;
+      if (guidable || wantsGuides(this.filters)) {
+        const box = el.createDiv({ cls: "reel-filter-section reel-filter-guide" });
+        box.createDiv({ cls: "reel-filter-label", text: "Parents guide" });
+        for (const topic of GUIDE_TOPICS) {
+          const sub = box.createDiv({ cls: "reel-filter-guide-row" });
+          sub.createDiv({ cls: "reel-filter-sublabel", text: topic });
+          const row = sub.createDiv({ cls: "reel-chips reel-filter-chips" });
+          const current = this.filters.guideMax[topic];
+          const setMax = (v) => {
+            const next = { ...this.filters.guideMax };
+            if (v == null)
+              delete next[topic];
+            else
+              next[topic] = v;
+            this.filters.guideMax = next;
+          };
+          one(row, "Any", current == null, () => setMax(null));
+          for (const lvl of [0, 1, 2])
+            one(row, GUIDE_LEVELS2[lvl], current === lvl, () => setMax(current === lvl ? null : lvl));
+        }
+        const known = pool2.filter((e) => e.parentsGuide?.length).length;
+        const only = box.createDiv({ cls: "reel-chips reel-filter-chips" });
+        flag(only, "Only films with a guide", () => this.filters.guideKnownOnly, (on) => this.filters.guideKnownOnly = on, known);
+        box.createDiv({ cls: "reel-dim reel-filter-note", text: "Read from IMDb. Titles with no guide yet stay in." });
+      }
+      if (this.opts.showSort) {
+        const sortBox = el.createDiv({ cls: "reel-filter-section" });
+        sortBox.createDiv({ cls: "reel-filter-label", text: "Sort" });
+        const firstRow = sortBox.createDiv({ cls: "reel-sort-row" });
+        const first = firstRow.createEl("select", { cls: "reel-select dropdown" });
+        for (const [value, label] of SORT_OPTIONS)
+          first.createEl("option", { value, text: label });
+        first.value = this.filters.sort;
+        const flip = firstRow.createEl("button", { cls: "reel-chip reel-sort-flip", attr: { type: "button" } });
+        setSelected(flip, this.filters.sortFlip);
+        flip.setText("Reverse");
+        flip.addEventListener("click", () => {
+          this.filters.sortFlip = !this.filters.sortFlip;
+          setSelected(flip, this.filters.sortFlip);
+          this.opts.onChange();
+        });
+        first.addEventListener("change", () => {
+          this.filters.sort = first.value;
+          this.opts.onChange();
+          this.redraw();
+        });
+        sortBox.createDiv({ cls: "reel-filter-label", text: "Then by" });
+        const second = sortBox.createEl("select", { cls: "reel-select dropdown" });
+        second.createEl("option", { value: "", text: "\u2014" });
+        for (const [value, label] of SORT_OPTIONS) {
+          if (value === this.filters.sort || value === "random")
+            continue;
+          second.createEl("option", { value, text: label });
+        }
+        second.value = this.filters.sort2;
+        second.addEventListener("change", () => {
+          this.filters.sort2 = second.value;
+          this.opts.onChange();
+        });
+      }
+      el.scrollTop = keepScroll;
+      this.paintCount();
+    }
+    onClose() {
+      this.contentEl.empty();
     }
   };
 
@@ -9437,7 +9983,6 @@ ${body}
   }
 
   // src/ui/discoverView.ts
-  var emptyFilters = () => ({ genreIds: [], genreNames: [], decade: null, minRating: null, type: "movie" });
   var DiscoverScreen = class {
     constructor(plugin3) {
       this.plugin = plugin3;
@@ -9486,7 +10031,13 @@ ${body}
       this.profile = null;
       this.results = null;
       this.genres = [];
-      this.filters = emptyFilters();
+      /**
+       * The view's one filter, shared with every other tab. Discover reads its
+       * type, genres, decade and IMDb minimum; the rest are about titles you own.
+       */
+      this.shared = emptyFilters();
+      /** Films or series when the shared filter says "everything": Discover always shows one. */
+      this.lastType = "movie";
       this.filterSheet = null;
       this.loading = false;
       this.error = null;
@@ -9529,6 +10080,8 @@ ${body}
       this.lastContainer = null;
       /** How far each shelf is scrolled sideways, so a repaint puts it back. */
       this.stripScroll = /* @__PURE__ */ new Map();
+      /** Scores that have arrived for cards this visit, by "film-123". */
+      this.imdbSeen = /* @__PURE__ */ new Map();
     }
     /**
      * The mounted rows, in the shape the rest of the screen already expects.
@@ -9542,7 +10095,49 @@ ${body}
       return this.feed.map((f) => ({ id: f.source.id, title: f.source.title, reason: f.source.reason, items: f.items }));
     }
     get filtered() {
-      return this.seed != null || this.filters.genreIds.length > 0 || this.filters.decade != null || this.filters.minRating != null;
+      return this.seed != null || this.genreIds.length > 0 || this.decade != null || this.beforeYear != null || this.imdbMin != null;
+    }
+    /** Films or series, from the shared filter. */
+    get dtype() {
+      return this.shared.type === "tv" ? "tv" : this.shared.type === "film" ? "movie" : this.lastType;
+    }
+    /** The shared genres TMDB knows for this type, as its ids. Names it does not know are ignored here. */
+    get genrePairs() {
+      return this.shared.genres.map((name) => this.genres.find((g) => g.name.toLowerCase() === name.toLowerCase())).filter((g) => !!g);
+    }
+    get genreIds() {
+      return this.genrePairs.map((g) => g.id);
+    }
+    /** A whole decade, when the shared years are one. */
+    get decade() {
+      const f = this.shared;
+      return f.yearFrom != null && f.yearTo === f.yearFrom + 9 && f.yearFrom % 10 === 0 ? f.yearFrom : null;
+    }
+    /** "Before 1990": an upper bound with no lower one. */
+    get beforeYear() {
+      const f = this.shared;
+      return f.yearFrom == null && f.yearTo != null ? f.yearTo + 1 : null;
+    }
+    get imdbMin() {
+      return this.shared.imdbMin ?? null;
+    }
+    /**
+     * The floor sent to TMDB. TMDB filters on its own score, which runs a
+     * little under IMDb's, so it gets a point of slack and each card is then
+     * judged on IMDb's score once that is known.
+     */
+    get serverMin() {
+      return this.imdbMin != null ? Math.max(0, this.imdbMin - 1) : void 0;
+    }
+    /** The query Discover's own search and paging send. */
+    searchFilters() {
+      return {
+        type: this.dtype,
+        genreIds: this.genreIds,
+        decade: this.decade ?? void 0,
+        beforeYear: this.beforeYear ?? void 0,
+        minRating: this.serverMin
+      };
     }
     reset() {
       this.seed = null;
@@ -9906,15 +10501,14 @@ ${body}
         this.render(container);
       };
       const setType = (next) => {
-        if (this.filters.type === next)
+        if (this.dtype === next)
           return;
-        this.filters.type = next;
+        this.lastType = next;
+        this.shared.type = next === "tv" ? "tv" : "film";
         this.sources = null;
         this.feed = [];
         this.nextSource = 0;
         this.genres = [];
-        this.filters.genreIds = [];
-        this.filters.genreNames = [];
         this.loadGenres();
       };
       if (!this.genres.length)
@@ -9922,41 +10516,48 @@ ${body}
       const set = [];
       if (this.seed)
         set.push({ label: `Like ${this.seed.title}`, clear: () => this.seed = null });
-      this.filters.genreIds.forEach((id, i) => {
+      for (const g of this.genrePairs) {
+        set.push({ label: g.name, clear: () => this.shared.genres = this.shared.genres.filter((n2) => n2.toLowerCase() !== g.name.toLowerCase()) });
+      }
+      if (this.decade != null || this.beforeYear != null) {
         set.push({
-          label: this.filters.genreNames[i] ?? String(id),
+          label: decadeOf(this.shared)?.label ?? (this.decade != null ? `${this.decade}s` : `Before ${this.beforeYear}`),
           clear: () => {
-            this.filters.genreIds = this.filters.genreIds.filter((g) => g !== id);
-            this.filters.genreNames = this.filters.genreNames.filter((_, at) => at !== i);
+            this.shared.yearFrom = null;
+            this.shared.yearTo = null;
           }
         });
-      });
-      if (this.filters.decade != null)
-        set.push({ label: `${this.filters.decade}s`, clear: () => this.filters.decade = null });
-      if (this.filters.minRating != null)
-        set.push({ label: `${this.filters.minRating}+`, clear: () => this.filters.minRating = null });
+      }
+      if (this.imdbMin != null)
+        set.push({ label: `IMDb ${this.imdbMin}+`, clear: () => this.shared.imdbMin = null });
       const openSheet = () => {
-        const sheet = new DiscoverFilterSheet(this.plugin.app, this.filters, {
+        const sheet = new FilterSheet(this.plugin.app, this.shared, {
+          pool: [],
+          lists: [],
+          showSort: false,
           onChange: apply,
-          setType,
-          genres: () => this.genres,
-          seedTitle: () => this.seed?.title ?? null,
-          pickSeed: (done) => new SearchModal(this.plugin.app, this.plugin, {
-            placeholder: "Find me something like\u2026",
-            onPick: (item) => {
-              this.seed = {
-                id: item.id,
-                type: item.media_type === "tv" ? "tv" : "movie",
-                title: (item.media_type === "tv" ? item.name : item.title) ?? "that"
-              };
-              done();
+          discover: {
+            currentType: () => this.dtype === "tv" ? "tv" : "film",
+            setType: (t) => setType(t === "tv" ? "tv" : "movie"),
+            genres: () => this.genres,
+            seedTitle: () => this.seed?.title ?? null,
+            pickSeed: (done) => new SearchModal(this.plugin.app, this.plugin, {
+              placeholder: "Find me something like\u2026",
+              onPick: (item) => {
+                this.seed = {
+                  id: item.id,
+                  type: item.media_type === "tv" ? "tv" : "movie",
+                  title: (item.media_type === "tv" ? item.name : item.title) ?? "that"
+                };
+                done();
+              }
+            }).open(),
+            clearSeed: () => this.seed = null,
+            clearAll: () => {
+              this.seed = null;
+              clearAllFilters(this.shared, true);
+              apply();
             }
-          }).open(),
-          clearSeed: () => this.seed = null,
-          clearAll: () => {
-            this.seed = null;
-            this.filters = { ...emptyFilters(), type: this.filters.type };
-            apply();
           }
         });
         this.filterSheet = sheet;
@@ -9992,12 +10593,12 @@ ${body}
       if (this.tools) {
         this.tools([
           switcher(
-            this.filters.type === "tv" ? "tv" : "film",
+            this.dtype === "tv" ? "tv" : "film",
             [
               { value: "movie", label: "Films" },
               { value: "tv", label: "Series" }
             ],
-            this.filters.type,
+            this.dtype,
             chooseType
           ),
           { icon: "list-filter", label: "Filter", badge: set.length, run: openSheet },
@@ -10023,9 +10624,9 @@ ${body}
       ]) {
         const b = seg.createEl("button", {
           cls: "reel-seg-btn",
-          attr: { type: "button", "aria-label": label, "aria-pressed": String(this.filters.type === id) }
+          attr: { type: "button", "aria-label": label, "aria-pressed": String(this.dtype === id) }
         });
-        b.toggleClass("is-active", this.filters.type === id);
+        b.toggleClass("is-active", this.dtype === id);
         setIcon(b, icon);
         b.addEventListener("click", () => chooseType(id));
       }
@@ -10038,12 +10639,18 @@ ${body}
     }
     /** The genre list for the current type; the sheet and the tags both read it. */
     loadGenres() {
-      const type = this.filters.type;
+      const type = this.dtype;
       void this.plugin.tmdb.genreList(type).then((list2) => {
-        if (this.filters.type !== type)
+        if (this.dtype !== type)
           return;
         this.genres = list2;
         this.filterSheet?.refresh();
+        if (this.shared.genres.length && this.genrePairs.length && this.lastContainer?.isConnected) {
+          this.results = null;
+          this.page = 1;
+          this.exhausted = false;
+          this.render(this.lastContainer);
+        }
       }).catch(() => {
       });
     }
@@ -10059,17 +10666,61 @@ ${body}
      * the screen changing shape under you.
      */
     matchesFilters(item) {
-      const f = this.filters;
-      if (f.minRating != null && (item.vote_average ?? 0) < f.minRating)
-        return false;
-      if (f.genreIds.some((g) => !(item.genre_ids ?? []).includes(g)))
-        return false;
-      if (f.decade != null) {
-        const year2 = Number((item.release_date ?? item.first_air_date ?? "").slice(0, 4));
-        if (!Number.isFinite(year2) || year2 < f.decade || year2 >= f.decade + 10)
+      const min = this.imdbMin;
+      if (min != null) {
+        const imdb = this.imdbFor(item);
+        if (imdb != null ? imdb < min : (item.vote_average ?? 0) < min - 1)
           return false;
       }
+      if (this.genreIds.some((g) => !(item.genre_ids ?? []).includes(g)))
+        return false;
+      const year2 = Number((item.release_date ?? item.first_air_date ?? "").slice(0, 4));
+      const decade = this.decade;
+      if (decade != null && (!Number.isFinite(year2) || year2 < decade || year2 >= decade + 10))
+        return false;
+      const before = this.beforeYear;
+      if (before != null && year2 && year2 >= before)
+        return false;
       return true;
+    }
+    /** IMDb's score for a TMDB title, if it is already known. */
+    imdbFor(item) {
+      const type = item.media_type === "tv" ? "tv" : "film";
+      const owned = this.plugin.library.byTmdbId(item.id, type);
+      if (owned?.imdbRating != null)
+        return owned.imdbRating;
+      return this.imdbSeen.get(`${type}-${item.id}`);
+    }
+    /**
+     * IMDb's score on a card's year line, gold star and number, as the phone
+     * app shows it. It replaces TMDB's score on the poster once it is known,
+     * so a card never shows two numbers. Asked for in the background, with
+     * the other cards on screen, and kept for the visit.
+     */
+    paintImdb(item, line, posterEl, card) {
+      const type = item.media_type === "tv" ? "tv" : "film";
+      const put = (score2) => {
+        posterEl.querySelector(".reel-dcard-score")?.remove();
+        imdbMark(line, score2);
+        const label = posterEl.getAttr("aria-label");
+        if (label && !label.includes("IMDb"))
+          posterEl.setAttr("aria-label", `${label}, IMDb ${score2.toFixed(1)}`);
+      };
+      const known = this.imdbFor(item);
+      if (known != null) {
+        put(known);
+        return;
+      }
+      void this.plugin.imdbRatings?.forTmdb(item.id, type === "tv" ? "tv" : "movie").then((res) => {
+        const score2 = res?.rating?.score;
+        if (score2 == null || !line.isConnected)
+          return;
+        this.imdbSeen.set(`${type}-${item.id}`, score2);
+        put(score2);
+        if (this.imdbMin != null && score2 < this.imdbMin)
+          card.remove();
+      }).catch(() => {
+      });
     }
     /**
      * The bit of the screen that must not move when a filter changes.
@@ -10140,8 +10791,8 @@ ${body}
       const items = row.items.filter((i) => !this.handled.has(i.id));
       if (!items.length)
         return;
-      const section = container.createDiv({ cls: "reel-drow" });
-      const head = section.createDiv({ cls: "reel-drow-head" });
+      const section = container.createDiv({ cls: "reel-drow", attr: { "data-sidebar-jump-group-box": "" } });
+      const head = section.createDiv({ cls: "reel-drow-head", attr: { "data-sidebar-jump-group": "" } });
       head.createDiv({ cls: "reel-drow-title", text: row.title });
       if (row.reason)
         head.createDiv({ cls: "reel-drow-reason", text: row.reason });
@@ -10283,9 +10934,9 @@ ${body}
     }
     async loadRows(container) {
       try {
-        const profile = await this.plugin.discover.taste(this.filters.type);
+        const profile = await this.plugin.discover.taste(this.dtype);
         this.profile = profile;
-        this.sources = this.plugin.discover.rowSources(profile, this.filters.type);
+        this.sources = this.plugin.discover.rowSources(profile, this.dtype);
         this.feed = [];
         this.nextSource = 0;
         this.seen.clear();
@@ -10332,8 +10983,8 @@ ${body}
       const items = row.items.filter((i) => !this.handled.has(i.id));
       if (!items.length)
         return;
-      const section = into.createDiv({ cls: "reel-drow" });
-      const head = section.createDiv({ cls: "reel-drow-head" });
+      const section = into.createDiv({ cls: "reel-drow", attr: { "data-sidebar-jump-group-box": "" } });
+      const head = section.createDiv({ cls: "reel-drow-head", attr: { "data-sidebar-jump-group": "" } });
       head.createDiv({ cls: "reel-drow-title", text: row.source.title });
       if (row.source.reason)
         head.createDiv({ cls: "reel-drow-reason", text: row.source.reason });
@@ -10513,6 +11164,7 @@ ${body}
         cell.setAttr("role", "button");
         cell.setAttr("tabindex", "0");
         cell.setAttr("aria-label", `${name}. Open their filmography`);
+        markJumpRow(cell, { open: true });
         const open2 = () => {
           new PersonSheet(this.plugin, p.id, name).open();
         };
@@ -10627,17 +11279,13 @@ ${body}
           this.plugin.discover.like(
             { id: this.seed.id, type: this.seed.type },
             {
-              genreIds: this.filters.genreIds,
-              decade: this.filters.decade,
-              minRating: this.filters.minRating
+              genreIds: this.genreIds,
+              decade: this.decade,
+              beforeYear: this.beforeYear,
+              minRating: this.serverMin
             }
           )
-        ) : this.plugin.discover.search({
-          type: this.filters.type,
-          genreIds: this.filters.genreIds,
-          decade: this.filters.decade ?? void 0,
-          minRating: this.filters.minRating ?? void 0
-        });
+        ) : this.plugin.discover.search(this.searchFilters());
         void query.then((items2) => {
           this.results = items2;
         }).catch((e) => {
@@ -10648,12 +11296,12 @@ ${body}
         });
         return;
       }
-      const items = this.results.filter((i) => !this.handled.has(i.id));
+      const items = this.results.filter((i) => !this.handled.has(i.id) && this.matchesFilters(i));
       const label = [
-        this.filters.minRating ? `${this.filters.minRating}+` : "",
-        this.filters.genreNames.join(" "),
-        this.filters.type === "tv" ? "series" : "films",
-        this.filters.decade ? `from the ${this.filters.decade}s` : "",
+        this.imdbMin ? `IMDb ${this.imdbMin}+` : "",
+        this.genrePairs.map((g) => g.name).join(" "),
+        this.dtype === "tv" ? "series" : "films",
+        this.decade ? `from the ${this.decade}s` : this.beforeYear ? `before ${this.beforeYear}` : "",
         // Naming the seed matters: otherwise a narrowed set looks identical
         // to an ordinary genre browse and you cannot tell whether the
         // "like X" part was honoured at all.
@@ -10669,7 +11317,9 @@ ${body}
         });
         const reset = none.createEl("button", { cls: "reel-btn mod-cta", text: "Clear filters" });
         reset.addEventListener("click", () => {
-          this.filters = { ...emptyFilters(), type: this.filters.type };
+          this.seed = null;
+          clearAllFilters(this.shared, true);
+          this.results = null;
           this.render(container);
         });
         return;
@@ -10683,15 +11333,7 @@ ${body}
         btn.addEventListener("click", () => {
           btn.setText("Loading\u2026");
           btn.disabled = true;
-          void this.plugin.discover.search(
-            {
-              type: this.filters.type,
-              genreIds: this.filters.genreIds,
-              decade: this.filters.decade ?? void 0,
-              minRating: this.filters.minRating ?? void 0
-            },
-            this.page + 1
-          ).then((next) => {
+          void this.plugin.discover.search(this.searchFilters(), this.page + 1).then((next) => {
             this.page += 1;
             const fresh = next.filter((n2) => !this.results?.some((r) => r.id === n2.id));
             if (!fresh.length)
@@ -10710,8 +11352,9 @@ ${body}
       const isTv = item.media_type === "tv";
       const title = (isTv ? item.name : item.title) ?? "Untitled";
       const year2 = yearOf(isTv ? item.first_air_date : item.release_date);
-      const card = createDiv({ cls: "reel-dcard" });
+      const card = markJumpRow(createDiv({ cls: "reel-dcard" }), { label: title });
       const posterEl = card.createDiv({ cls: "reel-dcard-poster" });
+      posterEl.setAttr("data-sidebar-jump-open", "");
       posterEl.setAttr("role", "button");
       posterEl.setAttr("tabindex", "0");
       posterEl.setAttr("aria-label", `Details for ${title}`);
@@ -10825,8 +11468,10 @@ ${body}
         openMenu(e.clientX, e.clientY);
       });
       card.createDiv({ cls: "reel-dcard-title", text: title });
+      const yearLine = card.createDiv({ cls: "reel-dcard-year" });
       if (year2)
-        card.createDiv({ cls: "reel-dcard-year", text: String(year2) });
+        yearLine.append(String(year2));
+      this.paintImdb(item, yearLine, posterEl, card);
       const corner = posterEl.createEl("button", {
         cls: "reel-dcard-add",
         // The keyboard stops on the poster; its menu (m) has these choices.
@@ -10976,6 +11621,7 @@ ${body}
       modalEl.addClass("reel-modal");
       if (Platform.isPhone)
         modalEl.addClass("reel-sheet");
+      modalEl.setAttr("data-sidebar-jump-scroll", "");
       contentEl.addClass("reel-preview");
       paintWash(contentEl, this.plugin.tmdb.posterUrl(this.item.poster_path, "w342"));
       const isTv = this.item.media_type === "tv";
@@ -11116,6 +11762,7 @@ ${body}
         cell.setAttr("role", "button");
         cell.setAttr("tabindex", "0");
         cell.setAttr("aria-label", `${p.name}. Open their filmography`);
+        markJumpRow(cell, { open: true });
         cell.addEventListener("click", () => new PersonSheet(this.plugin, id, p.name).open());
       }
     }
@@ -11257,7 +11904,7 @@ ${body}
     { id: "rewatch", label: "Would rewatch", hint: "The ones you said you'd watch again" },
     { id: "all", label: "Everything", hint: "Anything you've logged" }
   ];
-  var RUNTIMES = [
+  var RUNTIMES2 = [
     { minutes: 90, label: "90 min" },
     { minutes: 120, label: "2 hours" },
     { minutes: 150, label: "2\xBD hours" }
@@ -11306,6 +11953,7 @@ ${body}
       modalEl.addClass("reel-modal", "reel-recipe");
       if (Platform.isPhone)
         modalEl.addClass("reel-sheet");
+      modalEl.setAttr("data-sidebar-jump-scroll", "");
       void this.plugin.tmdb.genreList("movie").then((g) => {
         this.genres = g;
         this.paint();
@@ -11485,7 +12133,7 @@ ${body}
       el.createDiv({ cls: "reel-recipe-hint", text: "Tap once to include, twice to rule out." });
       section("How long have you got?");
       const times = el.createDiv({ cls: "reel-chips" });
-      for (const r of RUNTIMES) {
+      for (const r of RUNTIMES2) {
         const b = times.createEl("button", { cls: "reel-chip", text: r.label, attr: { type: "button" } });
         setSelected(b, this.recipe.maxRuntime === r.minutes);
         b.addEventListener("click", () => {
@@ -11595,6 +12243,7 @@ ${body}
         card.setAttr("role", "button");
         card.setAttr("tabindex", "0");
         card.setAttr("aria-label", `${title}: ${row.because.length ? becauseText(row.because) : "see details"}`);
+        markJumpRow(card, { label: title, open: true });
         card.addEventListener("click", () => this.preview(item));
       }
       const actions = el.createDiv({ cls: "reel-recipe-actions" });
@@ -12104,235 +12753,6 @@ ${body}
     }
   };
 
-  // src/ui/filterSheet.ts
-  function emptyFilters2() {
-    return { type: "all", genres: [], statuses: [], lists: [], sort: "watched", sortFlip: false, sort2: "", layout: "grid" };
-  }
-  function toggle(set, value) {
-    const at = set.indexOf(value);
-    if (at >= 0)
-      set.splice(at, 1);
-    else
-      set.push(value);
-  }
-  function narrow(rows2, f) {
-    let out = rows2;
-    if (f.type !== "all")
-      out = out.filter((e) => e.type === f.type);
-    if (f.statuses.length) {
-      out = out.filter((e) => f.statuses.some((s) => matchesStatus(e, s)));
-    }
-    if (f.genres.length)
-      out = out.filter((e) => f.genres.some((g) => e.genres.includes(g)));
-    if (f.lists.length)
-      out = out.filter((e) => f.lists.some((l) => e.lists.includes(l)));
-    return out;
-  }
-  var SORT_OPTIONS = [
-    ["watched", "Recently watched"],
-    ["added", "Recently added"],
-    ["rating", "My rating"],
-    ["imdb_rating", "IMDb rating"],
-    ["metacritic", "Metacritic"],
-    ["tmdb_rating", "TMDB rating"],
-    ["title", "Title"],
-    ["year", "Year"],
-    ["runtime", "Runtime"],
-    ["popularity", "Popularity"],
-    ["certification", "Certification"],
-    ["random", "Shuffle"]
-  ];
-  var FilterSheet = class extends Modal {
-    constructor(app3, filters, opts) {
-      super(app3);
-      this.filters = filters;
-      this.opts = opts;
-      this.countEl = null;
-    }
-    onOpen() {
-      const { contentEl, modalEl } = this;
-      modalEl.addClass("reel-modal");
-      modalEl.addClass("reel-filter-sheet");
-      if (Platform.isPhone)
-        modalEl.addClass("reel-sheet");
-      contentEl.addClass("reel-filter-content");
-      const head = contentEl.createDiv({ cls: "reel-filter-head" });
-      head.createEl("h3", { cls: "reel-log-title", text: "Filters" });
-      this.body = contentEl.createDiv({ cls: "reel-filter-body" });
-      this.redraw();
-      const foot = contentEl.createDiv({ cls: "reel-log-actions reel-filter-actions" });
-      const clear = foot.createEl("button", { cls: "reel-btn reel-filter-clear", text: "Clear all", attr: { type: "button" } });
-      clear.addEventListener("click", () => {
-        const { sort, sortFlip, sort2, layout } = this.filters;
-        Object.assign(this.filters, emptyFilters2(), { sort, sortFlip, sort2, layout });
-        this.opts.onChange();
-        this.redraw();
-      });
-      const done = foot.createEl("button", { cls: "reel-btn mod-cta reel-filter-done" });
-      this.countEl = done.createSpan();
-      done.addEventListener("click", () => this.close());
-      this.paintCount();
-    }
-    /** How many titles the current set would show. */
-    paintCount() {
-      if (!this.countEl)
-        return;
-      const n2 = narrow(this.opts.pool, this.filters).length;
-      this.countEl.setText(n2 === 1 ? "Show 1 title" : `Show ${n2} titles`);
-    }
-    /**
-     * Rebuild the body, keeping your place in it.
-     *
-     * Called only when the offered chips could actually have changed — Type,
-     * and Clear all. Everything else toggles in place.
-     */
-    redraw() {
-      const el = this.body;
-      const keepScroll = el.scrollTop;
-      el.empty();
-      const section = (label, asOptions = false) => {
-        const box = el.createDiv({ cls: "reel-filter-section" });
-        box.createDiv({ cls: "reel-filter-label", text: label });
-        return box.createDiv({ cls: asOptions ? "reel-opts" : "reel-chips reel-filter-chips" });
-      };
-      const fold2 = (group, limit) => {
-        const all2 = Array.from(group.children);
-        const hidden = all2.slice(limit).filter((c) => !c.hasClass("is-active"));
-        if (!hidden.length)
-          return;
-        hidden.forEach((c) => c.addClass("is-folded"));
-        const more = group.parentElement?.createEl("button", {
-          cls: "reel-filter-more",
-          text: `Show ${hidden.length} more`,
-          attr: { type: "button", "aria-expanded": "false" }
-        });
-        more?.addEventListener("click", () => {
-          const open2 = more.getAttr("aria-expanded") !== "true";
-          hidden.forEach((c) => c.toggleClass("is-folded", !open2));
-          more.setAttr("aria-expanded", String(open2));
-          more.setText(open2 ? "Show less" : `Show ${hidden.length} more`);
-        });
-      };
-      const withCount = (b, label, n2) => {
-        if (b.hasClass("reel-opt")) {
-          b.createSpan({ cls: "reel-opt-mark" });
-          b.createSpan({ cls: "reel-opt-label", text: label });
-        } else
-          b.setText(label);
-        if (n2 == null)
-          return;
-        b.createSpan({ cls: "reel-chip-count", text: String(n2) });
-        b.setAttr("aria-label", `${label}, ${n2} title${n2 === 1 ? "" : "s"}`);
-      };
-      const one = (into, label, active, onClick, count) => {
-        const b = into.createEl("button", { cls: into.hasClass("reel-opts") ? "reel-opt" : "reel-chip", attr: { type: "button" } });
-        withCount(b, label, count);
-        setSelected(b, active);
-        b.addEventListener("click", () => {
-          onClick();
-          this.opts.onChange();
-          this.redraw();
-        });
-      };
-      const many = (into, label, set, value, count) => {
-        const b = into.createEl("button", { cls: into.hasClass("reel-opts") ? "reel-opt" : "reel-chip", attr: { type: "button" } });
-        withCount(b, label, count);
-        setSelected(b, set.includes(value));
-        b.addEventListener("click", () => {
-          toggle(set, value);
-          if (set === this.filters.statuses && set.includes(value)) {
-            const clash = value === "watchlist" ? "watched" : value === "watched" ? "watchlist" : "";
-            const at = clash ? set.indexOf(clash) : -1;
-            if (at >= 0) {
-              set.splice(at, 1);
-              this.opts.onChange();
-              this.redraw();
-              return;
-            }
-          }
-          setSelected(b, set.includes(value));
-          this.opts.onChange();
-          this.paintCount();
-        });
-      };
-      const kinds = section("Type", true);
-      for (const [value, label] of [
-        ["all", "Everything"],
-        ["film", "Films"],
-        ["tv", "Series"]
-      ]) {
-        one(
-          kinds,
-          label,
-          this.filters.type === value,
-          () => this.filters.type = value,
-          value === "all" ? this.opts.pool.length : this.opts.pool.filter((e) => e.type === value).length
-        );
-      }
-      const pool2 = narrow(this.opts.pool, { ...this.filters, statuses: [], genres: [], lists: [] });
-      const statuses = [...new Set(pool2.map((e) => e.status))].filter(Boolean).sort();
-      if (statuses.length > 1) {
-        const row = section("Status", true);
-        for (const s of statuses) {
-          many(row, s, this.filters.statuses, s, pool2.filter((e) => matchesStatus(e, s)).length);
-        }
-      }
-      const genres = [...new Set(pool2.flatMap((e) => e.genres))].filter(Boolean).sort();
-      if (genres.length > 1) {
-        const row = section("Genre");
-        for (const g of genres)
-          many(row, g, this.filters.genres, g);
-        fold2(row, 8);
-      }
-      if (this.opts.lists.length) {
-        const row = section("Lists");
-        for (const name of this.opts.lists)
-          many(row, name, this.filters.lists, name);
-        fold2(row, 6);
-      }
-      if (this.opts.showSort) {
-        const sortBox = el.createDiv({ cls: "reel-filter-section" });
-        sortBox.createDiv({ cls: "reel-filter-label", text: "Sort" });
-        const firstRow = sortBox.createDiv({ cls: "reel-sort-row" });
-        const first = firstRow.createEl("select", { cls: "reel-select dropdown" });
-        for (const [value, label] of SORT_OPTIONS)
-          first.createEl("option", { value, text: label });
-        first.value = this.filters.sort;
-        const flip = firstRow.createEl("button", { cls: "reel-chip reel-sort-flip", attr: { type: "button" } });
-        setSelected(flip, this.filters.sortFlip);
-        flip.setText("Reverse");
-        flip.addEventListener("click", () => {
-          this.filters.sortFlip = !this.filters.sortFlip;
-          setSelected(flip, this.filters.sortFlip);
-          this.opts.onChange();
-        });
-        first.addEventListener("change", () => {
-          this.filters.sort = first.value;
-          this.opts.onChange();
-          this.redraw();
-        });
-        sortBox.createDiv({ cls: "reel-filter-label", text: "Then by" });
-        const second = sortBox.createEl("select", { cls: "reel-select dropdown" });
-        second.createEl("option", { value: "", text: "\u2014" });
-        for (const [value, label] of SORT_OPTIONS) {
-          if (value === this.filters.sort || value === "random")
-            continue;
-          second.createEl("option", { value, text: label });
-        }
-        second.value = this.filters.sort2;
-        second.addEventListener("change", () => {
-          this.filters.sort2 = second.value;
-          this.opts.onChange();
-        });
-      }
-      el.scrollTop = keepScroll;
-      this.paintCount();
-    }
-    onClose() {
-      this.contentEl.empty();
-    }
-  };
-
   // src/ui/titlePage.ts
   function entryFromResult(plugin3, r) {
     const isTv = r.media_type === "tv" || !!r.name && !r.title;
@@ -12383,6 +12803,7 @@ ${body}
       modalEl.addClass("reel-modal", "reel-titlepage");
       if (Platform.isPhone)
         modalEl.addClass("reel-sheet");
+      modalEl.setAttr("data-sidebar-jump-scroll", "");
       contentEl.addClass("reel-titlepage-content", "reel-detail");
       const entry = entryFromResult(this.plugin, this.item);
       const isTv = entry.type === "tv";
@@ -12885,6 +13306,7 @@ ${body}
         row.settingEl.addClass("reel-nav-row");
         row.settingEl.setAttr("tabindex", "0");
         row.settingEl.setAttr("role", "button");
+        row.settingEl.setAttr("data-sidebar-jump-open", "");
         setIcon(row.controlEl.createDiv({ cls: "reel-nav-chevron" }), "chevron-right");
         row.settingEl.addEventListener("click", () => this.go(spec.id));
         row.settingEl.addEventListener("keydown", (ev) => {
@@ -12898,7 +13320,7 @@ ${body}
     /** One section, with a way back to the list. */
     renderPage(root, spec) {
       const head = root.createDiv({ cls: "setting-item setting-item-heading reel-page-head" });
-      const back = head.createDiv({ cls: "clickable-icon", attr: { "aria-label": "Back", tabindex: "0", role: "button" } });
+      const back = head.createDiv({ cls: "clickable-icon", attr: { "aria-label": "Back", tabindex: "0", role: "button", "data-sidebar-jump-back": "" } });
       setIcon(back, "arrow-left");
       back.addEventListener("click", () => this.go(null));
       back.addEventListener("keydown", (ev) => {
@@ -12940,8 +13362,8 @@ ${body}
      * rows. No folding, no summary line, no search box of our own.
      */
     renderGroup(root, spec) {
-      const group = root.createDiv({ cls: `setting-group reel-group${spec.cls ? ` ${spec.cls}` : ""}` });
-      const head = group.createDiv({ cls: "setting-item setting-item-heading" });
+      const group = root.createDiv({ cls: `setting-group reel-group${spec.cls ? ` ${spec.cls}` : ""}`, attr: { "data-sidebar-jump-group-box": "" } });
+      const head = group.createDiv({ cls: "setting-item setting-item-heading", attr: { "data-sidebar-jump-group": "" } });
       head.createDiv({ cls: "setting-item-info" }).createDiv({ cls: "setting-item-name", text: spec.title });
       spec.render(group.createDiv({ cls: "setting-items" }));
       this.cards.set(spec.id, { spec, el: group });
@@ -12951,12 +13373,12 @@ ${body}
         this.renderGroup(root, spec);
         return;
       }
-      const card = root.createDiv({ cls: `reel-settings-section${spec.cls ? ` ${spec.cls}` : ""}` });
+      const card = root.createDiv({ cls: `reel-settings-section${spec.cls ? ` ${spec.cls}` : ""}`, attr: { "data-sidebar-jump-group-box": "" } });
       const open2 = spec.pinned || this.plugin.settings.settingsOpen.includes(spec.id);
       card.toggleClass("is-open", open2);
       if (spec.pinned)
         card.addClass("is-pinned");
-      const head = card.createEl("button", { cls: "reel-section-head" });
+      const head = card.createEl("button", { cls: "reel-section-head", attr: { "data-sidebar-jump-row": "", "data-sidebar-jump-group": "" } });
       head.setAttr("aria-expanded", String(open2));
       const label = head.createDiv({ cls: "reel-section-label" });
       label.createSpan({ cls: "reel-section-title", text: spec.title });
@@ -14743,6 +15165,7 @@ ${body}
       row.setAttr("role", "button");
       row.setAttr("tabindex", "0");
       row.setAttr("aria-label", `${entry.title}. ${why}`);
+      markJumpRow(row, { open: true });
       const thumb = row.createDiv({ cls: "reel-ask-thumb" });
       this.plugin.posters.attach(thumb, entry);
       const body = row.createDiv({ cls: "reel-ask-result-body" });
@@ -15841,6 +16264,21 @@ ${body}
     },
     swatches: { tint: () => {
     } },
+    /*
+     * IMDb's keyless rating. Discover cards ask for it by TMDB id; the stub
+     * answers at once with a score from the id, so every card shows the gold
+     * star the way it does once IMDb has replied. A third of them get no
+     * rating, which is what IMDb answers for plenty of obscure titles.
+     */
+    imdbRatings: {
+      enabled: true,
+      peek: () => void 0,
+      get: async () => null,
+      fillNotes: async () => 0,
+      forTmdb: async (id) => id % 3 === 2 ? null : { imdbId: `tt${id}`, rating: { score: 6 + id % 30 / 10, votes: 12e3 } }
+    },
+    guides: { fill: () => {
+    } },
     discover: {
       // The screen calls these on mount; without them it threw before it
       // drew anything, and the audit called that a pass.
@@ -15994,9 +16432,11 @@ ${body}
     ];
   }
   function quotes(root) {
-    root.addClass("reel-view-body");
+    const main = root.createDiv({ cls: "reel-shell" }).createDiv({ cls: "reel-main" });
+    filterBar(main.createDiv({ cls: "reel-view-filters" }), [], false);
+    const body = main.createDiv({ cls: "reel-view-body" });
     new QuotesScreen(plugin2, () => {
-    }).render(root, "", true);
+    }).render(body, "", true);
   }
   function quotesSearch(root) {
     root.addClass("reel-view-body");
@@ -16148,7 +16588,7 @@ ${body}
   }
   function filterSheet(root) {
     root.addClass("reel-view-body");
-    const state = emptyFilters2();
+    const state = emptyFilters();
     state.genres = ["Action", "Comedy"];
     state.statuses = ["watchlist"];
     mountSheet(
@@ -17133,7 +17573,7 @@ ${body}
     document.body.toggleClass("is-phone", !!phone2);
     document.body.toggleClass("is-mobile", !!phone2);
     stampWidth(view, measure(view) || window.innerWidth);
-    const FULL_VIEW = /* @__PURE__ */ new Set(["library", "libraryYear", "searching"]);
+    const FULL_VIEW = /* @__PURE__ */ new Set(["library", "libraryYear", "searching", "quotes"]);
     const target = FULL_VIEW.has(name) ? view : view.createDiv({ cls: "reel-view-body" });
     try {
       (SCREENS[name] ?? library)(target);

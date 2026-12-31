@@ -9,8 +9,10 @@
  * its estimate and its link; nothing here is allowed to break that tab.
  */
 
-import { requestUrl } from "obsidian";
+import { requestUrl, TFile } from "obsidian";
 import type ReelPlugin from "./main";
+import type { Entry } from "./types";
+import { guideLines } from "./parentsGuide";
 
 export interface ImdbGuideCategory {
 	title: string;
@@ -148,4 +150,63 @@ export async function fetchImdbGuide(plugin: ReelPlugin, imdbId: string): Promis
 		}
 	}
 	return { cats: null, reason: notes.join(", ") };
+}
+
+/**
+ * Put the guide into the note as `parents_guide` lines, the shape ObsiTube
+ * writes and reads ("Violence: Severe"). Only when it differs, so opening a
+ * title twice does not touch the file twice. Nothing is written when IMDb
+ * rated no topic at all.
+ */
+export async function saveGuide(plugin: ReelPlugin, path: string, cats: ImdbGuideCategory[]): Promise<boolean> {
+	const lines = guideLines(cats);
+	if (!lines.length || !path) return false;
+	const file = plugin.app.vault.getAbstractFileByPath(path);
+	if (!(file instanceof TFile)) return false;
+	let changed = false;
+	await plugin.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+		const had = Array.isArray(fm.parents_guide) ? fm.parents_guide.map(String) : [];
+		if (had.join("|") === lines.join("|")) return;
+		fm.parents_guide = lines;
+		changed = true;
+	});
+	return changed;
+}
+
+/**
+ * Fills `parents_guide` on titles that have none, while a guide filter is on.
+ *
+ * A guide filter can only judge titles whose guide is known, and most notes
+ * have never had theirs read. One title at a time, with a pause between, each
+ * tried once a session: this is a page read per title, not a batch endpoint.
+ */
+export class GuideFiller {
+	private tried = new Set<string>();
+	private running = false;
+
+	constructor(private plugin: ReelPlugin) {}
+
+	/** Start filling in the background. Safe to call on every repaint. */
+	fill(entries: Entry[], limit = 40): void {
+		if (this.running) return;
+		const todo = entries
+			.filter((e) => !e.parentsGuide?.length && e.imdbId && /^tt\d{5,10}$/.test(e.imdbId) && !this.tried.has(e.path))
+			.slice(0, limit);
+		if (!todo.length) return;
+		this.running = true;
+		void (async () => {
+			try {
+				for (const e of todo) {
+					this.tried.add(e.path);
+					const { cats } = await fetchImdbGuide(this.plugin, e.imdbId as string);
+					if (cats) await saveGuide(this.plugin, e.path, cats);
+					await new Promise((go) => window.setTimeout(go, 600));
+				}
+			} catch {
+				/* the filter keeps what it knows; the next repaint tries the rest */
+			} finally {
+				this.running = false;
+			}
+		})();
+	}
 }

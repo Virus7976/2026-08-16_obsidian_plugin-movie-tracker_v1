@@ -76,6 +76,8 @@ export interface DiscoverFilters {
 	/** Every one of these, together: Action and Comedy is action comedies. */
 	genreIds?: number[];
 	decade?: number;
+	/** Released before this year. Used when no decade is set. */
+	beforeYear?: number;
 	minRating?: number;
 	type: "movie" | "tv";
 }
@@ -491,7 +493,7 @@ export class DiscoverEngine {
 	 */
 	async like(
 		seed: { id: number; type: "movie" | "tv" },
-		filters: { genreIds?: number[]; decade?: number | null; minRating?: number | null } = {}
+		filters: { genreIds?: number[]; decade?: number | null; beforeYear?: number | null; minRating?: number | null } = {}
 	): Promise<TmdbSearchResult[]> {
 		const items = await this.plugin.tmdb.recommendations(seed.id, seed.type);
 
@@ -508,6 +510,9 @@ export class DiscoverEngine {
 			if (filters.decade) {
 				const year = Number((item.release_date ?? item.first_air_date ?? "").slice(0, 4));
 				if (!year || year < filters.decade || year >= filters.decade + 10) return false;
+			} else if (filters.beforeYear) {
+				const year = Number((item.release_date ?? item.first_air_date ?? "").slice(0, 4));
+				if (year && year >= filters.beforeYear) return false;
 			}
 			return true;
 		});
@@ -534,6 +539,7 @@ export class DiscoverEngine {
 				type: seed.type,
 				genreIds: genres,
 				decade: filters.decade ?? undefined,
+				beforeYear: filters.beforeYear ?? undefined,
 				minRating: filters.minRating ?? undefined,
 			});
 			const seen = new Set(direct.map((d) => d.id));

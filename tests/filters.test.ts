@@ -201,5 +201,64 @@ eq(many.genres, [], "and no value clears the category");
 clearFilter(many, "type");
 eq(many.type, "all", "type goes back to everything");
 
+/* ---- the facts filters: only a known fact outside the filter hides a title ---- */
+
+const facts = [
+	entry({ title: "Old", year: 1985, imdbRating: 8.1, runtime: 95, certification: "PG", providers: ["Netflix"], rating: 4 }),
+	entry({ title: "New", year: 2021, imdbRating: 6.2, runtime: 150, certification: "R", providers: ["Max"], liked: true, rating: 2.5 }),
+	entry({ title: "Unknown" }),
+	entry({ title: "Show", type: "tv", status: "watching", firstAirYear: 2015, episodeRuntime: 45, certification: "TV-MA" }),
+];
+const only = (over: Partial<FilterState>) => titles(narrow(facts, { ...emptyFilters(), ...over }));
+
+eq(only({ yearFrom: 2020, yearTo: 2029 }), ["New", "Unknown"], "decade keeps its own and the yearless");
+eq(only({ yearFrom: null, yearTo: 1989 }), ["Old", "Unknown"], "before 1990");
+eq(only({ yearFrom: 2010, yearTo: 2019 }), ["Show", "Unknown"], "a series is dated by its first year");
+eq(only({ imdbMin: 7 }), ["Old", "Show", "Unknown"], "IMDb minimum hides only a known low score");
+eq(only({ myMin: 4 }), ["Old"], "your minimum needs a rating of your own");
+eq(only({ maxRuntime: 120 }), ["Old", "Show", "Unknown"], "runtime: an episode for a series, unknown stays");
+eq(only({ certs: ["PG", "TV-MA"] }), ["Old", "Show", "Unknown"], "any of the picked certifications, unknown stays");
+eq(only({ certs: ["pg-13 "] }), ["Unknown"], "certifications compare without case or spaces");
+eq(only({ providers: ["Max"] }), ["New", "Show", "Unknown"], "providers: any of them, an empty list stays");
+eq(only({ likedOnly: true }), ["New"], "liked only");
+
+const guided = [
+	entry({ title: "Gentle", parentsGuide: ["Sex: None", "Violence: Mild", "Language: Mild"] }),
+	entry({ title: "Harsh", parentsGuide: ["Sex: Moderate", "Violence: Severe"] }),
+	entry({ title: "Partial", parentsGuide: ["Language: Severe"] }),
+	entry({ title: "Unread" }),
+];
+const g = (over: Partial<FilterState>) => titles(narrow(guided, { ...emptyFilters(), ...over }));
+eq(g({ guideMax: { Violence: 1 } }), ["Gentle", "Partial", "Unread"], "guide cap hides a known higher level, unknown topic stays");
+eq(g({ guideMax: { Violence: 1, Language: 2 } }), ["Gentle", "Unread"], "caps on two topics both apply");
+eq(g({ guideMax: { Sex: 0 } }), ["Gentle", "Partial", "Unread"], "None means none");
+eq(g({ guideKnownOnly: true }), ["Gentle", "Harsh", "Partial"], "only films with a guide");
+eq(g({ guideKnownOnly: true, guideMax: { Violence: 2 } }), ["Gentle", "Partial"], "known only plus a cap");
+
+const lots: FilterState = {
+	...emptyFilters(),
+	yearFrom: 1990,
+	yearTo: 1999,
+	imdbMin: 7,
+	myMin: 4,
+	maxRuntime: 120,
+	certs: ["PG", "R"],
+	providers: ["Netflix"],
+	likedOnly: true,
+	guideMax: { Violence: 1 },
+	guideKnownOnly: true,
+};
+const chips = activeFilters(lots).map((a) => a.label);
+eq(chips, ["1990s", "IMDb 7+", "Mine 4+ ★", "Under 2h", "PG", "R", "Netflix", "Liked", "Violence up to mild", "Has a guide"], "every facts filter has its chip");
+eq(activeFilters({ ...emptyFilters(), yearFrom: null, yearTo: 1989 })[0]?.label, "Before 1990", "before 1990 is named");
+clearFilter(lots, "yearFrom");
+eq([lots.yearFrom, lots.yearTo], [null, null], "the decade chip clears both ends");
+clearFilter(lots, "certs", "PG");
+eq(lots.certs, ["R"], "one certification off");
+clearFilter(lots, "guideMax", "Violence");
+eq(lots.guideMax, {}, "one guide topic off");
+for (const k of ["imdbMin", "myMin", "maxRuntime", "providers", "likedOnly", "guideKnownOnly", "certs"] as const) clearFilter(lots, k);
+eq(activeFilters(lots).length, 0, "everything clears");
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

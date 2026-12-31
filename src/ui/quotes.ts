@@ -203,6 +203,12 @@ export class QuotesScreen {
 	private rows: Row[] | null = null;
 	private loading: Promise<void> | null = null;
 	private stale = true;
+	/**
+	 * The titles the view's filter keeps, by note path. Null when no filter is
+	 * set. A quote shows only when its title is kept; a quote from a film that
+	 * is not in the library has no facts to judge, so a filter hides it.
+	 */
+	scope: Set<string> | null = null;
 
 	constructor(
 		private plugin: ReelPlugin,
@@ -308,7 +314,8 @@ export class QuotesScreen {
 	private byCard = new WeakMap<HTMLElement, Row>();
 
 	private paintList(list: HTMLElement, summary: HTMLElement, chips: HTMLElement, viewQuery: string): void {
-		const rows = this.rows ?? [];
+		const scope = this.scope;
+		const rows = scope ? (this.rows ?? []).filter((r) => !!r.src.entry && scope.has(r.src.entry.path)) : this.rows ?? [];
 		const query = (this.own || viewQuery).trim();
 		let pick = this.tags.size ? rows.filter((r) => [...this.tags].every((t) => r.q.tags?.includes(t))) : rows;
 		let ranked: Row[] | null = null;
@@ -320,7 +327,7 @@ export class QuotesScreen {
 
 		// The line above the list: how much there is, and what narrows it.
 		summary.empty();
-		summary.createSpan({ cls: "reel-summary-label", text: query || this.tags.size ? "Found" : "Quotes" });
+		summary.createSpan({ cls: "reel-summary-label", text: query || this.tags.size || scope ? "Found" : "Quotes" });
 		summary.createSpan({ text: `${pick.length} quote${pick.length === 1 ? "" : "s"}` });
 		const films = new Set(pick.map((r) => r.src.file.path)).size;
 		summary.createSpan({ text: `${films} ${films === 1 ? "film" : "films"}` });
@@ -335,7 +342,7 @@ export class QuotesScreen {
 		if (!pick.length) {
 			renderEmpty(list, {
 				icon: "search-x",
-				title: query ? `No quote matches "${query}"` : "No quote has all those tags",
+				title: query ? `No quote matches "${query}"` : this.tags.size ? "No quote has all those tags" : "No quotes from the titles this filter keeps",
 				actions: [
 					{
 						label: "Show every quote",

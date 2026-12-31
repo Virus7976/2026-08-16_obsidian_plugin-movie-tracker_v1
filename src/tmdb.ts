@@ -267,6 +267,8 @@ export class TmdbClient {
 		genreId?: number;
 		genreIds?: number[];
 		decade?: number;
+		/** Released before this year: "Before 1990" is 1990. */
+		beforeYear?: number;
 		minRating?: number;
 		page?: number;
 		/** A person id, so "more with this actor" is one query rather than a scan. */
@@ -319,9 +321,14 @@ export class TmdbClient {
 			}
 		}
 
+		if (opts.beforeYear && !opts.decade) {
+			const to = `${opts.beforeYear - 1}-12-31`;
+			params[opts.type === "movie" ? "primary_release_date.lte" : "first_air_date.lte"] = to;
+		}
+
 		// The cache key has to include the certification limit, or changing it
 		// would return the previous, unfiltered results.
-		const key = `disc-${opts.type}-${opts.genreId ?? 0}-${(opts.genreIds ?? []).join("+")}-${opts.decade ?? 0}-${opts.minRating ?? 0}-${maxCert ?? "any"}-p${opts.page ?? 1}`;
+		const key = `disc-${opts.type}-${opts.genreId ?? 0}-${(opts.genreIds ?? []).join("+")}-${opts.decade ?? 0}${opts.beforeYear ? `-b${opts.beforeYear}` : ""}-${opts.minRating ?? 0}-${maxCert ?? "any"}-p${opts.page ?? 1}`;
 		if (opts.page && opts.page > 1) params.page = String(opts.page);
 		const data = await this.cached(key, () =>
 			this.request<{ results?: TmdbSearchResult[] }>(`/discover/${opts.type}`, params)
@@ -428,6 +435,22 @@ export class TmdbClient {
 		if (film) return { id: film.id, media_type: "movie" };
 		const show = data.tv_results?.[0];
 		return show ? { id: show.id, media_type: "tv" } : null;
+	}
+
+	/**
+	 * The IMDb id for a TMDB title, or null when TMDB has none.
+	 *
+	 * Discover's cards come from TMDB lists that carry no IMDb id, and IMDb's
+	 * rating is asked for by that id. One small request per title, kept for
+	 * good: an id does not change.
+	 */
+	async imdbIdFor(id: number, type: "movie" | "tv"): Promise<string | null> {
+		const data = await this.cached(
+			`extid-${type}-${id}`,
+			() => this.request<{ imdb_id?: string | null }>(`/${type}/${id}/external_ids`),
+			true
+		);
+		return data?.imdb_id || null;
 	}
 
 	async getFilm(id: number): Promise<TmdbFilm> {

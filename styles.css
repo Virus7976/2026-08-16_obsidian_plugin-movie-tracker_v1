@@ -22172,3 +22172,48 @@ a.reel-qcard-time { text-decoration: none; }
 .is-mobile .reel-omni-chips .reel-chip {
 	min-height: 40px;
 }
+
+/* ---- IMDb's score on a card ------------------------------------------ *
+ * A gold star and the number, as the phone app shows it, on the year line
+ * the card already has. Darker gold on a light theme, so the star still
+ * reads against white. */
+.reel-imdb {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.reel-imdb-star {
+	margin-right: 2px;
+	color: var(--color-yellow, #d9a32b);
+}
+
+.theme-light .reel-imdb-star {
+	color: color-mix(in srgb, var(--color-yellow, #d9a32b) 60%, black);
+}
+
+/* A Discover card with no year waits empty until IMDb answers. */
+.reel-dcard-year:empty {
+	display: none;
+}
+
+/* ---- Filter sheet: the parents guide, one row per topic --------------- */
+.reel-filter-guide-row {
+	display: flex;
+	flex-direction: column;
+	gap: var(--reel-space-1, 4px);
+}
+
+.reel-filter-sublabel {
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+}
+
+.reel-filter-note {
+	font-size: var(--font-ui-smaller);
+}
+
+/* A note under a chart row sits inside its label, so the caption's 0.8em
+   came out at 10.4px. The streaming chart is the first to carry one. */
+.reel-chart-label .reel-chart-sub {
+	font-size: max(12px, var(--reel-text-caption));
+}

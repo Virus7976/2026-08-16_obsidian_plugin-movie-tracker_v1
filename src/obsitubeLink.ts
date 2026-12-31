@@ -34,6 +34,7 @@ import {
 	readFolderRequest,
 	readObsiEpisode,
 	readObsiMovie,
+	missingFacts,
 	readWatchlist,
 	sameFilm,
 	shouldUnlike,
@@ -371,7 +372,25 @@ export class ObsiTubeLink {
 		}
 	}
 
+	/** Copy onto the Reel note the facts the phone knows and Reel does not. */
+	private async fillFacts(m: ObsiMovie): Promise<void> {
+		const entry =
+			(m.tmdbId ? this.plugin.library.byTmdbId(m.tmdbId, "film") : undefined) ??
+			this.plugin.library.films().find((e) => sameFilm(m, { tmdbId: e.tmdbId, title: e.title, year: e.year, imdbId: e.imdbId }));
+		if (!entry) return;
+		const film = this.plugin.app.vault.getAbstractFileByPath(entry.path);
+		if (!(film instanceof TFile)) return;
+		const fm = this.plugin.app.metadataCache.getFileCache(film)?.frontmatter as Record<string, unknown> | undefined;
+		const patch = missingFacts(m, fm);
+		if (!Object.keys(patch).length) return;
+		await this.plugin.app.fileManager.processFrontMatter(film, (f: Record<string, unknown>) => {
+			// Asked again inside the write: the note may have changed since the cache was read.
+			Object.assign(f, missingFacts(m, f));
+		});
+	}
+
 	private async logOne(file: TFile, m: ObsiMovie): Promise<void> {
+		await this.fillFacts(m).catch(() => {});
 		if (!m.watched) return;
 		const key = viewingKey(m);
 		const verdict = verdictKey(m);

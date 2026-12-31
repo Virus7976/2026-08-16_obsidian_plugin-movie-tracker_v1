@@ -114,6 +114,11 @@ export interface Entry {
 	certification?: string;
 	contentFlags: string[];
 	contentTopics: string[];
+	/**
+	 * IMDb's parents guide as note lines: "Violence: Severe". Written when the
+	 * guide is read, and by ObsiTube in the same shape. Absent until then.
+	 */
+	parentsGuide?: string[];
 	lists: string[];
 	/** External scores */
 	imdbId?: string;

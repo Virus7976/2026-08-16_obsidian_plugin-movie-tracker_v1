@@ -344,6 +344,7 @@ function toEntry(file: TFile, fm: Record<string, unknown>, seriesFolder: string)
 		certification: fm.certification ? String(fm.certification) : undefined,
 		contentFlags: toStringArray(fm.content_flags),
 		contentTopics: toStringArray(fm.content_topics),
+		parentsGuide: toStringArray(fm.parents_guide),
 		lists: toStringArray(fm.lists),
 		imdbId: fm.imdb_id ? String(fm.imdb_id) : undefined,
 		imdbRating: numberOrUndef(fm.imdb_rating),

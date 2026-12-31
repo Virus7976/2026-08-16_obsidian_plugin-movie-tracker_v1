@@ -130,6 +130,13 @@ export interface ObsiMovie {
 	updated?: string;
 	/** How many quotes the note says it holds (its `quotes` property). */
 	quoteCount?: number;
+	/** The US rating the phone found, "PG-13" (its `rated` property). Reel calls it the certification. */
+	certification?: string;
+	/** Minutes. */
+	runtime?: number;
+	genres?: string[];
+	/** IMDb's parents guide as note lines, "Violence: Severe": the shape Reel writes too. */
+	parentsGuide?: string[];
 }
 
 /** One TV episode watched on the phone: a `type: obsitube-episode` note. */
@@ -173,7 +180,26 @@ export function readObsiMovie(fm: Record<string, unknown>): ObsiMovie | null {
 		imdbId: imdb(fm.imdb_id),
 		updated: day(fm.updated),
 		quoteCount: count(fm.quotes),
+		certification: text(fm.rated),
+		runtime: num(fm.runtime),
+		genres: list(fm.genres),
+		parentsGuide: list(fm.parents_guide),
 	};
+}
+
+/**
+ * The facts a Reel note is missing that the phone's note has: certification,
+ * runtime, genres and the parents guide. Only what Reel has none of, so the
+ * phone never overwrites a value Reel or you wrote.
+ */
+export function missingFacts(m: ObsiMovie, fm: Record<string, unknown> | undefined): Record<string, unknown> {
+	const out: Record<string, unknown> = {};
+	const empty = (v: unknown): boolean => v == null || v === "" || (Array.isArray(v) && !v.length);
+	if (m.certification && empty(fm?.certification)) out.certification = m.certification;
+	if (m.runtime && empty(fm?.runtime)) out.runtime = m.runtime;
+	if (m.genres?.length && empty(fm?.genres)) out.genres = m.genres;
+	if (m.parentsGuide?.length && empty(fm?.parents_guide)) out.parents_guide = m.parentsGuide;
+	return out;
 }
 
 /** True for an episode note ObsiTube wrote. */
@@ -245,6 +271,19 @@ function days(v: unknown): string[] {
 function stars(v: unknown): number | undefined {
 	const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
 	return Number.isFinite(n) && n > 0 ? Math.min(5, n) : undefined;
+}
+
+/** A trimmed string, or undefined. "N/A" is the phone's way of saying none. */
+function text(v: unknown): string | undefined {
+	const s = typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "";
+	return s && s.toUpperCase() !== "N/A" ? s : undefined;
+}
+
+/** A list property: a YAML list, or one comma-separated string. Undefined when empty. */
+function list(v: unknown): string[] | undefined {
+	const items = Array.isArray(v) ? v.map((x) => String(x ?? "").trim()) : typeof v === "string" ? v.split(",").map((x) => x.trim()) : [];
+	const out = items.filter(Boolean);
+	return out.length ? out : undefined;
 }
 
 function imdb(v: unknown): string | undefined {

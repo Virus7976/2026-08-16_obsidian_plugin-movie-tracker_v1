@@ -44,6 +44,8 @@ import type { Entry, TmdbSearchResult } from "./types";
 import { TitlePage } from "./ui/titlePage";
 import { readReelLink, reelLinkFor } from "./reelLink";
 import { readObsiEpisode, readObsiMovie, sameFilm } from "./obsitube";
+import { ImdbRatings } from "./imdbRatings";
+import { GuideFiller } from "./imdbGuide";
 import { QuotePicker } from "./ui/quotePicker";
 import { listenForFind } from "./findProvider";
 
@@ -69,6 +71,10 @@ export default class ReelPlugin extends Plugin {
 	upNext!: UpNextService;
 	importer!: Importer;
 	omdb!: OmdbClient;
+	/** IMDb's rating with no key. */
+	imdbRatings!: ImdbRatings;
+	/** IMDb's parents guide, filled in the background while a guide filter is on. */
+	guides!: GuideFiller;
 	dtdd!: DtddClient;
 	discover!: DiscoverEngine;
 	undo!: UndoService;
@@ -115,6 +121,8 @@ export default class ReelPlugin extends Plugin {
 		this.upNext = new UpNextService(this);
 		this.importer = new Importer(this);
 		this.omdb = new OmdbClient(this);
+		this.imdbRatings = new ImdbRatings(this);
+		this.guides = new GuideFiller(this);
 		this.dtdd = new DtddClient(this);
 		this.discover = new DiscoverEngine(this);
 		this.swatches = new SwatchStore();

@@ -32,7 +32,7 @@ import { handleKey, isTyping, keepFocus } from "./ui/keys";
 import { paintHero } from "./ui/hero";
 import { setSelected } from "./ui/a11y";
 import { suggestions, rememberSearch } from "./util/suggest";
-import { FilterSheet, LAYOUTS, activeFilters, clearFilter, emptyFilters, narrow, SORT_OPTIONS, type FilterState } from "./ui/filterSheet";
+import { FilterSheet, LAYOUTS, activeFilters, clearFilter, emptyFilters, narrow, SORT_OPTIONS, wantsGuides, type FilterState } from "./ui/filterSheet";
 import { unlink } from "./library";
 import { measure, stampWidth, stampChromeInsets, topInset, sizeBody } from "./util/panewidth";
 import { moveJumpCurrent } from "./util/jump";
@@ -879,15 +879,25 @@ export class ReelView extends ItemView {
 		this.clearScreenClasses();
 		this.paintNav();
 		this.paintSideTags();
+		this.fillFacts();
 		if (this.tab === "library") {
 			this.paintFilters();
 			this.paintLibrary();
 		} else if (this.tab === "discover") {
 			if (!this.discoverScreen) this.discoverScreen = new DiscoverScreen(this.plugin);
-			// Discover looks outward, so the library filters mean nothing to it —
-			// but the search box is the same box, and typing in it has to do
-			// something here too. It searches TMDB, which is the only sensible
-			// reading of a query on a screen about titles you do not own.
+			/*
+			 * One filter, not two. Discover reads the same state as every other
+			 * tab: its type, genres, decade and IMDb minimum are the Library's,
+			 * so "series from the 2010s, IMDb 7+" set here is still set when you
+			 * go back, and the other way round. The filters that only mean
+			 * something for titles you own (status, lists, your rating) are
+			 * kept but not drawn here.
+			 *
+			 * The search box is the same box, and typing in it searches TMDB,
+			 * which is the only sensible reading of a query on a screen about
+			 * titles you do not own.
+			 */
+			this.discoverScreen.shared = this.filters;
 			this.discoverScreen.query = this.query;
 			if (!Platform.isMobile) this.paintToolbar({ sort: false, filter: false });
 			this.discoverScreen.tools = this.toolSlot;
@@ -914,9 +924,12 @@ export class ReelView extends ItemView {
 			this.paintFilters({ showSort: false });
 			this.paintDiary();
 		} else if (this.tab === "quotes") {
-			// Quotes are not titles, so the library filters mean nothing here. The search box does.
-			if (!Platform.isMobile) this.paintToolbar({ sort: false, filter: false });
+			// The quotes of the titles the filter keeps. The search box searches the quotes.
+			this.paintFilters({ showSort: false, suggest: false });
 			this.quotesScreen ??= new QuotesScreen(this.plugin, (entry) => this.openDetail(entry, "quotes"));
+			this.quotesScreen.scope = activeFilters(this.filters).length
+				? new Set(narrow(this.pool(), this.filters).map((e) => e.path))
+				: null;
 			this.quotesScreen.render(this.bodyEl, this.query, Platform.isMobile && !this.contentEl.hasClass("is-w700"));
 		} else {
 			// Films and shows answer different questions — hours of film and
@@ -1183,7 +1196,7 @@ export class ReelView extends ItemView {
 	 * lives in a sheet one tap away. Same function, one row, and it survives the
 	 * keyboard being open.
 	 */
-	private paintFilters(opts: { showSort?: boolean } = {}): HTMLElement {
+	private paintFilters(opts: { showSort?: boolean; suggest?: boolean } = {}): HTMLElement {
 		const showSort = opts.showSort !== false;
 		this.filterEl.removeClass("is-empty");
 
@@ -1211,7 +1224,7 @@ export class ReelView extends ItemView {
 			return tags;
 		}
 
-		this.paintSuggestions();
+		if (opts.suggest !== false) this.paintSuggestions();
 
 		const bar = this.filterEl.createDiv({ cls: "reel-chips reel-filterbar" });
 
@@ -1677,6 +1690,20 @@ export class ReelView extends ItemView {
 		this.paint();
 		this.bodyEl.scrollTop = 0;
 		if (byKeys) this.bodyEl.querySelector<HTMLElement>("[data-sidebar-jump-back]")?.focus({ preventScroll: true });
+	}
+
+	/**
+	 * Fill in the facts the filters and cards read, in the background.
+	 *
+	 * IMDb's rating, with no key, on titles that have none; and while a
+	 * parents-guide filter is on, the guides of titles that have none. Both
+	 * try each title once a session, so calling this on every paint is cheap.
+	 * The notes change as answers land, and the index repaints the screen.
+	 */
+	private fillFacts(): void {
+		const pool = this.pool();
+		void this.plugin.imdbRatings?.fillNotes(pool).catch(() => {});
+		if (wantsGuides(this.filters)) this.plugin.guides?.fill(pool);
 	}
 
 	/** Everything visible under the content policy, before UI filters. */

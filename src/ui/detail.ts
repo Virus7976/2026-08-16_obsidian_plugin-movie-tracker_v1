@@ -38,7 +38,7 @@ import { ListPicker } from "./listPicker";
 import { PersonSheet } from "./personSheet";
 import { paintRelatedFeed } from "./relatedFeed";
 import { SeasonSheet } from "./seasonSheet";
-import { fetchImdbGuide, type ImdbGuideCategory } from "../imdbGuide";
+import { fetchImdbGuide, saveGuide, type ImdbGuideCategory } from "../imdbGuide";
 import { attachSources } from "./sources";
 import { imdbUrl, tmdbUrl, keywordNames } from "../extract";
 import { paintTrailerFor } from "./titleExtras";
@@ -994,6 +994,8 @@ export class DetailScreen {
 				}
 				this.guideMemo = cats;
 				paint(cats);
+				// Into the note as `parents_guide`, so the filter and ObsiTube can read it.
+				if (this.entry.path) void saveGuide(this.plugin, this.entry.path, cats).catch(() => {});
 			});
 		};
 		load();

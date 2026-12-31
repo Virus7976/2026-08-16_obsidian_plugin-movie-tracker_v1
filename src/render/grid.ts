@@ -19,6 +19,7 @@ import { compactCount } from "../util/format";
 import { unlink } from "../library";
 import { showTitleMenu } from "../ui/titleMenu";
 import { markJumpRow } from "../util/jump";
+import { imdbMark } from "../ui/imdbMark";
 
 /**
  * Tap opens the title; long-press (or right-click) opens the actions menu.
@@ -119,10 +120,11 @@ function wireCell(plugin: ReelPlugin, cell: HTMLElement, entry: Entry, onSelect?
  * marks; announced one after another those are three unrelated fragments. One
  * sentence is what a person would actually say about the row.
  */
-function describe(el: HTMLElement, entry: Entry, quotes = 0): void {
+function describe(el: HTMLElement, entry: Entry, quotes = 0, imdb?: number): void {
 	const bits = [entry.title];
 	const year = entry.year ?? entry.firstAirYear;
 	if (year) bits.push(String(year));
+	if (imdb != null) bits.push(`IMDb ${imdb.toFixed(1)}`);
 	if (entry.rating != null) bits.push(`rated ${entry.rating} out of 5`);
 	if (entry.status === "watchlist") bits.push("on your watchlist");
 	if (quotes) bits.push(`${quotes} quote${quotes === 1 ? "" : "s"} from ObsiTube`);
@@ -131,6 +133,11 @@ function describe(el: HTMLElement, entry: Entry, quotes = 0): void {
 	el.setAttr("aria-label", bits.join(", "));
 	// One Sidebar Jump stop that Enter opens, named by its title (a card starts with its badges).
 	markJumpRow(el, { label: entry.title, open: true });
+}
+
+/** IMDb's score: the note's, or one fetched this session and not yet written. */
+function imdbOf(plugin: ReelPlugin, entry: Entry): number | undefined {
+	return entry.imdbRating ?? plugin.imdbRatings?.peek?.(entry.imdbId)?.score;
 }
 
 /** ObsiTube quotes on this title. 0 when the link is not there (an older build, a test). */
@@ -144,7 +151,8 @@ export function renderPosterGrid(plugin: ReelPlugin, el: HTMLElement, rows: Entr
 		const cell = grid.createDiv({ cls: "reel-cell" });
 		cell.dataset.reelPath = entry.path;
 		const quotes = quotesOf(plugin, entry);
-		describe(cell, entry, quotes);
+		const imdb = imdbOf(plugin, entry);
+		describe(cell, entry, quotes, imdb);
 
 		const posterEl = cell.createDiv({ cls: "reel-cell-poster" });
 		plugin.posters.attach(posterEl, entry);
@@ -188,14 +196,16 @@ export function renderPosterGrid(plugin: ReelPlugin, el: HTMLElement, rows: Entr
 		else if (entry.type === "tv" && entry.seasons.length) {
 			facts.push(`${entry.seasons.length} season${entry.seasons.length === 1 ? "" : "s"}`);
 		}
-		if (facts.length || quotes) {
+		if (facts.length || quotes || imdb != null) {
 			const line = caption.createDiv({ cls: "reel-cell-year" });
 			// Quotes marked on the phone ride on the facts line, right after the year so a narrow card cuts
-			// the runtime before them: a mark and a number, no new badge.
+			// the runtime before them: a mark and a number, no new badge. IMDb's score goes the same way,
+			// right after the year: a gold star and the number, as the phone app shows it.
 			const [first, ...rest] = facts;
 			if (first) line.append(first);
+			if (imdb != null) imdbMark(line, imdb);
 			if (quotes) {
-				if (first) line.append(" • ");
+				if (first || imdb != null) line.append(" • ");
 				line.createSpan({ cls: "reel-cell-quotes", text: `\u201C${quotes}`, attr: { "aria-hidden": "true" } });
 			}
 			if (rest.length) line.append(` • ${rest.join(" • ")}`);

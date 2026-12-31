@@ -497,6 +497,15 @@ export class NoteWriter {
 					if (scores.rated && !patch.certification) patch.certification_omdb = scores.rated;
 				})
 			);
+		} else if (opts.imdbId && this.plugin.imdbRatings) {
+			// No OMDb key: IMDb's own rating, asked for without one. Same two keys OMDb writes.
+			jobs.push(
+				this.plugin.imdbRatings.get(opts.imdbId).then((r) => {
+					if (!r) return;
+					patch.imdb_rating = r.score;
+					if (r.votes) patch.imdb_votes = r.votes;
+				})
+			);
 		}
 
 		let topics: string[] = [];

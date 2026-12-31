@@ -626,6 +626,20 @@ const plugin = {
 					],
 	},
 	swatches: { tint: () => {} },
+	/*
+	 * IMDb's keyless rating. Discover cards ask for it by TMDB id; the stub
+	 * answers at once with a score from the id, so every card shows the gold
+	 * star the way it does once IMDb has replied. A third of them get no
+	 * rating, which is what IMDb answers for plenty of obscure titles.
+	 */
+	imdbRatings: {
+		enabled: true,
+		peek: () => undefined,
+		get: async () => null,
+		fillNotes: async () => 0,
+		forTmdb: async (id: number) => (id % 3 === 2 ? null : { imdbId: `tt${id}`, rating: { score: 6 + (id % 30) / 10, votes: 12_000 } }),
+	},
+	guides: { fill: () => {} },
 	discover: {
 		// The screen calls these on mount; without them it threw before it
 		// drew anything, and the audit called that a pass.
@@ -793,8 +807,13 @@ function QUOTE_SOURCES(): unknown[] {
 
 /** Every quote, as the Quotes screen draws it on a phone (with its own search field). */
 function quotes(root: HTMLElement): void {
-	root.addClass("reel-view-body");
-	new QuotesScreen(plugin as never, () => {}).render(root, "", true);
+	// The view draws the filter bar above the quotes now: a filter keeps the
+	// quotes of the titles it keeps. No sort and no title suggestions here.
+	// The view's shell, so the body is the scroller under the bar as it is in the app.
+	const main = root.createDiv({ cls: "reel-shell" }).createDiv({ cls: "reel-main" });
+	filterBar(main.createDiv({ cls: "reel-view-filters" }), [], false);
+	const body = main.createDiv({ cls: "reel-view-body" });
+	new QuotesScreen(plugin as never, () => {}).render(body, "", true);
 }
 
 /** The Quotes screen searched: a flat ranked list with each film named on its card. */
@@ -2769,7 +2788,7 @@ function mount(app: HTMLElement, name: string): HTMLElement {
 	 * dutifully reported 917px in an 812px view. The number was real and it was
 	 * measuring the rig.
 	 */
-	const FULL_VIEW = new Set(["library", "libraryYear", "searching"]);
+	const FULL_VIEW = new Set(["library", "libraryYear", "searching", "quotes"]);
 	const target = FULL_VIEW.has(name) ? view : view.createDiv({ cls: "reel-view-body" });
 	try {
 		(SCREENS[name] ?? library)(target);

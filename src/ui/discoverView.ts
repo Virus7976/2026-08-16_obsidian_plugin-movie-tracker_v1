@@ -19,7 +19,7 @@ import { redact } from "../secrets";
 import { todayISO, yearOf } from "../util/dates";
 import { renderStars } from "./stars";
 import { SearchModal } from "./searchModal";
-import { DiscoverFilterSheet } from "./discoverFilterSheet";
+import { FilterSheet, clearAllFilters, decadeOf, emptyFilters, type FilterState } from "./filterSheet";
 import { LogSheet } from "./logSheet";
 import { trailerUrl, providerNames, tmdbUrl } from "../extract";
 import { formatMinutes } from "../util/dates";
@@ -34,17 +34,8 @@ import { diagnoseError } from "./failure";
 import { gestureIntent } from "../util/gesture";
 import { paintExtras, paintLinks as paintLinksShared, paintTrailer as paintTrailerShared, paintWash } from "./titleExtras";
 import { markJumpRow } from "../util/jump";
+import { imdbMark } from "./imdbMark";
 
-interface Filters {
-	genreIds: number[];
-	genreNames: string[];
-	decade: number | null;
-	minRating: number | null;
-	type: "movie" | "tv";
-}
-
-/** A fresh set each time: the genre lists are mutated in place, so copies must not share them. */
-const emptyFilters = (): Filters => ({ genreIds: [], genreNames: [], decade: null, minRating: null, type: "movie" });
 
 /** A mounted shelf: what it holds, how deep it has been read, and whether it is spent. */
 interface FeedRow {
@@ -118,8 +109,14 @@ export class DiscoverScreen {
 	private profile: TasteProfile | null = null;
 	private results: TmdbSearchResult[] | null = null;
 	private genres: { id: number; name: string }[] = [];
-	private filters: Filters = emptyFilters();
-	private filterSheet: DiscoverFilterSheet | null = null;
+	/**
+	 * The view's one filter, shared with every other tab. Discover reads its
+	 * type, genres, decade and IMDb minimum; the rest are about titles you own.
+	 */
+	shared: FilterState = emptyFilters();
+	/** Films or series when the shared filter says "everything": Discover always shows one. */
+	private lastType: "movie" | "tv" = "movie";
+	private filterSheet: FilterSheet | null = null;
 	private loading = false;
 	private error: string | null = null;
 	private handled = new Set<number>();
@@ -165,12 +162,59 @@ export class DiscoverScreen {
 	constructor(private plugin: ReelPlugin) {}
 
 	private get filtered(): boolean {
-		return (
-			this.seed != null ||
-			this.filters.genreIds.length > 0 ||
-			this.filters.decade != null ||
-			this.filters.minRating != null
-		);
+		return this.seed != null || this.genreIds.length > 0 || this.decade != null || this.beforeYear != null || this.imdbMin != null;
+	}
+
+	/** Films or series, from the shared filter. */
+	private get dtype(): "movie" | "tv" {
+		return this.shared.type === "tv" ? "tv" : this.shared.type === "film" ? "movie" : this.lastType;
+	}
+
+	/** The shared genres TMDB knows for this type, as its ids. Names it does not know are ignored here. */
+	private get genrePairs(): { id: number; name: string }[] {
+		return this.shared.genres
+			.map((name) => this.genres.find((g) => g.name.toLowerCase() === name.toLowerCase()))
+			.filter((g): g is { id: number; name: string } => !!g);
+	}
+
+	private get genreIds(): number[] {
+		return this.genrePairs.map((g) => g.id);
+	}
+
+	/** A whole decade, when the shared years are one. */
+	private get decade(): number | null {
+		const f = this.shared;
+		return f.yearFrom != null && f.yearTo === f.yearFrom + 9 && f.yearFrom % 10 === 0 ? f.yearFrom : null;
+	}
+
+	/** "Before 1990": an upper bound with no lower one. */
+	private get beforeYear(): number | null {
+		const f = this.shared;
+		return f.yearFrom == null && f.yearTo != null ? f.yearTo + 1 : null;
+	}
+
+	private get imdbMin(): number | null {
+		return this.shared.imdbMin ?? null;
+	}
+
+	/**
+	 * The floor sent to TMDB. TMDB filters on its own score, which runs a
+	 * little under IMDb's, so it gets a point of slack and each card is then
+	 * judged on IMDb's score once that is known.
+	 */
+	private get serverMin(): number | undefined {
+		return this.imdbMin != null ? Math.max(0, this.imdbMin - 1) : undefined;
+	}
+
+	/** The query Discover's own search and paging send. */
+	private searchFilters(): { type: "movie" | "tv"; genreIds: number[]; decade?: number; beforeYear?: number; minRating?: number } {
+		return {
+			type: this.dtype,
+			genreIds: this.genreIds,
+			decade: this.decade ?? undefined,
+			beforeYear: this.beforeYear ?? undefined,
+			minRating: this.serverMin,
+		};
 	}
 
 	reset(): void {
@@ -640,40 +684,48 @@ export class DiscoverScreen {
 		};
 
 		const setType = (next: "movie" | "tv"): void => {
-			if (this.filters.type === next) return;
-			this.filters.type = next;
+			if (this.dtype === next) return;
+			this.lastType = next;
+			this.shared.type = next === "tv" ? "tv" : "film";
 			// A different medium is a different feed, not a filtered one. Genre ids
-			// are per-endpoint, so a carried-over selection would query the wrong one.
+			// are per-endpoint, so the genre names are matched again against the
+			// new type's list once it arrives.
 			this.sources = null;
 			this.feed = [];
 			this.nextSource = 0;
 			this.genres = [];
-			this.filters.genreIds = [];
-			this.filters.genreNames = [];
 			this.loadGenres();
 		};
 
 		// The genre list has to be fetched; the sheet reads it when it opens.
 		if (!this.genres.length) this.loadGenres();
 
+		// What is set, as Discover reads it: the same shared state, only the parts that apply here.
 		const set: { label: string; clear: () => void }[] = [];
 		if (this.seed) set.push({ label: `Like ${this.seed.title}`, clear: () => (this.seed = null) });
-		this.filters.genreIds.forEach((id, i) => {
+		for (const g of this.genrePairs) {
+			set.push({ label: g.name, clear: () => (this.shared.genres = this.shared.genres.filter((n) => n.toLowerCase() !== g.name.toLowerCase())) });
+		}
+		if (this.decade != null || this.beforeYear != null) {
 			set.push({
-				label: this.filters.genreNames[i] ?? String(id),
+				label: decadeOf(this.shared)?.label ?? (this.decade != null ? `${this.decade}s` : `Before ${this.beforeYear}`),
 				clear: () => {
-					this.filters.genreIds = this.filters.genreIds.filter((g) => g !== id);
-					this.filters.genreNames = this.filters.genreNames.filter((_, at) => at !== i);
+					this.shared.yearFrom = null;
+					this.shared.yearTo = null;
 				},
 			});
-		});
-		if (this.filters.decade != null) set.push({ label: `${this.filters.decade}s`, clear: () => (this.filters.decade = null) });
-		if (this.filters.minRating != null) set.push({ label: `${this.filters.minRating}+`, clear: () => (this.filters.minRating = null) });
+		}
+		if (this.imdbMin != null) set.push({ label: `IMDb ${this.imdbMin}+`, clear: () => (this.shared.imdbMin = null) });
 
 		const openSheet = (): void => {
-			const sheet = new DiscoverFilterSheet(this.plugin.app, this.filters, {
+			const sheet = new FilterSheet(this.plugin.app, this.shared, {
+				pool: [],
+				lists: [],
+				showSort: false,
 				onChange: apply,
-				setType,
+				discover: {
+				currentType: () => (this.dtype === "tv" ? "tv" : "film"),
+				setType: (t) => setType(t === "tv" ? "tv" : "movie"),
 				genres: () => this.genres,
 				seedTitle: () => this.seed?.title ?? null,
 				pickSeed: (done) =>
@@ -691,8 +743,9 @@ export class DiscoverScreen {
 				clearSeed: () => (this.seed = null),
 				clearAll: () => {
 					this.seed = null;
-					this.filters = { ...emptyFilters(), type: this.filters.type };
+					clearAllFilters(this.shared, true);
 					apply();
+				},
 				},
 			});
 			this.filterSheet = sheet;
@@ -732,12 +785,12 @@ export class DiscoverScreen {
 		if (this.tools) {
 			this.tools([
 				switcher(
-					this.filters.type === "tv" ? "tv" : "film",
+					this.dtype === "tv" ? "tv" : "film",
 					[
 						{ value: "movie" as const, label: "Films" },
 						{ value: "tv" as const, label: "Series" },
 					],
-					this.filters.type,
+					this.dtype,
 					chooseType
 				),
 				{ icon: "list-filter", label: "Filter", badge: set.length, run: openSheet },
@@ -764,9 +817,9 @@ export class DiscoverScreen {
 		] as const) {
 			const b = seg.createEl("button", {
 				cls: "reel-seg-btn",
-				attr: { type: "button", "aria-label": label, "aria-pressed": String(this.filters.type === id) },
+				attr: { type: "button", "aria-label": label, "aria-pressed": String(this.dtype === id) },
 			});
-			b.toggleClass("is-active", this.filters.type === id);
+			b.toggleClass("is-active", this.dtype === id);
 			setIcon(b, icon);
 			b.addEventListener("click", () => chooseType(id));
 		}
@@ -783,13 +836,20 @@ export class DiscoverScreen {
 
 	/** The genre list for the current type; the sheet and the tags both read it. */
 	private loadGenres(): void {
-		const type = this.filters.type;
+		const type = this.dtype;
 		void this.plugin.tmdb
 			.genreList(type)
 			.then((list) => {
-				if (this.filters.type !== type) return;
+				if (this.dtype !== type) return;
 				this.genres = list;
 				this.filterSheet?.refresh();
+				// Shared genre names only become TMDB ids once the list is here.
+				if (this.shared.genres.length && this.genrePairs.length && this.lastContainer?.isConnected) {
+					this.results = null;
+					this.page = 1;
+					this.exhausted = false;
+					this.render(this.lastContainer);
+				}
 			})
 			.catch(() => {
 				/* genre filtering is optional; the shelves still work */
@@ -809,14 +869,62 @@ export class DiscoverScreen {
 	 * the screen changing shape under you.
 	 */
 	private matchesFilters(item: TmdbSearchResult): boolean {
-		const f = this.filters;
-		if (f.minRating != null && (item.vote_average ?? 0) < f.minRating) return false;
-		if (f.genreIds.some((g) => !(item.genre_ids ?? []).includes(g))) return false;
-		if (f.decade != null) {
-			const year = Number((item.release_date ?? item.first_air_date ?? "").slice(0, 4));
-			if (!Number.isFinite(year) || year < f.decade || year >= f.decade + 10) return false;
+		const min = this.imdbMin;
+		if (min != null) {
+			// IMDb's score when it is known; TMDB's only until then.
+			const imdb = this.imdbFor(item);
+			if (imdb != null ? imdb < min : (item.vote_average ?? 0) < min - 1) return false;
 		}
+		if (this.genreIds.some((g) => !(item.genre_ids ?? []).includes(g))) return false;
+		const year = Number((item.release_date ?? item.first_air_date ?? "").slice(0, 4));
+		const decade = this.decade;
+		if (decade != null && (!Number.isFinite(year) || year < decade || year >= decade + 10)) return false;
+		const before = this.beforeYear;
+		if (before != null && year && year >= before) return false;
 		return true;
+	}
+
+	/** IMDb's score for a TMDB title, if it is already known. */
+	private imdbFor(item: TmdbSearchResult): number | undefined {
+		const type = item.media_type === "tv" ? "tv" : "film";
+		const owned = this.plugin.library.byTmdbId(item.id, type);
+		if (owned?.imdbRating != null) return owned.imdbRating;
+		return this.imdbSeen.get(`${type}-${item.id}`);
+	}
+
+	/** Scores that have arrived for cards this visit, by "film-123". */
+	private imdbSeen = new Map<string, number>();
+
+	/**
+	 * IMDb's score on a card's year line, gold star and number, as the phone
+	 * app shows it. It replaces TMDB's score on the poster once it is known,
+	 * so a card never shows two numbers. Asked for in the background, with
+	 * the other cards on screen, and kept for the visit.
+	 */
+	private paintImdb(item: TmdbSearchResult, line: HTMLElement, posterEl: HTMLElement, card: HTMLElement): void {
+		const type = item.media_type === "tv" ? "tv" : "film";
+		const put = (score: number): void => {
+			posterEl.querySelector(".reel-dcard-score")?.remove();
+			imdbMark(line, score);
+			const label = posterEl.getAttr("aria-label");
+			if (label && !label.includes("IMDb")) posterEl.setAttr("aria-label", `${label}, IMDb ${score.toFixed(1)}`);
+		};
+		const known = this.imdbFor(item);
+		if (known != null) {
+			put(known);
+			return;
+		}
+		void this.plugin.imdbRatings
+			?.forTmdb(item.id, type === "tv" ? "tv" : "movie")
+			.then((res) => {
+				const score = res?.rating?.score;
+				if (score == null || !line.isConnected) return;
+				this.imdbSeen.set(`${type}-${item.id}`, score);
+				put(score);
+				// Shown on TMDB's score while IMDb's was unknown; IMDb's is the one the filter means.
+				if (this.imdbMin != null && score < this.imdbMin) card.remove();
+			})
+			.catch(() => {});
 	}
 
 	/**
@@ -1061,9 +1169,9 @@ export class DiscoverScreen {
 
 	private async loadRows(container: HTMLElement): Promise<void> {
 		try {
-			const profile = await this.plugin.discover.taste(this.filters.type);
+			const profile = await this.plugin.discover.taste(this.dtype);
 			this.profile = profile;
-			this.sources = this.plugin.discover.rowSources(profile, this.filters.type);
+			this.sources = this.plugin.discover.rowSources(profile, this.dtype);
 			this.feed = [];
 			this.nextSource = 0;
 			this.seen.clear();
@@ -1483,17 +1591,13 @@ export class DiscoverScreen {
 					this.plugin.discover.like(
 						{ id: this.seed.id, type: this.seed.type },
 						{
-							genreIds: this.filters.genreIds,
-							decade: this.filters.decade,
-							minRating: this.filters.minRating,
+							genreIds: this.genreIds,
+							decade: this.decade,
+							beforeYear: this.beforeYear,
+							minRating: this.serverMin,
 						}
 					)
-				: this.plugin.discover.search({
-						type: this.filters.type,
-						genreIds: this.filters.genreIds,
-						decade: this.filters.decade ?? undefined,
-						minRating: this.filters.minRating ?? undefined,
-					});
+				: this.plugin.discover.search(this.searchFilters());
 
 			void query
 				.then((items) => {
@@ -1509,12 +1613,12 @@ export class DiscoverScreen {
 			return;
 		}
 
-		const items = this.results.filter((i) => !this.handled.has(i.id));
+		const items = this.results.filter((i) => !this.handled.has(i.id) && this.matchesFilters(i));
 		const label = [
-			this.filters.minRating ? `${this.filters.minRating}+` : "",
-			this.filters.genreNames.join(" "),
-			this.filters.type === "tv" ? "series" : "films",
-			this.filters.decade ? `from the ${this.filters.decade}s` : "",
+			this.imdbMin ? `IMDb ${this.imdbMin}+` : "",
+			this.genrePairs.map((g) => g.name).join(" "),
+			this.dtype === "tv" ? "series" : "films",
+			this.decade ? `from the ${this.decade}s` : this.beforeYear ? `before ${this.beforeYear}` : "",
 			// Naming the seed matters: otherwise a narrowed set looks identical
 			// to an ordinary genre browse and you cannot tell whether the
 			// "like X" part was honoured at all.
@@ -1539,7 +1643,9 @@ export class DiscoverScreen {
 			});
 			const reset = none.createEl("button", { cls: "reel-btn mod-cta", text: "Clear filters" });
 			reset.addEventListener("click", () => {
-				this.filters = { ...emptyFilters(), type: this.filters.type };
+				this.seed = null;
+				clearAllFilters(this.shared, true);
+				this.results = null;
 				this.render(container);
 			});
 			return;
@@ -1558,15 +1664,7 @@ export class DiscoverScreen {
 				btn.setText("Loading…");
 				btn.disabled = true;
 				void this.plugin.discover
-					.search(
-						{
-							type: this.filters.type,
-							genreIds: this.filters.genreIds,
-							decade: this.filters.decade ?? undefined,
-							minRating: this.filters.minRating ?? undefined,
-						},
-						this.page + 1
-					)
+					.search(this.searchFilters(), this.page + 1)
 					.then((next) => {
 						this.page += 1;
 						const fresh = next.filter((n) => !this.results?.some((r) => r.id === n.id));
@@ -1728,7 +1826,9 @@ export class DiscoverScreen {
 		});
 
 		card.createDiv({ cls: "reel-dcard-title", text: title });
-		if (year) card.createDiv({ cls: "reel-dcard-year", text: String(year) });
+		const yearLine = card.createDiv({ cls: "reel-dcard-year" });
+		if (year) yearLine.append(String(year));
+		this.paintImdb(item, yearLine, posterEl, card);
 
 		// On a phone the commonest answer is one corner button on the poster,
 		// like the Library's flags; "seen it" and "not interested" are one

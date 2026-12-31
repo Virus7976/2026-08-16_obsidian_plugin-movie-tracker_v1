@@ -10,6 +10,7 @@ import {
 	episodeLabel,
 	findSeries,
 	isObsiMovie,
+	missingFacts,
 	needsViewing,
 	parseQuoteNote,
 	parseQuotes,
@@ -114,6 +115,24 @@ const m = readObsiMovie(fm)!;
 ok("reads the frontmatter", m.tmdbId === 78 && m.year === 1982 && m.watched === "2026-12-18");
 ok("other notes are not ObsiTube", !isObsiMovie({ type: "film" }) && !isObsiMovie(null));
 ok("bad day is dropped", readObsiMovie({ ...fm, watched: "yesterday" })!.watched === undefined);
+
+// The facts the phone found: its `rated` is Reel's certification.
+const facts = readObsiMovie({
+	...fm,
+	rated: "R",
+	runtime: 117,
+	genres: ["Science Fiction", "Drama"],
+	parents_guide: ["Sex: Mild", "Violence: Severe", "Language: Moderate"],
+})!;
+ok("rated read as certification", facts.certification === "R", String(facts.certification));
+ok("runtime read", facts.runtime === 117);
+ok("genres read", JSON.stringify(facts.genres) === JSON.stringify(["Science Fiction", "Drama"]));
+ok("parents guide read as lines", JSON.stringify(facts.parentsGuide) === JSON.stringify(["Sex: Mild", "Violence: Severe", "Language: Moderate"]));
+ok("a comma string reads as a list", JSON.stringify(readObsiMovie({ ...fm, genres: "Drama, Crime" })!.genres) === JSON.stringify(["Drama", "Crime"]));
+ok("N/A is no rating", readObsiMovie({ ...fm, rated: "N/A" })!.certification === undefined);
+ok("only what Reel lacks is copied", JSON.stringify(missingFacts(facts, { certification: "PG-13", runtime: 117, genres: [] })) ===
+	JSON.stringify({ genres: ["Science Fiction", "Drama"], parents_guide: ["Sex: Mild", "Violence: Severe", "Language: Moderate"] }));
+ok("nothing missing, nothing copied", Object.keys(missingFacts(m, {})).length === 0);
 
 ok("same TMDB number matches", sameFilm(m, { tmdbId: 78, title: "Something else" }));
 ok("other TMDB number does not", !sameFilm(m, { tmdbId: 79, title: "Blade Runner", year: 1982 }));
