@@ -53,6 +53,18 @@ export interface Release {
 export const RELEASES: Release[] = [
 	// Not released yet: bump manifest.json, package.json and versions.json to this version when it ships.
 	{
+		version: "0.9.92",
+		date: "2026-12-31",
+		headline: "One filter for every tab, IMDb ratings on every card, and a parents guide filter.",
+		changes: [
+			{ kind: "new", text: "IMDb ratings come in without an OMDb key, and show with a gold star on every poster and Discover card." },
+			{ kind: "new", text: "Filter by the parents guide: pick the most sex, violence, language, drugs or scary scenes you allow. The guide is saved in the note as parents_guide." },
+			{ kind: "new", text: "Filter by year released, IMDb rating, your rating, length, age rating, streaming service and liked." },
+			{ kind: "better", text: "Every tab uses the same filter, Discover and Quotes too. Set it once and it holds wherever you look." },
+			{ kind: "better", text: "Movies marked in ObsiTube bring their age rating, length, genres and parents guide into Reel." },
+		],
+	},
+	{
 		version: "0.9.91",
 		date: "2026-12-24",
 		headline: "Sidebar Jump's Vim keys work on every screen in Reel.",
