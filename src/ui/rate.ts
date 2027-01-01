@@ -150,6 +150,8 @@ export class RateScreen {
 		// two layers as the sheets: its colour behind, the theme's scrim over.
 		paintWash(card, this.plugin.posters.displayUrl(entry));
 		card.setAttr("tabindex", "0");
+		// 1 to 5 rate, s skips, l likes: Sidebar Jump leaves these keys to the card.
+		card.setAttr("data-sidebar-jump-own-keys", "digits s l");
 		card.addEventListener("keydown", (ev) => void this.handleKey(ev, entry, container, rows.length));
 		// Focusing on a phone raises the keyboard over the poster.
 		if (!Platform.isMobile) window.setTimeout(() => card.focus(), 0);
@@ -246,7 +248,9 @@ export class RateScreen {
 		const head = container.createDiv({ cls: "reel-rate-list-head" });
 		head.createSpan({ text: `${rows.length} ${rows.length === 1 ? "title" : "titles"}` });
 		head.createSpan({ cls: "reel-dim", text: "j k to move · 1–5 to rate · shift for halves · l to like · Enter to open" });
-		const list = container.createDiv({ cls: "reel-rate-list", attr: { role: "list" } });
+		// The list moves itself (j, k), and 1 to 5, l and Enter act on the row: one owner of these keys, so
+		// Sidebar Jump leaves them alone here.
+		const list = container.createDiv({ cls: "reel-rate-list", attr: { role: "list", "data-sidebar-jump-own-keys": "digits j k l Enter" } });
 		const items: HTMLElement[] = [];
 		const go = (i: number): void => {
 			const el = items[Math.max(0, Math.min(items.length - 1, i))];

@@ -280,6 +280,9 @@ export class QuotesScreen {
 	 * c copies the citation, i cites it in the note you were writing, f opens the film, / goes to the search.
 	 */
 	private keys(list: HTMLElement, root: HTMLElement): void {
+		// One owner of these keys in the list: Sidebar Jump leaves them alone. At either end j and k are not
+		// used here, and the view's own keys move on to the bar (view.ts).
+		list.setAttr("data-sidebar-jump-own-keys", "j k c i f Enter Home End /");
 		list.addEventListener("keydown", (ev) => {
 			const card = (ev.target as HTMLElement).closest<HTMLElement>(".reel-qcard");
 			if (!card || ev.target !== card) return;

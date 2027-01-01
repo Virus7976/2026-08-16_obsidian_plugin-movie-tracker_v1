@@ -53,6 +53,14 @@ export interface Release {
 export const RELEASES: Release[] = [
 	// Not released yet: bump manifest.json, package.json and versions.json to this version when it ships.
 	{
+		version: "0.9.96",
+		date: "2027-01-01",
+		headline: "Keys that stay where you are.",
+		changes: [
+			{ kind: "fixed", text: "With Sidebar Jump on, 1 to 5, s and l rate the title on the Rate card, and j, k and the number keys work in the Rate list and in Quotes, instead of moving the side bar." },
+		],
+	},
+	{
 		version: "0.9.95",
 		date: "2026-12-31",
 		headline: "A shorter command list.",
